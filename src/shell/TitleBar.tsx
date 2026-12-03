@@ -8,6 +8,7 @@ import { useT } from '../lib/i18n';
 import { desktop, openUrl } from '../platform';
 import { Badge, Tooltip } from '../components/ui';
 import { Logo, Symbol } from '../components/Brand';
+import { createStore, useStore } from '../state/store';
 
 export const TITLEBAR_HEIGHT = 44;
 
@@ -21,12 +22,8 @@ const captionButton = 'w-[42px] h-9 rounded-control flex items-center justify-ce
 export function TitleBar() {
   const t = useT();
   const notice = useData((d) => d.notice);
-  const [pinned, setPinned] = useState(false);
-  const [maximized, setMaximized] = useState(false);
   // 좁은 창(모바일 화면 정도): 로고는 심볼만, 공지는 "공지" 태그만(눌러서 공지 열기), 버튼 간격·창 버튼 폭을 줄인다
   const narrow = useViewportWidth() < NARROW_WIDTH;
-  const caption = narrow ? captionButton.replace('w-[42px]', 'w-8') : captionButton;
-
   return (
     // 설치형: 상단 바 전체가 창 끌기 영역(app-drag)이고 버튼만 제외(app-no-drag). 위쪽 8px 여백까지 끌기 영역에 넣는다
     <header className={`relative z-titlebar shrink-0 flex items-center ${narrow ? 'gap-1.5' : 'gap-2.5'} px-1.5 ${desktop ? 'app-drag -mt-2 pt-2 h-[52px]' : 'h-[44px]'}`}>
@@ -59,19 +56,7 @@ export function TitleBar() {
         {desktop && (
           <>
             {!narrow && <span className="w-px h-5 bg-line mx-0.5" />}
-            <Tooltip label="항상 맨 앞에" side="bottom">
-              <button aria-label="압정" aria-pressed={pinned} onClick={() => { desktop!.window.setPinned(!pinned); setPinned(!pinned); }} className={pinned ? `${barButton} !bg-brand-tint !text-link` : barButton}>
-                <Pin size={15} className={pinned ? 'fill-current' : ''} />
-              </button>
-            </Tooltip>
-            {/* 창 버튼(최소화·최대화·닫기)은 테두리 없는 Windows 기본 형태 */}
-            <div className={`flex items-center ${narrow ? '' : 'ml-1'}`}>
-              <button aria-label="최소화" onClick={desktop.window.minimize} className={caption}><Minus size={16} /></button>
-              <button aria-label="최대화" onClick={() => { desktop!.window.toggleMaximize(); setMaximized(!maximized); }} className={caption}>
-                {maximized ? <Copy size={13} /> : <Square size={13} />}
-              </button>
-              <button aria-label="닫기" onClick={desktop.window.close} className={`${caption} hover:!bg-danger hover:!text-white`}><X size={16} /></button>
-            </div>
+            <WindowControls narrow={narrow} />
           </>
         )}
       </div>
@@ -80,6 +65,32 @@ export function TitleBar() {
 }
 
 /** 알림 (p13 ②): 안 읽은 알림 수, 클릭 시 고객센터 링크 새 창 + 읽음 처리, 모두 읽음 */
+/** 창 상태(압정·최대화): PC 화면과 좁은 창(모바일 화면)이 바뀌어도 같은 값을 쓴다 */
+const winStore = createStore({ pinned: false, maximized: false });
+
+/** 설치형 창 버튼: 압정(항상 맨 앞) + 최소화·최대화·닫기 (테두리 없는 Windows 기본 형태) */
+export function WindowControls({ narrow = false }: { narrow?: boolean }) {
+  const { pinned, maximized } = useStore(winStore, (s) => s);
+  if (!desktop) return null;
+  const caption = narrow ? captionButton.replace('w-[42px]', 'w-8') : captionButton;
+  return (
+    <div className={`app-no-drag flex items-center ${narrow ? 'gap-1' : 'gap-1.5'}`}>
+      <Tooltip label="항상 맨 앞에" side="bottom">
+        <button aria-label="압정" aria-pressed={pinned} onClick={() => { desktop!.window.setPinned(!pinned); winStore.set({ pinned: !pinned }); }} className={pinned ? `${barButton} !bg-brand-tint !text-link` : barButton}>
+          <Pin size={15} className={pinned ? 'fill-current' : ''} />
+        </button>
+      </Tooltip>
+      <div className={`flex items-center ${narrow ? '' : 'ml-1'}`}>
+        <button aria-label="최소화" onClick={desktop.window.minimize} className={caption}><Minus size={16} /></button>
+        <button aria-label="최대화" onClick={() => { desktop!.window.toggleMaximize(); winStore.set({ maximized: !maximized }); }} className={caption}>
+          {maximized ? <Copy size={13} /> : <Square size={13} />}
+        </button>
+        <button aria-label="닫기" onClick={desktop.window.close} className={`${caption} hover:!bg-danger hover:!text-white`}><X size={16} /></button>
+      </div>
+    </div>
+  );
+}
+
 export function AlarmButton({ align = 'right' }: { align?: 'right' | 'left' }) {
   const t = useT();
   const alarms = useData((d) => d.alarms);

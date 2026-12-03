@@ -100,6 +100,9 @@ export interface Donation {
   game?: { name: string; server: string; character: string; item: string };
   /** 뽑기: 완료 처리 여부 (p45) */
   completed?: boolean;
+  /** 영상 후원: 도네이터가 정한 재생 구간(초) */
+  start?: number;
+  end?: number;
   /** 투네이션 서버에서 받은 후원의 원본 정보 (다시 재생·차단 요청에 쓴다) */
   server?: ServerRef;
 }
@@ -147,7 +150,7 @@ export type PendingItem =
       answerLength?: number;
       limitSeconds: number;
     })
-  | (PendingBase & { kind: 'video'; title: string; platform: string; thumbnail: string; url: string });
+  | (PendingBase & { kind: 'video'; title: string; platform: string; thumbnail: string; url: string; start?: number; end?: number });
 
 // ---------------------------------------------------------------------------
 // 제어 위젯

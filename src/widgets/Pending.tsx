@@ -2,6 +2,7 @@ import { ArrowLeft, ExternalLink, Play as PlayIcon, Timer } from 'lucide-react';
 import { useState } from 'react';
 import { api } from '../state/app';
 import { mmss, useData, useNow } from '../lib/hooks';
+import { embedUrl } from '../lib/video';
 import { useT } from '../lib/i18n';
 import { openUrl } from '../platform';
 import type { PendingItem } from '../types';
@@ -160,6 +161,8 @@ function PlayQuestion({ p, now, onBack }: { p: Extract<PendingItem, { kind: 'pla
 /** 영상 후원 미리보기 (p64 ①) */
 function VideoPreview({ p, onBack }: { p: Extract<PendingItem, { kind: 'video' }>; onBack: () => void }) {
   const t = useT();
+  const [playing, setPlaying] = useState(false);
+  const embed = embedUrl(p);
   return (
     <div className="h-full flex flex-col">
       <div className="flex items-center gap-2 px-2 h-10 border-b border-line shrink-0">
@@ -167,10 +170,21 @@ function VideoPreview({ p, onBack }: { p: Extract<PendingItem, { kind: 'video' }
         <span className="text-body font-semibold text-text">영상 후원 미리보기</span>
       </div>
       <div className="flex-1 overflow-auto p-3 space-y-2">
-        <button onClick={() => openUrl(p.url)} className="relative block w-full rounded-card overflow-hidden">
-          <img src={p.thumbnail} alt="영상 썸네일" className="w-full aspect-video object-cover" />
-          <span className="absolute inset-0 flex items-center justify-center"><PlayIcon size={36} className="text-white drop-shadow" /></span>
-        </button>
+        {/* 썸네일을 누르면 이 자리에서 재생한다 (유튜브). 그 밖의 플랫폼은 브라우저로 연다 */}
+        {playing && embed ? (
+          <iframe
+            src={embed}
+            title={`${p.title} 미리보기`}
+            className="block w-full aspect-video rounded-card bg-black"
+            allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+            allowFullScreen
+          />
+        ) : (
+          <button onClick={() => (embed ? setPlaying(true) : openUrl(p.url))} aria-label="영상 재생" className="relative block w-full rounded-card overflow-hidden">
+            <img src={p.thumbnail} alt="영상 썸네일" className="w-full aspect-video object-cover" />
+            <span className="absolute inset-0 flex items-center justify-center"><PlayIcon size={36} className="text-white drop-shadow" /></span>
+          </button>
+        )}
         <div className="text-body font-semibold text-text">[{p.platform}] {p.title}</div>
         <div className="text-caption text-text-secondary">{p.nickname} · <Cash value={p.cash} /> 캐시</div>
         <button onClick={() => openUrl(p.url)} className="text-caption font-semibold text-link flex items-center gap-1"><ExternalLink size={12} /> 영상 보러 가기</button>

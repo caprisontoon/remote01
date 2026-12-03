@@ -4,7 +4,7 @@ import { api, dataStore, detachedWidgetId, settingsStore } from './state/app';
 import { uiStore } from './state/ui';
 import { useStore } from './state/store';
 import { useData } from './lib/hooks';
-import { desktop, isDesktop } from './platform';
+import { desktop } from './platform';
 import type { ShortcutAction, WidgetId } from './types';
 import { Toasts } from './components/ui';
 import { Canvas } from './shell/Canvas';
@@ -34,10 +34,10 @@ function useTheme() {
   }, [scale]);
 }
 
+/** 가로가 768px 이하면 웹 모바일 화면(p88~). 설치형도 창을 좁히면 같은 화면으로 바뀐다 */
 function useIsMobile() {
-  const [mobile, setMobile] = useState(() => !isDesktop && window.innerWidth <= MOBILE_MAX);
+  const [mobile, setMobile] = useState(() => window.innerWidth <= MOBILE_MAX);
   useEffect(() => {
-    if (isDesktop) return;
     const h = () => setMobile(window.innerWidth <= MOBILE_MAX);
     window.addEventListener('resize', h);
     return () => window.removeEventListener('resize', h);

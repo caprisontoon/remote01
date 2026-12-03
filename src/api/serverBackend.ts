@@ -528,7 +528,7 @@ export class ServerBackend extends MockBackend {
     const time = d.server?.time ?? '';
     const id = `v:${time}`;
     this.videoRefs.set(id, { forward: String(msg.forward_data ?? ''), time, donation: d });
-    this.upsertPending({ id, kind: 'video', donorId: d.donorId, nickname: d.nickname, account: d.account, cash: d.cash, createdAt: d.createdAt, title: d.title ?? '', platform: d.platform ?? 'Youtube', thumbnail: d.thumbnail ?? '', url: d.url ?? '', deadline: Infinity });
+    this.upsertPending({ id, kind: 'video', donorId: d.donorId, nickname: d.nickname, account: d.account, cash: d.cash, createdAt: d.createdAt, title: d.title ?? '', platform: d.platform ?? 'Youtube', thumbnail: d.thumbnail ?? '', url: d.url ?? '', start: d.start, end: d.end, deadline: Infinity });
   }
 
   /** 대기 카드 요청: 실패하면 알리고 목록을 다시 받는다 */

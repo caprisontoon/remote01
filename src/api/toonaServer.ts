@@ -125,7 +125,15 @@ function videoExtra(replay: Record<string, unknown> | null, content?: Record<str
   const t = v.thumbnail;
   const thumbnail = t && typeof t === 'object' ? str((t as Record<string, unknown>).medium) : str(t);
   const type = str(v.type) ?? 'youtube';
-  return { title: str(v.title) ?? '', thumbnail, platform: type === 'twitch' ? 'Twitch' : 'Youtube', url: str(v.url) ?? str(v.link) };
+  // 유튜브는 영상 ID(v)로 온다. 재생 구간은 replay_data의 video_begin·video_length (기존 앱 미리보기와 같다)
+  const id = str(v.v) ?? str(v.id);
+  const url = str(v.url) ?? str(v.link) ?? (type !== 'twitch' && id ? `https://www.youtube.com/watch?v=${id}` : undefined);
+  const begin = num(replay?.video_begin, NaN);
+  const length = num(replay?.video_length, NaN);
+  const out: Partial<Donation> = { title: str(v.title) ?? '', thumbnail: thumbnail || (type !== 'twitch' && id ? `https://i.ytimg.com/vi/${id}/mqdefault.jpg` : undefined), platform: type === 'twitch' ? 'Twitch' : 'Youtube', url };
+  if (Number.isFinite(begin)) out.start = begin;
+  if (Number.isFinite(begin) && Number.isFinite(length) && length > 0) out.end = begin + length;
+  return out;
 }
 
 function build(o: {

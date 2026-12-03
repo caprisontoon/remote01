@@ -3,13 +3,13 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { api } from '../state/app';
 import { useData } from '../lib/hooks';
 import { useT } from '../lib/i18n';
-import { openUrl } from '../platform';
+import { desktop, openUrl } from '../platform';
 import type { WidgetId } from '../types';
 import { Badge, Confirm, IconButton } from '../components/ui';
 import { WidgetErrorBoundary } from '../components/ErrorBoundary';
-import { AlarmButton } from '../shell/TitleBar';
+import { AlarmButton, WindowControls } from '../shell/TitleBar';
 import { Logo } from '../components/Brand';
-import { BasicSettings, InfoSettings, ShortcutSettings } from '../shell/Settings';
+import { BasicSettings, InfoSettings, LiveSettings, ShortcutSettings } from '../shell/Settings';
 import { WallpaperModal } from '../shell/Wallpaper';
 import DonationList from '../widgets/donations/DonationList';
 import QuickControl from '../widgets/QuickControl';
@@ -18,7 +18,8 @@ import { WIDGET_COMPONENTS } from '../widgets/registry';
 import { useStore } from '../state/store';
 import { uiStore } from '../state/ui';
 
-type Page = { kind: 'widget'; id: WidgetId } | { kind: 'settings' } | { kind: 'setting'; tab: 'basic' | 'shortcut' | 'info' } | null;
+type SettingTab = 'basic' | 'shortcut' | 'live' | 'info';
+type Page = { kind: 'widget'; id: WidgetId } | { kind: 'settings' } | { kind: 'setting'; tab: SettingTab } | null;
 
 /**
  * 모바일 웹 리모컨 (p88~112).
@@ -42,11 +43,13 @@ export function MobileApp() {
 
   return (
     <div className="h-full flex flex-col bg-surface text-text">
-      <header className="h-12 shrink-0 flex items-center gap-2 px-3 bg-canvas border-b border-line">
-        <button onClick={() => openUrl('https://toon.at')} aria-label="투네이션 홈페이지 새 창"><Logo height={20} /></button>
-        <div className="ml-auto flex items-center gap-1.5">
+      {/* 설치형을 좁힌 창: 상단 바로 창을 끌고, 압정·창 버튼을 함께 둔다 */}
+      <header className={`h-12 shrink-0 flex items-center gap-2 px-3 bg-canvas border-b border-line ${desktop ? 'app-drag pr-1.5' : ''}`}>
+        <button className="app-no-drag" onClick={() => openUrl('https://toon.at')} aria-label="투네이션 홈페이지 새 창"><Logo height={20} /></button>
+        <div className="app-no-drag ml-auto flex items-center gap-1.5">
           <AlarmButton />
           <button aria-label={t('설정')} onClick={() => setPage({ kind: 'settings' })} className="w-9 h-9 rounded-control border border-line flex items-center justify-center text-text-secondary hover:text-text"><Settings size={17} /></button>
+          <WindowControls narrow />
         </div>
       </header>
       {/* 공지: 누르면 고객센터 공지로 새 창 (p93 ②) */}
@@ -103,8 +106,8 @@ export function MobileApp() {
       {page?.kind === 'widget' && <WidgetPage id={page.id} onBack={() => setPage(null)} />}
       {page?.kind === 'settings' && <SettingsPage onBack={() => setPage(null)} onOpen={(tab) => setPage({ kind: 'setting', tab })} />}
       {page?.kind === 'setting' && (
-        <FullPage title={t({ basic: '기본', shortcut: '단축키', info: '정보' }[page.tab])} onBack={() => setPage({ kind: 'settings' })}>
-          <div className="p-4">{page.tab === 'basic' ? <BasicSettings /> : page.tab === 'shortcut' ? <ShortcutSettings /> : <InfoSettings />}</div>
+        <FullPage title={t({ basic: '기본', shortcut: '단축키', live: '투네이션 연동', info: '정보' }[page.tab])} onBack={() => setPage({ kind: 'settings' })}>
+          <div className="p-4">{page.tab === 'basic' ? <BasicSettings /> : page.tab === 'shortcut' ? <ShortcutSettings /> : page.tab === 'live' ? <LiveSettings /> : <InfoSettings />}</div>
         </FullPage>
       )}
     </div>
@@ -128,9 +131,10 @@ function Sheet({ title, onClose, children }: { title: string; onClose: () => voi
 function FullPage({ title, onBack, children }: { title: string; onBack: () => void; children: ReactNode }) {
   return (
     <div className="fixed inset-0 z-[14000] flex flex-col bg-surface text-text">
-      <header className="h-12 shrink-0 flex items-center gap-2 px-2 bg-canvas border-b border-line">
-        <button aria-label="뒤로 가기" onClick={onBack} className="p-2 text-text-secondary hover:text-text"><ArrowLeft size={18} /></button>
-        <h2 className="text-title-widget">{title}</h2>
+      <header className={`h-12 shrink-0 flex items-center gap-2 px-2 bg-canvas border-b border-line ${desktop ? 'app-drag pr-1.5' : ''}`}>
+        <button aria-label="뒤로 가기" onClick={onBack} className="app-no-drag p-2 text-text-secondary hover:text-text"><ArrowLeft size={18} /></button>
+        <h2 className="text-title-widget truncate">{title}</h2>
+        <div className="ml-auto"><WindowControls narrow /></div>
       </header>
       <div className="flex-1 min-h-0 overflow-auto">{children}</div>
     </div>
@@ -148,7 +152,7 @@ function WidgetPage({ id, onBack }: { id: WidgetId; onBack: () => void }) {
 }
 
 /** 모바일 메뉴 > 설정 (p104): 기본 / 단축키 / 정보 / 벽지 / 로그아웃 */
-function SettingsPage({ onBack, onOpen }: { onBack: () => void; onOpen: (tab: 'basic' | 'shortcut' | 'info') => void }) {
+function SettingsPage({ onBack, onOpen }: { onBack: () => void; onOpen: (tab: SettingTab) => void }) {
   const t = useT();
   const [wallpaper, setWallpaper] = useState(false);
   const [logout, setLogout] = useState(false);
@@ -157,6 +161,7 @@ function SettingsPage({ onBack, onOpen }: { onBack: () => void; onOpen: (tab: 'b
     <FullPage title={t('설정')} onBack={onBack}>
       <button className={item} onClick={() => onOpen('basic')}>{t('기본')} <ChevronRight size={16} className="text-text-tertiary" /></button>
       <button className={item} onClick={() => onOpen('shortcut')}>{t('단축키')} <ChevronRight size={16} className="text-text-tertiary" /></button>
+      {desktop && <button className={item} onClick={() => onOpen('live')}>{t('투네이션 연동')} <ChevronRight size={16} className="text-text-tertiary" /></button>}
       <button className={item} onClick={() => onOpen('info')}>{t('정보')} <ChevronRight size={16} className="text-text-tertiary" /></button>
       <button className={item} onClick={() => setWallpaper(true)}><span className="flex items-center gap-2"><Image size={16} /> {t('벽지')}</span> <ChevronRight size={16} className="text-text-tertiary" /></button>
       <button className={`${item} text-danger`} onClick={() => setLogout(true)}>{t('로그아웃')}</button>

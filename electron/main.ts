@@ -1,7 +1,7 @@
 // 설치형 리모컨(Electron) 메인 프로세스.
 // 웹 리모컨과 같은 화면(dist)을 띄우고, 설치형 전용 기능을 맡는다:
 // 위젯 독립창 분리/복귀, 자석 기능, 압정(항상 위), 전역 단축키, 창 상태 저장.
-import { BrowserWindow, app, globalShortcut, ipcMain, shell, type IpcMainEvent, type Rectangle } from 'electron';
+import { BrowserWindow, app, globalShortcut, ipcMain, session, shell, type IpcMainEvent, type Rectangle } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
 import { attachedGroup, snap, type Box } from './magnet';
@@ -326,6 +326,11 @@ if (!app.requestSingleInstanceLock()) {
     main.focus();
   });
   app.whenReady().then(() => {
+    // 영상 후원 미리보기: 유튜브 embed는 Referer가 없으면(file:// 페이지) 재생을 막으므로 embed 요청에만 붙인다
+    session.defaultSession.webRequest.onBeforeSendHeaders({ urls: ['https://www.youtube.com/embed/*', 'https://www.youtube-nocookie.com/embed/*'] }, (d, cb) => {
+      if (!d.requestHeaders.Referer) d.requestHeaders.Referer = 'https://toon.at/';
+      cb({ requestHeaders: d.requestHeaders });
+    });
     state = readState();
     createMain();
     setupUpdater();
