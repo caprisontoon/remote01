@@ -3,10 +3,11 @@ import { useData } from '../lib/hooks';
 import type { AlertKey } from '../types';
 import { Toggle } from '../components/ui';
 
+// 순서: 투네이션 후원 → 투네 애드 → 유튜브 → 트위치 (→ 치지직)
 const GROUPS: { title: string; items: { key: AlertKey; label: string }[] }[] = [
+  { title: '투네이션 후원 알림', items: [{ key: 'toonation', label: '투네이션 후원' }] },
   { title: '투네 애드 알림', items: [{ key: 'toneAd', label: '투네 애드' }] },
   { title: '유튜브 알림', items: [{ key: 'ytSuperchat', label: '슈퍼쳇' }, { key: 'ytMembership', label: '멤버십' }, { key: 'ytSubscribe', label: '유튜브 구독' }] },
-  { title: '치지직 알림', items: [{ key: 'chzzkCheese', label: '치즈 후원' }, { key: 'chzzkSubscribe', label: '치지직 구독' }] },
   {
     title: '트위치 알림',
     items: [
@@ -19,7 +20,7 @@ const GROUPS: { title: string; items: { key: AlertKey; label: string }[] }[] = [
       { key: 'twitchHost', label: '호스팅' },
     ],
   },
-  { title: '투네이션 후원 알림', items: [{ key: 'toonation', label: '투네이션 후원' }] },
+  { title: '치지직 알림', items: [{ key: 'chzzkCheese', label: '치즈 후원' }, { key: 'chzzkSubscribe', label: '치지직 구독' }] },
 ];
 
 /** 후원 알림 (p71): 각 후원 종류별 알림 노출 여부 */
