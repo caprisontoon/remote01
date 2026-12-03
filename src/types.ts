@@ -100,6 +100,18 @@ export interface Donation {
   game?: { name: string; server: string; character: string; item: string };
   /** 뽑기: 완료 처리 여부 (p45) */
   completed?: boolean;
+  /** 투네이션 서버에서 받은 후원의 원본 정보 (다시 재생·차단 요청에 쓴다) */
+  server?: ServerRef;
+}
+
+export interface ServerRef {
+  /** 알림 시각 원본(틱). 다시 재생 요청의 키 */
+  time: string;
+  /** 다시 재생 type (1 = 후원, 2 = 플랫폼 알림). null = 다시 재생 없음 */
+  replay: 1 | 2 | null;
+  code: number;
+  /** 가리지 않은 계정 (차단 요청에 쓴다) */
+  acc: string;
 }
 
 export type ListTab = 'all' | 'game' | 'draw';

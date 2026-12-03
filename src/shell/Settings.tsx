@@ -10,6 +10,7 @@ import type { Shortcut, ShortcutAction } from '../types';
 import { Button, Confirm, IconButton, Modal, Segmented, Toggle, fieldClass } from '../components/ui';
 import { uid } from '../api/mockData';
 import { useInstall } from '../lib/pwa';
+import { canUseServer, dataSource, switchDataSource } from '../lib/dataSource';
 
 type Tab = 'basic' | 'shortcut' | 'live' | 'info';
 
@@ -225,6 +226,89 @@ function InstallApp() {
  * 일시정지·스킵 같은 제어는 아직 서버 프로토콜이 확인되지 않아 연동되지 않는다.
  */
 export function LiveSettings() {
+  if (dataSource === 'server') return <ServerSettings />;
+  return (
+    <div className="space-y-6">
+      {canUseServer && (
+        <div className="rounded-card border border-line bg-surface-raised p-4 space-y-2 text-body text-text">
+          <p className="font-semibold">투네이션 서버 연결</p>
+          <p className="text-caption text-text-secondary">체험용 목업 대신 투네이션 서버(기본: 개발 서버 dev.toon.at)에 로그인해 실제 데이터로 리모컨을 씁니다. 사내망에서만 접속되는 서버는 사내망에 연결된 PC에서 사용하세요.</p>
+          <Button size="sm" onClick={() => switchDataSource('server')}>투네이션 서버로 전환</Button>
+        </div>
+      )}
+      <AlertboxSettings />
+    </div>
+  );
+}
+
+/** 투네이션 서버 연동 상태·주소·연동 기록 (서버 모드) */
+function ServerSettings() {
+  const live = useData((d) => d.live);
+  const user = useData((d) => d.session.user);
+  const [host, setHost] = useState('');
+  const [ws, setWs] = useState('');
+  const [initial, setInitial] = useState({ host: '', ws: '' });
+  const [msg, setMsg] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
+  useEffect(() => {
+    void desktop?.server.info().then((i) => {
+      setHost(i.host);
+      setWs(i.wsBase);
+      setInitial({ host: i.host, ws: i.wsBase });
+    });
+  }, []);
+  const save = async () => {
+    try {
+      const info = await desktop!.server.configure(host, ws);
+      if (info.host !== initial.host) return location.reload();
+      setInitial({ host: info.host, ws: info.wsBase });
+      setMsg({ tone: 'ok', text: '저장했습니다. 실시간 연결을 다시 시작합니다.' });
+      await desktop!.server.disconnect();
+      void desktop!.server.connect();
+    } catch (e) {
+      setMsg({ tone: 'error', text: (e as Error).message });
+    }
+  };
+  const exportLog = async () => {
+    const r = await desktop!.server.exportLog();
+    if (r.ok) setMsg({ tone: 'ok', text: `연동 기록을 저장했습니다: ${r.path}` });
+  };
+  const status =
+    live.state === 'connected' ? { dot: 'bg-live', text: `실시간 연결됨 · 받은 후원 ${live.received}건` }
+    : live.state === 'connecting' ? { dot: 'bg-warning', text: '실시간 연결 중…' }
+    : live.state === 'error' ? { dot: 'bg-danger', text: live.message }
+    : { dot: 'bg-text-tertiary', text: '로그인 전' };
+  const field = `${fieldClass} w-full h-[34px]`;
+  return (
+    <div className="text-body text-text space-y-4">
+      <div className="rounded-card bg-surface-raised border border-line px-4 py-3 space-y-1">
+        <div className="flex items-center gap-2"><span className={`w-2.5 h-2.5 shrink-0 rounded-pill ${status.dot}`} /><span className="font-medium break-all">{status.text}</span></div>
+        {user && <p className="text-caption text-text-secondary">로그인: {user.nickname} · {user.loginMethod}</p>}
+      </div>
+      <label className="block space-y-1">
+        <span className="text-caption font-semibold text-text-secondary">서버 주소</span>
+        <input aria-label="서버 주소" className={field} value={host} onChange={(e) => setHost(e.target.value)} placeholder="https://dev.toon.at" />
+      </label>
+      <label className="block space-y-1">
+        <span className="text-caption font-semibold text-text-secondary">웹소켓 주소 (비우면 자동으로 찾음)</span>
+        <input aria-label="웹소켓 주소" className={field} value={ws} onChange={(e) => setWs(e.target.value)} placeholder="wss://…" />
+      </label>
+      <div className="flex flex-wrap gap-2">
+        <Button size="sm" disabled={host === initial.host && ws === initial.ws} onClick={() => void save()}>저장</Button>
+        <Button size="sm" variant="secondary" disabled={!user} onClick={() => void api.serverReload()}>서버에서 다시 받기</Button>
+        <Button size="sm" variant="secondary" onClick={() => void exportLog()}>연동 기록 저장</Button>
+        <Button size="sm" variant="secondary" onClick={() => switchDataSource('mock')}>목업으로 전환</Button>
+      </div>
+      {msg && <p className={`text-caption break-all ${msg.tone === 'error' ? 'text-danger' : 'text-text-secondary'}`}>{msg.text}</p>}
+      <ul className="text-caption text-text-tertiary space-y-1 list-disc pl-4">
+        <li>실제 데이터로 동작: 후원 리스트, 퀵 제어(일시정지·건너뛰기), 다시 재생, 차단, 볼륨, 후원 사용, 알림 설정, 영상 설정.</li>
+        <li>아직 목업으로 동작: 대기 중인 후원, 투표, 크루 후원, 투네애드, 뽑기 잔여, 채팅.</li>
+        <li>화면이 이상하면 [연동 기록 저장]으로 만든 파일을 전달해 주세요. 알림창 해시·토큰은 가려서 저장됩니다.</li>
+      </ul>
+    </div>
+  );
+}
+
+function AlertboxSettings() {
   const saved = useStore(settingsStore, (x) => x.liveAlertbox);
   const live = useData((d) => d.live);
   const [input, setInput] = useState(saved);

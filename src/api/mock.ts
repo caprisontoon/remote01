@@ -85,21 +85,21 @@ const params = () => new URLSearchParams(typeof location === 'undefined' ? '' : 
 
 export class MockBackend implements RemoteBackend {
   private history: Donation[];
-  private playQueue: string[] = [];
+  protected playQueue: string[] = [];
   private playingUntil = 0;
-  private timers: ReturnType<typeof setInterval>[] = [];
+  protected timers: ReturnType<typeof setInterval>[] = [];
   private chatNext = createChatMock();
   private chatTimer?: ReturnType<typeof setTimeout>;
   private toastSeq = 1;
 
-  constructor(private store: Store<RemoteData>) {
+  constructor(protected store: Store<RemoteData>) {
     this.history = drawHistory(Date.now(), 1200);
   }
 
-  private get d() {
+  protected get d() {
     return this.store.get();
   }
-  private set(patch: Partial<RemoteData> | ((s: RemoteData) => Partial<RemoteData>)) {
+  protected set(patch: Partial<RemoteData> | ((s: RemoteData) => Partial<RemoteData>)) {
     this.store.set(patch);
   }
 
@@ -119,7 +119,7 @@ export class MockBackend implements RemoteBackend {
     }, p.get('fast') === '1' ? 0 : 1400);
   }
 
-  private setPhase(phase: RemoteData['session']['phase']) {
+  protected setPhase(phase: RemoteData['session']['phase']) {
     this.set((s) => ({ session: { ...s.session, phase } }));
   }
 
@@ -134,7 +134,7 @@ export class MockBackend implements RemoteBackend {
     this.start();
   }
 
-  async login(id: string, password: string, keep: boolean) {
+  async login(id: string, password: string, keep: boolean): Promise<{ ok: true } | { ok: false; reason: 'mismatch' | 'failed' }> {
     await delay(400);
     if (!id || !password) return { ok: false as const, reason: 'mismatch' as const };
     if (password === 'fail') return { ok: false as const, reason: 'mismatch' as const };
@@ -147,7 +147,7 @@ export class MockBackend implements RemoteBackend {
     return { ok: true as const };
   }
 
-  async loginWithSns(provider: string) {
+  async loginWithSns(provider: string): Promise<{ ok: true } | { ok: false; reason: 'failed' }> {
     await delay(600);
     this.enter(`${provider} 로그인`);
     return { ok: true as const };
@@ -155,6 +155,15 @@ export class MockBackend implements RemoteBackend {
 
   selectAccount() {
     this.enter('통합 로그인');
+  }
+
+  async serverReload() {
+    /* 목업 모드에서는 받을 서버 데이터가 없다 */
+  }
+
+  /** 투네이션 서버 로그인 (서버 연동 모드에서만, ServerBackend가 구현) */
+  async serverLogin(_kind: 'web' | 'key', _key?: string): Promise<{ ok: true } | { ok: false; error: string }> {
+    return { ok: false, error: '목업 모드에서는 서버에 로그인하지 않습니다.' };
   }
 
   logout() {
@@ -273,7 +282,7 @@ export class MockBackend implements RemoteBackend {
 
   // ------------------------------------------------------------------ 시뮬레이터
 
-  private start() {
+  protected start() {
     if (this.timers.length) return;
     this.startChat();
     this.timers.push(setInterval(() => this.incoming(), 7000));
@@ -282,7 +291,7 @@ export class MockBackend implements RemoteBackend {
     this.timers.push(setInterval(() => this.incomingCrew(), 4000));
   }
 
-  private stop() {
+  protected stop() {
     this.timers.forEach(clearInterval);
     this.timers = [];
     clearTimeout(this.chatTimer);
@@ -332,7 +341,7 @@ export class MockBackend implements RemoteBackend {
   }
 
   /** 리스트에 추가하고, 통합 알림창 재생 큐에 넣는다. 탭별 최근 100건만 유지 (p41 ③). */
-  private addToList(items: Donation[], queue: boolean) {
+  protected addToList(items: Donation[], queue: boolean) {
     const tab = tabOf(items[0].kind);
     this.set((s) => {
       const merged = [...items, ...s.donations];
@@ -350,7 +359,7 @@ export class MockBackend implements RemoteBackend {
     if (queue && !this.d.blockedDonors.includes(items[0].donorId)) this.playQueue.push(items.map((d) => d.id).join(','));
   }
 
-  private tick() {
+  protected tick() {
     const now = Date.now();
     // 통합 알림창 재생 싱크 (p43): 한 번에 한 묶음씩 재생
     if (this.d.playingIds.length && now >= this.playingUntil) this.set({ playingIds: [] });

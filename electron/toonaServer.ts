@@ -1,0 +1,467 @@
+// 투네이션 서버(기본: 개발 서버 https://dev.toon.at) 연동 — 설치형 메인 프로세스.
+// 기존 설치형 리모컨과 같은 방식으로 통신한다 (브라우저 CORS 제약이 없는 메인 프로세스에서 호출).
+//  - 로그인: 투네이션 웹 로그인 창(캡차·SNS는 웹페이지가 처리) → 쿠키로 /service/login/session → 알림창 해시
+//           또는 API 키 로그인(/dapi/fetch/streamingapp/v3/{key})
+//  - 요청: 알림 목록·리모컨 설정 받기, 일시정지·건너뛰기·볼륨·켜기/끄기 명령 보내기
+//  - 실시간: wss://…/base64({auth: 해시, service:"alertcontroller"}), 12초마다 #ping
+//  - 연동 기록: 요청·응답·웹소켓 메시지를 최근 400개까지 보관하고, 비밀값을 가려 파일로 내보낸다
+// 응답을 리모컨 화면 상태로 바꾸는 일은 렌더러(src/api/serverBackend.ts)가 한다.
+import { BrowserWindow, app, dialog, net, safeStorage, session, type Session } from 'electron';
+import fs from 'node:fs';
+import path from 'node:path';
+import WebSocket from 'ws';
+import {
+  CLOSE_REASON,
+  DEFAULT_SERVER_HOST,
+  PATHS,
+  fillPath,
+  findSocketBase,
+  maskSecrets,
+  parseApiKeyLogin,
+  parseLoginSession,
+  socketUrl,
+  type HttpResult,
+  type LoginResult,
+  type ServerCommand,
+  type ServerEvent,
+  type ServerFetch,
+  type ServerInfo,
+  type ServerSession,
+} from '../src/api/toonaServer';
+
+const PARTITION = 'persist:toona-server';
+const PING_MS = 12_000;
+const RECONNECT_MS = 10_000;
+const LOG_MAX = 400;
+
+interface Saved {
+  host: string;
+  /** 직접 지정한 웹소켓 주소 (비우면 자동으로 찾는다) */
+  wsBase: string;
+  /** 자동으로 찾아 연결에 성공했던 주소 */
+  wsDetected?: string;
+  /** 로그인 세션 (safeStorage로 암호화한 base64) */
+  session?: string;
+}
+
+interface LogEntry {
+  at: string;
+  kind: 'http' | 'ws' | 'info';
+  text: string;
+  body?: string;
+}
+
+export class ToonaServer {
+  private file = path.join(app.getPath('userData'), 'toona-server.json');
+  private saved: Saved = { host: DEFAULT_SERVER_HOST, wsBase: '' };
+  private sess: ServerSession | null = null;
+  private ws: WebSocket | null = null;
+  private pingTimer: NodeJS.Timeout | undefined;
+  private retryTimer: NodeJS.Timeout | undefined;
+  private missedPongs = 0;
+  private socketWanted = false;
+  private log: LogEntry[] = [];
+  private loginWin: BrowserWindow | null = null;
+
+  constructor(private emit: (ev: ServerEvent) => void) {
+    try {
+      this.saved = { ...this.saved, ...JSON.parse(fs.readFileSync(this.file, 'utf-8')) };
+    } catch {
+      /* 처음 실행 */
+    }
+    if (this.saved.session) {
+      try {
+        const raw = safeStorage.isEncryptionAvailable() ? safeStorage.decryptString(Buffer.from(this.saved.session, 'base64')) : Buffer.from(this.saved.session, 'base64').toString();
+        this.sess = JSON.parse(raw);
+      } catch {
+        this.sess = null;
+      }
+    }
+  }
+
+  private get ses(): Session {
+    return session.fromPartition(PARTITION);
+  }
+
+  private persist() {
+    try {
+      fs.writeFileSync(this.file, JSON.stringify(this.saved, null, 2));
+    } catch {
+      /* 저장 실패는 무시 (다음 실행에 다시 로그인) */
+    }
+  }
+
+  private saveSession(s: ServerSession | null) {
+    this.sess = s;
+    if (!s) delete this.saved.session;
+    else {
+      const raw = JSON.stringify(s);
+      this.saved.session = safeStorage.isEncryptionAvailable() ? safeStorage.encryptString(raw).toString('base64') : Buffer.from(raw).toString('base64');
+    }
+    this.persist();
+  }
+
+  info(): ServerInfo {
+    return { host: this.saved.host, wsBase: this.saved.wsBase, loggedIn: !!this.sess, method: this.sess?.method, linktag: this.sess?.linktag };
+  }
+
+  /** 서버 주소 바꾸기. 주소가 바뀌면 로그인 세션은 지운다 */
+  configure(host: string, wsBase: string) {
+    const h = normalizeHost(host) ?? DEFAULT_SERVER_HOST;
+    const w = wsBase.trim().replace(/\/+$/, '');
+    if (w && !/^wss?:\/\//.test(w)) throw new Error('웹소켓 주소는 wss:// 로 시작해야 합니다.');
+    if (h !== this.saved.host) {
+      this.logout();
+      delete this.saved.wsDetected;
+    }
+    this.saved.host = h;
+    this.saved.wsBase = w;
+    this.persist();
+    return this.info();
+  }
+
+  // ------------------------------------------------------------------ 기록
+
+  private record(kind: LogEntry['kind'], text: string, body?: unknown) {
+    const secrets = [this.sess?.hash, this.sess?.jwt];
+    let b: string | undefined;
+    if (body !== undefined) {
+      b = typeof body === 'string' ? body : JSON.stringify(body);
+      if (b.length > 8000) b = `${b.slice(0, 8000)}…(${b.length}자 중 8000자)`;
+      b = maskSecrets(b, secrets);
+    }
+    this.log.unshift({ at: new Date().toISOString(), kind, text: maskFields(maskSecrets(text, secrets)), body: b && maskFields(b) });
+    if (this.log.length > LOG_MAX) this.log.length = LOG_MAX;
+  }
+
+  async exportLog(parent: BrowserWindow | null): Promise<{ ok: boolean; path?: string }> {
+    const stamp = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '');
+    const opts = { defaultPath: path.join(app.getPath('downloads'), `toona-연동기록-${stamp}.json`), filters: [{ name: 'JSON', extensions: ['json'] }] };
+    const r = parent ? await dialog.showSaveDialog(parent, opts) : await dialog.showSaveDialog(opts);
+    if (r.canceled || !r.filePath) return { ok: false };
+    const data = {
+      app: app.getVersion(),
+      exportedAt: new Date().toISOString(),
+      host: this.saved.host,
+      wsBase: this.saved.wsBase || this.saved.wsDetected || '(자동)',
+      loggedIn: !!this.sess,
+      loginMethod: this.sess?.method,
+      socket: this.ws ? ['연결 중', '연결됨', '끊는 중', '끊김'][this.ws.readyState] : '없음',
+      entries: this.log,
+    };
+    fs.writeFileSync(r.filePath, JSON.stringify(data, null, 2));
+    return { ok: true, path: r.filePath };
+  }
+
+  // ------------------------------------------------------------------ HTTP
+
+  private url(p: string, vars: Record<string, string | number> = {}) {
+    return this.saved.host + fillPath(p, { hash: this.sess?.hash ?? '', ...vars });
+  }
+
+  request(url: string, o: { method?: 'GET' | 'POST'; form?: Record<string, string | number>; headers?: Record<string, string> } = {}): Promise<HttpResult> {
+    // 설정한 서버 주소로만 보낸다
+    if (!url.startsWith(`${this.saved.host}/`)) return Promise.reject(new Error(`허용되지 않은 주소: ${url}`));
+    const method = o.method ?? (o.form ? 'POST' : 'GET');
+    const body = o.form ? new URLSearchParams(Object.entries(o.form).map(([k, v]): [string, string] => [k, String(v)])).toString() : undefined;
+    return new Promise((resolve, reject) => {
+      const req = net.request({ url, method, session: this.ses, useSessionCookies: true });
+      req.setHeader('Content-Type', 'application/x-www-form-urlencoded; charset=UTF-8');
+      req.setHeader('Accept', 'application/json, text/plain, */*');
+      if (this.sess?.jwt) req.setHeader('Authorization', `Bearer ${this.sess.jwt}`);
+      for (const [k, v] of Object.entries(o.headers ?? {})) req.setHeader(k, v);
+      const timer = setTimeout(() => req.abort(), 15_000);
+      req.on('response', (res) => {
+        const chunks: Buffer[] = [];
+        res.on('data', (c) => chunks.push(Buffer.from(c)));
+        res.on('end', () => {
+          clearTimeout(timer);
+          const text = Buffer.concat(chunks).toString('utf-8');
+          let parsed: unknown = text;
+          try {
+            parsed = text ? JSON.parse(text) : null;
+          } catch {
+            /* HTML 등은 문자열 그대로 */
+          }
+          this.record('http', `${method} ${url} → ${res.statusCode}${body ? ` (보냄: ${body})` : ''}`, parsed);
+          resolve({ status: res.statusCode, body: parsed });
+        });
+      });
+      req.on('error', (err) => {
+        clearTimeout(timer);
+        this.record('http', `${method} ${url} → 오류 ${err.message}`);
+        reject(err);
+      });
+      req.on('abort', () => {
+        clearTimeout(timer);
+        this.record('http', `${method} ${url} → 시간 초과`);
+        reject(new Error('서버 응답이 없습니다 (15초).'));
+      });
+      req.end(body);
+    });
+  }
+
+  /** 로그인된 상태에서 데이터 받기 */
+  async fetch(what: ServerFetch): Promise<HttpResult> {
+    if (!this.sess && what !== 'notice') throw new Error('로그인이 필요합니다.');
+    return this.request(this.url(PATHS[what]));
+  }
+
+  async command(c: ServerCommand): Promise<HttpResult> {
+    if (!this.sess) throw new Error('로그인이 필요합니다.');
+    switch (c.name) {
+      case 'pause':
+        return this.request(this.url(PATHS.switchAlert), { form: { type: c.type, on: c.on ? 1 : 0 } });
+      case 'switch':
+        return this.request(this.url(PATHS.switchAlert), { form: { type: c.type, on: c.on ? 1 : 0, platform_version: '' } });
+      case 'volume':
+        return this.request(this.url(PATHS.volumeSet), { form: { type: c.type, volume: Math.round(c.value) } });
+      case 'skip':
+        return this.request(this.url(c.path));
+      case 'replay':
+        return this.request(this.url(PATHS.replay, { hash: c.time, type: c.replayType }), { method: 'POST', form: {} });
+      case 'block':
+        return this.request(this.url(PATHS.blockDonator, { block: String(c.on), acc: c.acc }));
+    }
+  }
+
+  // ------------------------------------------------------------------ 로그인
+
+  /** 투네이션 웹 로그인 창. 로그인이 끝나 크리에이터 페이지로 넘어가면 세션을 받아 창을 닫는다 */
+  loginWithWeb(parent: BrowserWindow | null): Promise<LoginResult> {
+    if (this.loginWin && !this.loginWin.isDestroyed()) {
+      this.loginWin.focus();
+      return Promise.resolve({ ok: false, error: '로그인 창이 이미 열려 있습니다.' });
+    }
+    const host = new URL(this.saved.host);
+    return new Promise((resolve) => {
+      let done = false;
+      const finish = (r: LoginResult) => {
+        if (done) return;
+        done = true;
+        if (this.loginWin && !this.loginWin.isDestroyed()) this.loginWin.close();
+        this.loginWin = null;
+        resolve(r);
+      };
+      const win = new BrowserWindow({
+        width: 480,
+        height: 780,
+        parent: parent ?? undefined,
+        title: `투네이션 로그인 (${host.host})`,
+        autoHideMenuBar: true,
+        webPreferences: { partition: PARTITION, contextIsolation: true, nodeIntegration: false, sandbox: true },
+      });
+      this.loginWin = win;
+      // SNS 로그인 팝업은 같은 세션의 새 창으로 연다
+      win.webContents.setWindowOpenHandler(() => ({
+        action: 'allow',
+        overrideBrowserWindowOptions: { parent: win, autoHideMenuBar: true, webPreferences: { partition: PARTITION, contextIsolation: true, nodeIntegration: false, sandbox: true } },
+      }));
+      let checking = false;
+      const check = async (raw: string) => {
+        let u: URL;
+        try {
+          u = new URL(raw);
+        } catch {
+          return;
+        }
+        if (u.host !== host.host) return;
+        if (u.pathname.startsWith('/streamer/login') && u.searchParams.get('error') === '10') {
+          return finish({ ok: false, error: '탈퇴 신청한 계정입니다. 투네이션 웹사이트에서 계정을 복구한 뒤 다시 로그인해 주세요.' });
+        }
+        // 로그인이 끝나면 /streamer/… (대시보드 등)로 넘어간다
+        if (!u.pathname.startsWith('/streamer') || u.pathname.startsWith('/streamer/login') || checking) return;
+        checking = true;
+        this.record('info', `로그인 창 이동: ${u.origin}${u.pathname}`);
+        try {
+          const r = await this.request(`${this.saved.host}${PATHS.loginSession}`);
+          const s = parseLoginSession(r.body);
+          if (s) {
+            this.saveSession(s);
+            this.record('info', `로그인 성공 (웹, linktag=${s.linktag ?? '-'})`);
+            return finish({ ok: true });
+          }
+          finish({ ok: false, error: '로그인은 되었지만 크리에이터(알림창) 정보를 받지 못했습니다. 크리에이터 계정인지 확인해 주세요.' });
+        } catch (e) {
+          finish({ ok: false, error: `세션을 받지 못했습니다: ${(e as Error).message}` });
+        } finally {
+          checking = false;
+        }
+      };
+      win.webContents.on('did-navigate', (_e, url) => void check(url));
+      win.webContents.on('did-redirect-navigation', (_e, url) => void check(url));
+      win.webContents.on('did-navigate-in-page', (_e, url) => void check(url));
+      win.webContents.on('did-fail-load', (_e, code, desc, url, isMain) => {
+        if (isMain && code !== -3) {
+          this.record('info', `로그인 창 불러오기 실패: ${desc} (${url})`);
+          finish({ ok: false, error: `${host.host}에 접속할 수 없습니다 (${desc}). 사내망에 연결되어 있는지 확인해 주세요.` });
+        }
+      });
+      win.on('closed', () => finish({ ok: false, error: '로그인 창을 닫았습니다.' }));
+      void win.loadURL(`${this.saved.host}${PATHS.loginPage}`);
+    });
+  }
+
+  async loginWithKey(key: string): Promise<LoginResult> {
+    const k = key.trim();
+    if (!/^[A-Za-z0-9_-]{8,}$/.test(k)) return { ok: false, error: 'API 키 형식이 올바르지 않습니다.' };
+    try {
+      const r = await this.request(this.saved.host + fillPath(PATHS.apiKeyLogin, { key: k }));
+      const s = parseApiKeyLogin(r.body);
+      if (!s) return { ok: false, error: 'API 키로 로그인하지 못했습니다. 키를 확인해 주세요.' };
+      this.saveSession(s);
+      this.record('info', `로그인 성공 (API 키, linktag=${s.linktag ?? '-'})`);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: `${new URL(this.saved.host).host}에 접속할 수 없습니다: ${(e as Error).message}` };
+    }
+  }
+
+  logout() {
+    this.disconnect();
+    this.saveSession(null);
+    void this.ses.clearStorageData();
+    this.record('info', '로그아웃');
+  }
+
+  // ------------------------------------------------------------------ 웹소켓
+
+  private async socketCandidates(): Promise<string[]> {
+    if (this.saved.wsBase) return [this.saved.wsBase];
+    const list: string[] = [];
+    if (this.saved.wsDetected) list.push(this.saved.wsDetected);
+    const host = new URL(this.saved.host).host;
+    if (host === 'toon.at') list.push('wss://ws.toon.at');
+    // 웹 리모컨 페이지에 들어 있는 웹소켓 주소를 찾는다
+    try {
+      const r = await this.request(this.url(PATHS.controllerPage));
+      const found = typeof r.body === 'string' ? findSocketBase(r.body) : null;
+      if (found) list.push(found);
+    } catch {
+      /* 다음 후보 */
+    }
+    const sub = host.split('.')[0];
+    const rest = host.split('.').slice(1).join('.');
+    if (sub && rest) list.push(`wss://${sub}-ws.${rest}`, `wss://ws-${sub}.${rest}`, `wss://${sub}ws.${rest}`, `wss://ws.${host}`, `wss://${host}`);
+    return [...new Set(list)];
+  }
+
+  async connect() {
+    if (!this.sess) return;
+    // 이전 연결이 남아 있으면 닫고 새로 연결한다
+    clearTimeout(this.retryTimer);
+    clearInterval(this.pingTimer);
+    this.ws?.removeAllListeners();
+    this.ws?.terminate();
+    this.ws = null;
+    this.socketWanted = true;
+    const candidates = await this.socketCandidates();
+    for (const base of candidates) {
+      if (!this.socketWanted) return;
+      const ok = await this.open(base);
+      if (ok) {
+        if (!this.saved.wsBase && this.saved.wsDetected !== base) {
+          this.saved.wsDetected = base;
+          this.persist();
+        }
+        return;
+      }
+    }
+    this.emit({ type: 'socket', state: 'closed', message: `실시간 연결 주소를 찾지 못했습니다 (시도: ${candidates.join(', ')}). 설정에서 웹소켓 주소를 직접 입력할 수 있습니다.` });
+    this.retryTimer = setTimeout(() => void this.connect(), RECONNECT_MS * 3);
+  }
+
+  private open(base: string): Promise<boolean> {
+    return new Promise((resolve) => {
+      if (!this.sess) return resolve(false);
+      const url = socketUrl(base, this.sess.hash);
+      this.emit({ type: 'socket', state: 'connecting', url: base });
+      this.record('ws', `연결 시도 ${base}/…`);
+      const ws = new WebSocket(url, { headers: { Origin: this.saved.host }, handshakeTimeout: 6000 });
+      let opened = false;
+      ws.on('open', () => {
+        opened = true;
+        this.ws = ws;
+        this.missedPongs = 0;
+        this.record('ws', `연결됨 ${base}`);
+        this.emit({ type: 'socket', state: 'open', url: base });
+        clearInterval(this.pingTimer);
+        this.pingTimer = setInterval(() => {
+          if (ws.readyState !== WebSocket.OPEN) return;
+          if (++this.missedPongs > 3) {
+            this.record('ws', '#pong 응답 없음 → 다시 연결');
+            ws.terminate();
+            return;
+          }
+          ws.send('#ping');
+        }, PING_MS);
+        resolve(true);
+      });
+      ws.on('message', (raw) => {
+        const text = raw.toString();
+        if (text === '#pong') {
+          this.missedPongs = 0;
+          return;
+        }
+        let data: unknown = text;
+        try {
+          data = JSON.parse(text);
+        } catch {
+          /* 문자열 그대로 */
+        }
+        this.record('ws', '받음', data);
+        this.emit({ type: 'message', data });
+      });
+      ws.on('close', (code, reason) => {
+        clearInterval(this.pingTimer);
+        if (this.ws === ws) this.ws = null;
+        this.record('ws', `닫힘 code=${code} ${reason.toString()}`);
+        if (!opened) return resolve(false);
+        if (CLOSE_REASON[code]) {
+          this.socketWanted = false;
+          this.saveSession(null);
+          this.emit({ type: 'forceLogout', message: CLOSE_REASON[code] });
+          return;
+        }
+        if (!this.socketWanted) return;
+        this.emit({ type: 'socket', state: 'closed', message: '연결이 끊겼습니다. 10초 뒤 다시 연결합니다.' });
+        this.retryTimer = setTimeout(() => void this.connect(), RECONNECT_MS);
+      });
+      ws.on('error', (err) => {
+        this.record('ws', `오류 ${err.message}`);
+        if (!opened) {
+          ws.removeAllListeners();
+          ws.terminate();
+          resolve(false);
+        }
+      });
+    });
+  }
+
+  disconnect() {
+    this.socketWanted = false;
+    clearTimeout(this.retryTimer);
+    clearInterval(this.pingTimer);
+    this.ws?.removeAllListeners();
+    this.ws?.terminate();
+    this.ws = null;
+  }
+}
+
+/** 로그인 응답의 해시·토큰, 주소 속 API 키·컨트롤러 해시를 가린다 (세션을 받기 전 기록에도 적용) */
+function maskFields(text: string): string {
+  return text
+    .replace(/("(?:hash|toonnation_api_jwt|accessToken|access_token|token|jwt|itoken)"\s*:\s*")([^"]{0,3})[^"]*"/g, '$1$2…(가림)"')
+    .replace(/(streamingapp\/v3\/|widget\/controller\/|widget\/alertbox\/)([^/?\s"]{0,3})[^/?\s"]*/g, '$1$2…(가림)');
+}
+
+export function normalizeHost(input: string): string | null {
+  const s = input.trim();
+  if (!s) return null;
+  try {
+    const u = new URL(/^https?:\/\//.test(s) ? s : `https://${s}`);
+    return `${u.protocol}//${u.host}`;
+  } catch {
+    return null;
+  }
+}

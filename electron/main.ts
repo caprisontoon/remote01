@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { attachedGroup, snap, type Box } from './magnet';
 import { ToonationFeed } from './toonation';
+import { ToonaServer } from './toonaServer';
 import { setupUpdater } from './updater';
 
 const DEV_URL = process.env.VITE_DEV_SERVER_URL;
@@ -292,6 +293,20 @@ const toonation = new ToonationFeed(
 ipcMain.handle('toonation:connect', (_e, input: string) => toonation.connect(input));
 ipcMain.handle('toonation:disconnect', () => toonation.disconnect());
 ipcMain.handle('toonation:rawMessages', () => rawMessages);
+
+// 투네이션 서버(개발 서버) 연동. 설정의 '데이터 연결'이 개발 서버일 때 렌더러가 사용한다.
+let server: ToonaServer | null = null;
+const srv = () => (server ??= new ToonaServer((ev) => main?.webContents.send('server:event', ev)));
+ipcMain.handle('server:info', () => srv().info());
+ipcMain.handle('server:configure', (_e, host: string, wsBase: string) => srv().configure(host, wsBase));
+ipcMain.handle('server:loginWeb', () => srv().loginWithWeb(main));
+ipcMain.handle('server:loginKey', (_e, key: string) => srv().loginWithKey(key));
+ipcMain.handle('server:logout', () => srv().logout());
+ipcMain.handle('server:connect', () => srv().connect());
+ipcMain.handle('server:disconnect', () => srv().disconnect());
+ipcMain.handle('server:fetch', (_e, what: Parameters<ToonaServer['fetch']>[0]) => srv().fetch(what));
+ipcMain.handle('server:command', (_e, c: Parameters<ToonaServer['command']>[0]) => srv().command(c));
+ipcMain.handle('server:exportLog', () => srv().exportLog(main));
 
 ipcMain.on('app:openExternal', (_e, url: string) => {
   if (/^https?:\/\//.test(url)) void shell.openExternal(url);

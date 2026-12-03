@@ -1,3 +1,4 @@
+import { dataSource } from './lib/dataSource';
 import { useEffect, useState } from 'react';
 import { api, dataStore, detachedWidgetId, settingsStore } from './state/app';
 import { uiStore } from './state/ui';
@@ -87,7 +88,7 @@ export default function App() {
 
   // 저장된 알림창 키가 있으면 로그인 후 자동 연결
   useEffect(() => {
-    if (!desktop || detachedWidgetId || phase !== 'ready') return;
+    if (!desktop || detachedWidgetId || phase !== 'ready' || dataSource === 'server') return;
     const key = settingsStore.get().liveAlertbox;
     if (key) void desktop.toonation.connect(key);
     return () => void desktop?.toonation.disconnect();
