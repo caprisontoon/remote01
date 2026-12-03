@@ -53,8 +53,8 @@ export function initialData(now = Date.now()): RemoteData {
     paused: { alert: false, drawing: false, draw: false },
     volume: { tts: 75, video: 60, voice: 75, roulette: 50, luckybox: 75, play: 75, draw: 75 },
     usageMaster: true,
-    usage: { text: true, mini: true, voice: true, video: true, roulette: true, quest: true, drawing: false, gift: true, luckybox: true, play: true, signature: true, game: true, crew: false },
-    alerts: { toneAd: true, ytSuperchat: true, ytMembership: true, chzzkCheese: true, chzzkSubscribe: true, twitchBits: true, twitchSubscribe: true, twitchGiftSub: true, twitchGiftSubCount: false, twitchRaid: true, toonation: true },
+    usage: { text: true, mini: true, voice: true, video: true, roulette: true, quest: true, drawing: false, gift: true, luckybox: true, play: true, signature: true, game: true, wishlist: true, vote: true, crew: false },
+    alerts: { toneAd: true, ytSuperchat: true, ytMembership: true, chzzkCheese: true, chzzkSubscribe: true, twitchBits: true, twitchSubscribe: true, twitchGiftSub: true, twitchGiftSubCount: false, twitchRaid: true, twitchFollow: true, twitchHost: false, ytSubscribe: true, toonation: true },
     video: { autoplay: false, audioOnly: false },
     drawBoards: initialDrawBoards(),
     votePresets: [

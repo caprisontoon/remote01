@@ -172,6 +172,8 @@ export type UsageKey =
   | 'play'
   | 'signature'
   | 'game'
+  | 'wishlist'
+  | 'vote'
   | 'crew';
 
 export type AlertKey =
@@ -185,6 +187,9 @@ export type AlertKey =
   | 'twitchGiftSub'
   | 'twitchGiftSubCount'
   | 'twitchRaid'
+  | 'twitchFollow'
+  | 'twitchHost'
+  | 'ytSubscribe'
   | 'toonation';
 
 export interface DrawBoard {

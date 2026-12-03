@@ -268,6 +268,8 @@ export const USAGE_FIELDS: Record<UsageKey, string[]> = {
   play: ['enabled_playbox'],
   signature: ['enabled_signature'],
   game: ['enabled_game'],
+  wishlist: ['enabled_wishlist'],
+  vote: ['enabled_voting'],
   crew: ['enabled_crew'],
 };
 
@@ -284,6 +286,9 @@ export const ALERT_FIELD: Record<AlertKey, string> = {
   twitchGiftSub: 'twitch_subgiftone',
   twitchGiftSubCount: 'twitch_subgift',
   twitchRaid: 'twitch_raid',
+  twitchFollow: 'twitch_follow',
+  twitchHost: 'twitch_host',
+  ytSubscribe: 'youtube_subs',
 };
 
 /** 퀵 제어: 일시정지 type, 건너뛰기 경로 */
@@ -336,12 +341,12 @@ export function configToState(res: unknown, cur: ControlState): ConfigPatch {
 
 const REMOTE_VOLUME: Record<number, VolumeKey> = { 204: 'video', 208: 'voice', 209: 'roulette', 210: 'tts', 219: 'luckybox', 259: 'play', 410: 'draw' };
 const REMOTE_ALERT: Record<number, AlertKey> = {
-  211: 'toonation', 212: 'twitchSubscribe', 215: 'twitchBits', 216: 'twitchRaid', 217: 'twitchGiftSubCount', 218: 'twitchGiftSub',
+  211: 'toonation', 212: 'twitchSubscribe', 213: 'twitchFollow', 214: 'twitchHost', 221: 'ytSubscribe', 215: 'twitchBits', 216: 'twitchRaid', 217: 'twitchGiftSubCount', 218: 'twitchGiftSub',
   222: 'ytSuperchat', 223: 'ytMembership', 460: 'chzzkSubscribe', 461: 'chzzkCheese', 472: 'toneAd',
 };
 const REMOTE_USAGE: Record<number, UsageKey> = {
   231: 'text', 232: 'voice', 233: 'mini', 240: 'video', 241: 'roulette', 400: 'roulette', 238: 'quest', 243: 'drawing', 242: 'gift',
-  310: 'luckybox', 250: 'play', 482: 'signature', 1001: 'game', 1002: 'crew',
+  310: 'luckybox', 250: 'play', 482: 'signature', 1001: 'game', 1002: 'crew', 236: 'wishlist', 237: 'vote',
 };
 /** 설정 변경 알림이 아닌 원격 명령 */
 export const REMOTE_CANCEL = 201;
