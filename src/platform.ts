@@ -73,6 +73,8 @@ export interface DesktopBridge {
     /** 투네이션 웹 로그인 창 (캡차·SNS는 웹페이지가 처리) */
     loginWeb(): Promise<LoginResult>;
     loginKey(key: string): Promise<LoginResult>;
+    /** 연결된 방송 채널(채팅용)을 다시 받는다 */
+    refreshChannels(): Promise<void>;
     /** 웹 리모컨 주소(…/widget/controller/<해시>)로 연결 */
     loginController(url: string): Promise<LoginResult>;
     logout(): Promise<void>;
@@ -82,6 +84,9 @@ export interface DesktopBridge {
     command(c: ServerCommand): Promise<HttpResult>;
     /** 연동 기록(요청·응답·웹소켓 메시지)을 파일로 저장 */
     exportLog(): Promise<{ ok: boolean; path?: string }>;
+    /** 실제 방송 채팅 연결 (트위치 IRC·치지직 채팅, 읽기 전용) */
+    chatStart(channels: { twitch?: string; chzzk?: string }): Promise<void>;
+    chatStop(): Promise<void>;
     onEvent(cb: (ev: ServerEvent) => void): () => void;
   };
   setShortcuts(list: Shortcut[]): Promise<{ id: string; ok: boolean }[]>;

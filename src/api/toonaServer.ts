@@ -402,6 +402,23 @@ export interface ServerSession {
   linktag?: string;
   jwt?: string;
   method: 'web' | 'apikey' | 'controller';
+  /** 연결된 방송 채널 (채팅 연결에 쓴다): 트위치 로그인 이름, 치지직 채널 ID, 유튜브 채널 ID */
+  channels?: { twitch?: string; chzzk?: string; youtube?: string };
+}
+
+/** 연결 계정 응답 → 방송 채널 (1 트위치, 2 구글, 8 네이버/치지직) */
+export function channelsFrom(res: unknown): NonNullable<ServerSession['channels']> {
+  const list = (res as { linked_accounts?: unknown } | null)?.linked_accounts;
+  const out: NonNullable<ServerSession['channels']> = {};
+  if (!Array.isArray(list)) return out;
+  for (const a of list as { type?: unknown; account?: unknown }[]) {
+    const acc = str(a?.account) ?? '';
+    const type = num(a?.type, 0);
+    if (type === 1) out.twitch = /twitch\.tv\/([^/?#]+)/.exec(acc)?.[1]?.toLowerCase() ?? (acc && !acc.includes('/') ? acc.toLowerCase() : undefined);
+    if (type === 2) out.youtube = /channel\/([^/?#]+)/.exec(acc)?.[1];
+    if (type === 8) out.chzzk = /(?:channel|live)\/([^/?#]+)/.exec(acc)?.[1] ?? (/^[0-9a-f]{32}$/.test(acc) ? acc : undefined);
+  }
+  return out;
 }
 
 export function parseLoginSession(res: unknown): ServerSession | null {
@@ -450,6 +467,8 @@ export function maskSecrets(text: string, secrets: (string | undefined)[]): stri
 // ------------------------------------------------------------------ 설치형 메인 프로세스와 주고받는 모양
 
 export type ServerEvent =
+  | { type: 'chat'; msg: import('../chat/engine').ChatMsg }
+  | { type: 'chatStatus'; status: { platform: 'twitch' | 'chzzk'; state: 'connecting' | 'open' | 'error'; message?: string } }
   | { type: 'socket'; state: 'connecting' | 'open' | 'closed'; message?: string; url?: string }
   | { type: 'message'; data: unknown }
   | { type: 'forceLogout'; message: string };
@@ -462,6 +481,8 @@ export interface ServerInfo {
   apiDefault: string;
   /** 로그인 토큰(JWT)이 있는지. 웹 리모컨 주소·API 키 연결에는 없다 */
   hasToken: boolean;
+  /** 연결된 방송 채널 (채팅 연결용) */
+  channels: NonNullable<ServerSession['channels']>;
   loggedIn: boolean;
   method?: ServerSession['method'];
   linktag?: string;

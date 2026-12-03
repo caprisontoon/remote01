@@ -91,6 +91,8 @@ export class ServerBackend extends MockBackend {
   private crewLive = false;
   private crewTimer?: ReturnType<typeof setInterval>;
   private crewNoTokenShown = false;
+  private chatOpen = new Set<string>();
+  private chatErrorShown = new Set<string>();
 
   constructor(store: Store<RemoteData>, private srv: Server) {
     super(store);
@@ -128,7 +130,20 @@ export class ServerBackend extends MockBackend {
     this.leave();
   }
 
+  /** 연결 계정의 트위치·치지직 채널 채팅을 받는다 (유튜브는 아직 지원하지 않는다) */
+  private startLiveChat() {
+    const ch = this.info?.channels ?? {};
+    this.chatOpen.clear();
+    this.chatErrorShown.clear();
+    if (!ch.twitch && !ch.chzzk) {
+      if (ch.youtube) this.toast('유튜브 채팅은 아직 연결하지 않습니다. 트위치·치지직 채널이 연결되어 있으면 채팅이 보입니다.', 'info', 5000);
+      return;
+    }
+    void this.srv.chatStart({ twitch: ch.twitch, chzzk: ch.chzzk });
+  }
+
   private leave(message?: string) {
+    void this.srv.chatStop();
     this.stop();
     clearInterval(this.crewTimer);
     this.set((s) => ({ session: { ...s.session, phase: 'login', user: undefined, showAd: false }, live: { state: 'off' }, donations: [], playingIds: [] }));
@@ -136,6 +151,8 @@ export class ServerBackend extends MockBackend {
   }
 
   private async enterServer() {
+    // 연결된 방송 채널(채팅용)을 받아 둔다
+    await this.srv.refreshChannels().catch(() => undefined);
     this.info = await this.srv.info();
     const host = new URL(this.info.host).host;
     const how = this.info.method === 'apikey' ? 'API 키' : this.info.method === 'controller' ? '웹 리모컨 주소' : '웹 로그인';
@@ -167,6 +184,7 @@ export class ServerBackend extends MockBackend {
     this.start();
     await this.reload();
     void this.srv.connect();
+    this.startLiveChat();
   }
 
   async serverReload() {
@@ -220,6 +238,18 @@ export class ServerBackend extends MockBackend {
 
   private onEvent(ev: ServerEvent) {
     if (ev.type === 'forceLogout') return this.leave(ev.message);
+    if (ev.type === 'chat') return void this.set((s) => ({ chat: [...s.chat.slice(-299), ev.msg] }));
+    if (ev.type === 'chatStatus') {
+      const st = ev.status;
+      const name = st.platform === 'twitch' ? '트위치' : '치지직';
+      if (st.state === 'open' && !this.chatOpen.has(st.platform)) this.toast(`${name} 채팅에 연결되었습니다.`);
+      if (st.state === 'open') this.chatOpen.add(st.platform);
+      if (st.state === 'error' && st.message && !this.chatErrorShown.has(st.platform)) {
+        this.chatErrorShown.add(st.platform);
+        this.toast(st.message, 'error', 5000);
+      }
+      return;
+    }
     if (ev.type === 'socket') {
       if (ev.state === 'open') this.set({ live: { state: 'connected', since: Date.now(), received: this.received } });
       else if (ev.state === 'connecting') this.set({ live: { state: 'connecting' } });

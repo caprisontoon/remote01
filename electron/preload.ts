@@ -50,6 +50,7 @@ contextBridge.exposeInMainWorld('toona', {
     fetchText: (url: string) => ipcRenderer.invoke('server:fetchText', url),
     loginWeb: () => ipcRenderer.invoke('server:loginWeb'),
     loginKey: (key: string) => ipcRenderer.invoke('server:loginKey', key),
+    refreshChannels: () => ipcRenderer.invoke('server:refreshChannels'),
     loginController: (url: string) => ipcRenderer.invoke('server:loginController', url),
     logout: () => ipcRenderer.invoke('server:logout'),
     connect: () => ipcRenderer.invoke('server:connect'),
@@ -57,6 +58,8 @@ contextBridge.exposeInMainWorld('toona', {
     fetch: (what: string) => ipcRenderer.invoke('server:fetch', what),
     command: (c: unknown) => ipcRenderer.invoke('server:command', c),
     exportLog: () => ipcRenderer.invoke('server:exportLog'),
+    chatStart: (channels: unknown) => ipcRenderer.invoke('server:chatStart', channels),
+    chatStop: () => ipcRenderer.invoke('server:chatStop'),
     onEvent: (cb: (ev: unknown) => void) => on('server:event', cb),
   },
   updates: {

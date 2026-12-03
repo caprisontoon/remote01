@@ -216,7 +216,8 @@ export interface ChatUser {
   isBot: boolean;
 }
 
-type Fragment = { type: 'text'; text: string } | { type: 'emote'; name: string };
+/** emote = 목업 이모티콘(이름), image = 실제 플랫폼 이모티콘(그림 주소) */
+export type Fragment = { type: 'text'; text: string } | { type: 'emote'; name: string } | { type: 'image'; url: string; name: string };
 
 export interface ChatMsg {
   id: string;
@@ -415,6 +416,7 @@ function textHtml(m: ChatMsg) {
   return m.message.fragments
     .map((f) => {
       if (f.type === 'emote') return `<span class="cw-emote" title=":${f.name}:">${EMOTES[f.name]}</span>`;
+      if (f.type === 'image') return /^https:\/\//.test(f.url) ? `<img class="cw-emote-img" src="${esc(f.url)}" alt="${esc(f.name)}" title="${esc(f.name)}">` : esc(f.name);
       let t = f.text;
       if (filterOn) S.filter.words.forEach((w) => {
         if (w) t = t.split(w).join('♡'.repeat([...w].length));

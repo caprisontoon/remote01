@@ -155,7 +155,7 @@ export class MockBackend implements RemoteBackend {
     return { ok: true as const };
   }
 
-  selectAccount() {
+  selectAccount(_accountId: string) {
     this.enter('통합 로그인');
   }
 

@@ -17,6 +17,7 @@ import {
   fillPath,
   findSocketBase,
   maskSecrets,
+  channelsFrom,
   parseApiKeyLogin,
   parseControllerUrl,
   parseLoginSession,
@@ -95,6 +96,18 @@ export class ToonaServer {
     }
   }
 
+  /** 로그인 직후: 연결된 방송 채널(채팅용)을 받아 세션에 넣는다 */
+  async refreshChannels() {
+    if (!this.sess) return;
+    try {
+      const r = await this.request(this.url('/service/login/linked_accounts/{hash}'), { method: 'POST', form: {} });
+      const channels = channelsFrom(r.body);
+      if (this.sess) this.saveSession({ ...this.sess, channels });
+    } catch {
+      /* 채널 없이 둔다 (채팅만 연결되지 않는다) */
+    }
+  }
+
   private saveSession(s: ServerSession | null) {
     this.sess = s;
     if (!s) delete this.saved.session;
@@ -106,7 +119,7 @@ export class ToonaServer {
   }
 
   info(): ServerInfo {
-    return { host: this.saved.host, wsBase: this.saved.wsBase, apiHost: this.saved.apiHost ?? '', apiDefault: defaultApiHost(this.saved.host), loggedIn: !!this.sess, method: this.sess?.method, linktag: this.sess?.linktag, hasToken: !!this.sess?.jwt };
+    return { host: this.saved.host, wsBase: this.saved.wsBase, apiHost: this.saved.apiHost ?? '', apiDefault: defaultApiHost(this.saved.host), loggedIn: !!this.sess, method: this.sess?.method, linktag: this.sess?.linktag, hasToken: !!this.sess?.jwt, channels: this.sess?.channels ?? {} };
   }
 
   /** 서버 주소 바꾸기. 주소가 바뀌면 로그인 세션은 지운다 */
@@ -230,7 +243,8 @@ export class ToonaServer {
     } catch {
       return Promise.resolve(null);
     }
-    if (u.protocol !== 'https:' || !/(^|\.)(toon\.at|toona\.xyz)$/.test(u.hostname)) return Promise.resolve(null);
+    const sameServer = u.origin === new URL(this.saved.host).origin;
+    if (!sameServer && (u.protocol !== 'https:' || !/(^|\.)(toon\.at|toona\.xyz)$/.test(u.hostname))) return Promise.resolve(null);
     return new Promise((resolve) => {
       const req = net.request({ url: u.toString(), method: 'GET' });
       const timer = setTimeout(() => req.abort(), 15_000);

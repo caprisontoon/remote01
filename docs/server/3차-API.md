@@ -33,7 +33,10 @@
 - **웹소켓:** `content.game = {idx_game, game_type, item_name, item_count, character_name, server_name}` (+ `content.account`, `name`, `amount`, `message`). 알림 목록이 아니라 게임 목록으로 간다.
 - **다시 재생:** `POST /streamer/submit/alert/replay/{idx_game}/3`
 
-## 앱 안 로그인 (아이디·비밀번호)
+## 앱 안 로그인 (아이디·비밀번호) — 참고용, 구현하지 않음
+
+로그인은 투네이션 로그인 창(웹)·웹 리모컨 주소·API 키로 한다. 아래는 기존 앱의 흐름 기록이다.
+
 1. **캡차 창:** `/login/captcha?service=controller&action=login`
    - 콘솔 메시지 `[CAPTCHA_POPUP] CAPTCHA_DONE {"statusCode":200,"result":{"token":…}}`로 결과를 받는다.
 2. **로그인:** `POST <통합 API>/integration/v2/login` JSON `{username, password}`, 헤더 `X-Turnstile-Token`

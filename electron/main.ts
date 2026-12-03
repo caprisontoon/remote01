@@ -7,6 +7,7 @@ import path from 'node:path';
 import { attachedGroup, snap, type Box } from './magnet';
 import { ToonationFeed } from './toonation';
 import { ToonaServer } from './toonaServer';
+import { ChatHub } from './chat';
 import { setupUpdater } from './updater';
 
 const DEV_URL = process.env.VITE_DEV_SERVER_URL;
@@ -303,6 +304,7 @@ ipcMain.handle('server:call', (_e, c: Parameters<ToonaServer['call']>[0]) => srv
 ipcMain.handle('server:fetchText', (_e, url: string) => srv().fetchText(url));
 ipcMain.handle('server:loginWeb', () => srv().loginWithWeb(main));
 ipcMain.handle('server:loginKey', (_e, key: string) => srv().loginWithKey(key));
+ipcMain.handle('server:refreshChannels', () => srv().refreshChannels());
 ipcMain.handle('server:loginController', (_e, url: string) => srv().loginWithController(url));
 ipcMain.handle('server:logout', () => srv().logout());
 ipcMain.handle('server:connect', () => srv().connect());
@@ -310,6 +312,14 @@ ipcMain.handle('server:disconnect', () => srv().disconnect());
 ipcMain.handle('server:fetch', (_e, what: Parameters<ToonaServer['fetch']>[0]) => srv().fetch(what));
 ipcMain.handle('server:command', (_e, c: Parameters<ToonaServer['command']>[0]) => srv().command(c));
 ipcMain.handle('server:exportLog', () => srv().exportLog(main));
+// 실제 방송 채팅 (연결 계정의 트위치·치지직 채널)
+const chat = new ChatHub(
+  (msg) => main?.webContents.send('server:event', { type: 'chat', msg }),
+  (status) => main?.webContents.send('server:event', { type: 'chatStatus', status }),
+  (text) => console.warn(text),
+);
+ipcMain.handle('server:chatStart', (_e, channels: { twitch?: string; chzzk?: string }) => chat.start(channels));
+ipcMain.handle('server:chatStop', () => chat.stop());
 
 ipcMain.on('app:openExternal', (_e, url: string) => {
   if (/^https?:\/\//.test(url)) void shell.openExternal(url);
