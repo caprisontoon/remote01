@@ -15,6 +15,8 @@ import { TitleBar } from './shell/TitleBar';
 import { WallpaperModal } from './shell/Wallpaper';
 import { DetachedWidget } from './shell/Detached';
 import { MobileApp } from './mobile/MobileApp';
+import { UpdatePrompt } from './shell/UpdatePrompt';
+import { listenWebWindows } from './shell/webWindows';
 import { WIDGETS } from './widgets/meta';
 
 const MOBILE_MAX = 768;
@@ -77,6 +79,12 @@ export default function App() {
     };
   }, []);
 
+  // 웹: 분리한 위젯 창에서 [메인 창으로 되돌리기]를 받는다
+  useEffect(() => {
+    if (desktop || detachedWidgetId) return;
+    return listenWebWindows();
+  }, []);
+
   // 저장된 알림창 키가 있으면 로그인 후 자동 연결
   useEffect(() => {
     if (!desktop || detachedWidgetId || phase !== 'ready') return;
@@ -97,6 +105,7 @@ export default function App() {
         {phase === 'update' && <Update />}
         {phase === 'expired' && <Expired />}
         {phase === 'suspended' && <Suspended />}
+        <UpdatePrompt />
         <Toasts />
       </>
     );
@@ -106,6 +115,7 @@ export default function App() {
     <>
       {mobile ? <MobileApp /> : <PcRemote />}
       {showAd && <AdPopup />}
+      <UpdatePrompt />
       <Toasts />
     </>
   );
