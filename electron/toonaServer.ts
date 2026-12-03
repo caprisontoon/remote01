@@ -231,7 +231,9 @@ export class ToonaServer {
     if (!CALL_PREFIXES.some((p) => c.path.startsWith(p))) throw new Error(`허용되지 않은 경로: ${c.path}`);
     const base = c.base === 'api' ? this.apiBase() : this.saved.host;
     const url = base + fillPath(c.path, { hash: this.sess.hash, ...(c.vars ?? {}) });
-    const r = await this.request(url, { method: c.method, form: c.form, json: c.json, binary: !!c.download });
+    // 폼 값 '{hash}'는 세션 해시로 채운다 (렌더러는 해시를 모른다)
+    const form = c.form ? Object.fromEntries(Object.entries(c.form).map(([k, v]) => [k, v === '{hash}' ? this.sess!.hash : v])) : undefined;
+    const r = await this.request(url, { method: c.method, form, json: c.json, binary: !!c.download });
     if (!c.download || !r.buffer) return { status: r.status, body: r.body };
     const opts = { defaultPath: path.join(app.getPath('downloads'), r.fileName ?? c.download), filters: [{ name: '파일', extensions: [path.extname(r.fileName ?? c.download).slice(1) || '*'] }] };
     const d = parent ? await dialog.showSaveDialog(parent, opts) : await dialog.showSaveDialog(opts);

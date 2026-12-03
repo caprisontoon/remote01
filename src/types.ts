@@ -112,6 +112,8 @@ export interface ServerRef {
   code: number;
   /** 가리지 않은 계정 (차단 요청에 쓴다) */
   acc: string;
+  /** 투표 후원: 투표 해시와 고른 항목 번호 */
+  vote?: { hash: string; value: number };
 }
 
 export type ListTab = 'all' | 'game' | 'draw';

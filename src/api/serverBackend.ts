@@ -1,12 +1,42 @@
-// 투네이션 서버(개발 서버) 연동 백엔드 — 1단계.
-// 실데이터: 로그인, 후원 리스트(알림 목록 + 실시간), 퀵 제어(일시정지·건너뛰기), 다시 재생, 차단,
-//          볼륨, 후원 사용, 알림 설정, 영상 설정. 다른 기기·크리에이터 페이지에서 바뀐 설정도 실시간으로 받는다.
-// 그 밖의 위젯(대기 중인 후원·투표·크루·투네애드·뽑기 잔여·채팅)은 2단계 전까지 목업 동작을 그대로 쓴다.
+// 투네이션 서버(개발 서버) 연동 백엔드.
+// 1단계: 로그인, 후원 리스트(알림 목록 + 실시간), 퀵 제어, 다시 재생, 차단, 볼륨, 후원 사용, 알림 설정, 영상 설정,
+//        다른 기기·크리에이터 페이지에서 바뀐 설정 받기.
+// 2단계: 대기 중인 후원(퀘스트·럭키박스·플레이·영상 수락), 투표, 크루 후원, 뽑기(기록·완료·검색·잔여), 투네애드.
+// 채팅·알림(종) 목록·벽지는 아직 목업 동작을 쓴다.
 import { MockBackend } from './mock';
 import type { DesktopBridge } from '../platform';
 import type { RemoteData } from '../state/data';
 import type { Store } from '../state/store';
-import type { AlertKey, Donation, QuickKind, UsageKey, VolumeKey } from '../types';
+import type { AlertKey, CrewState, Donation, PendingItem, QuickKind, UsageKey, VolumeKey, VoteForm } from '../types';
+import type { DrawSearchQuery, DrawSearchResult } from './backend';
+import {
+  AD_ERROR,
+  DRAW_CATEGORY,
+  adFrom,
+  adsFrom,
+  crewConfBody,
+  crewEndResult,
+  crewFromManage,
+  crewLogsFrom,
+  crewResult,
+  crewStartBody,
+  drawFromList,
+  luckyResult,
+  luckyToPending,
+  playAnswer,
+  playResultOf,
+  playToPending,
+  questResult,
+  questToPending,
+  voteCreateBody,
+  voteFromStatus,
+  votePresetsFrom,
+  voteTableFrom,
+  voteTotalSeconds,
+  withVoteChoice,
+  type VoteTable,
+} from './serverWidgets';
+import { START_BLOCK_MESSAGE, isCrewLive, startBlockers, validateManual } from '../lib/crew';
 import { LIST_LIMIT, tabOf } from '../lib/donation';
 import {
   ALERT_FIELD,
@@ -20,6 +50,7 @@ import {
   isProductionHost,
   remotePacketToState,
   socketToDonation,
+  type ServerCall,
   type ServerCommand,
   type ServerEvent,
   type ServerInfo,
@@ -37,6 +68,19 @@ export class ServerBackend extends MockBackend {
   private localAt = new Map<string, number>();
   private volumeTimers = new Map<VolumeKey, ReturnType<typeof setTimeout>>();
   private offEvent?: () => void;
+  private voteTable: VoteTable = {};
+  /** 마지막으로 받은 투표 상태 원본 (시간 변경에 총 시간을 쓴다) */
+  private voteRaw: unknown = null;
+  /** 뽑기 당첨 기록 (뽑기 탭). 알림 목록의 뽑기 행 대신 쓴다 */
+  private drawRecords: Donation[] = [];
+  /** 수락 대기 영상: 대기 카드 id → 수락·거절에 필요한 값 */
+  private videoRefs = new Map<string, { forward: string; time: string; donation: Donation }>();
+  /** 크루: 방송 정보 원본(시작 요청에 그대로 쓴다)·설정 원본 */
+  private crewStream: Record<string, unknown> | null = null;
+  private crewConf: Record<string, unknown> | null = null;
+  private crewLive = false;
+  private crewTimer?: ReturnType<typeof setInterval>;
+  private crewNoTokenShown = false;
 
   constructor(store: Store<RemoteData>, private srv: Server) {
     super(store);
@@ -76,6 +120,7 @@ export class ServerBackend extends MockBackend {
 
   private leave(message?: string) {
     this.stop();
+    clearInterval(this.crewTimer);
     this.set((s) => ({ session: { ...s.session, phase: 'login', user: undefined, showAd: false }, live: { state: 'off' }, donations: [], playingIds: [] }));
     if (message) this.toast(message, 'error', 4000);
   }
@@ -89,8 +134,8 @@ export class ServerBackend extends MockBackend {
       session: { ...s.session, phase: 'ready', user: { nickname: this.info?.linktag || '투네이션 계정', loginMethod: `${host} · ${how}` }, showAd: false },
       notice: prod
         ? { text: `[운영 서버] ${host}에 연결되었습니다. 일시정지·볼륨·후원 사용 등 조작이 실제 방송에 바로 반영됩니다.` }
-        : { text: `투네이션 서버(${host})에 연결되었습니다. 후원 리스트·퀵 제어·볼륨·후원 사용·알림 설정이 실제 데이터로 동작합니다.` },
-      // 아직 연동하지 않은 위젯의 가상 데이터는 비운다
+        : { text: `투네이션 서버(${host})에 연결되었습니다. 채팅·알림 목록·벽지를 뺀 위젯이 실제 데이터로 동작합니다.` },
+      // 가상 데이터는 비우고 서버에서 받는다
       donations: [],
       pending: [],
       playingIds: [],
@@ -98,8 +143,14 @@ export class ServerBackend extends MockBackend {
       alarms: [],
       ads: [],
       chat: [],
+      drawBoards: [],
+      vote: { status: 'idle' },
+      votePresets: [],
+      crew: emptyCrew(),
       live: { state: 'connecting' },
     }));
+    this.drawRecords = [];
+    this.videoRefs.clear();
     this.playQueue = [];
     this.start();
     await this.reload();
@@ -115,14 +166,26 @@ export class ServerBackend extends MockBackend {
   async reload() {
     const [list, conf, blocks] = await Promise.allSettled([this.srv.fetch('alertList'), this.srv.fetch('remoteConfig'), this.srv.fetch('blockList')]);
     if (list.status === 'fulfilled') {
-      const items = alertListToDonations(list.value.body);
-      this.set({ donations: keepPerTab(items) });
+      this.voteTable = { ...this.voteTable, ...voteTableFrom(list.value.body) };
+      const items = alertListToDonations(list.value.body)
+        .filter((d) => d.kind !== 'draw')
+        .map((d) => this.withVote(d));
+      this.set({ donations: keepPerTab([...items, ...this.drawRecords]) });
       if (list.value.status !== 200 || (!items.length && !Array.isArray((list.value.body as { list?: unknown })?.list))) {
         this.toast(`알림 목록 응답을 읽지 못했습니다 (HTTP ${list.value.status}). 설정 > 투네이션 연동에서 연동 기록을 저장해 전달해 주세요.`, 'error', 5000);
       }
     } else this.toast(`알림 목록을 받지 못했습니다: ${errText(list.reason)}`, 'error', 5000);
-    if (conf.status === 'fulfilled') this.set((s) => configToState(conf.value.body, s));
+    if (conf.status === 'fulfilled') {
+      this.set((s) => configToState(conf.value.body, s));
+      const data = (conf.value.body as { data?: Record<string, unknown> } | null)?.data;
+      if (data && 'advertise_autoplay' in data) this.set({ adAutoPlay: !!data.advertise_autoplay });
+    }
     else this.toast(`리모컨 설정을 받지 못했습니다: ${errText(conf.reason)}`, 'error', 5000);
+    void this.loadVote();
+    void this.loadPending();
+    void this.loadDraw();
+    void this.loadAds();
+    void this.loadCrew();
     if (blocks.status === 'fulfilled') {
       const raw = (blocks.value.body as { list?: unknown })?.list ?? blocks.value.body;
       if (Array.isArray(raw)) {
@@ -152,15 +215,43 @@ export class ServerBackend extends MockBackend {
     if (!msg || typeof msg !== 'object') return;
     const m = msg as Record<string, unknown>;
     if ('remote_sync' in m) return void this.reload();
+    if ('voting' in m) return this.applyVote(m.data);
+    if (m.eventType === 'CREW_CONF' && m.payload && typeof m.payload === 'object') {
+      const p = m.payload as Record<string, unknown>;
+      this.crewConf = { ...(this.crewConf ?? {}), ...p };
+      if ('isDonation' in p) this.set((s) => ({ usage: { ...s.usage, crew: !!p.isDonation } }));
+      return;
+    }
+    if ('info' in m && m.info && typeof m.info === 'object') return this.onQuest(m.info as Record<string, unknown>);
+    const content = (m.content && typeof m.content === 'object' ? m.content : null) as Record<string, unknown> | null;
+    if (content?.luckybox && typeof content.luckybox === 'object') return this.onLucky(content.luckybox as Record<string, unknown>);
+    if (content?.playbox && typeof content.playbox === 'object') return this.onPlay(Number(m.code), m);
+    const code0 = Number(m.code);
+    if (code0 === 403) return void this.loadDraw();
+    if (code0 === 475 && content?.toonad) return this.onAd(content.toonad as Record<string, unknown>, false);
+    if (code0 === 463 && content?.toonad) return this.onAd(content.toonad as Record<string, unknown>, true);
+    if (code0 === 474 && content?.hash) return void this.set((s) => ({ ads: s.ads.filter((a) => a.id !== String(content.hash)) }));
     if ('remote' in m) {
       const code = Number(m.code);
       if (code === REMOTE_CANCEL) return;
+      if (code === 473) return void this.set({ adAutoPlay: !!m.value });
       const patch = remotePacketToState(code, m.value, this.d);
       if (patch && !this.isEcho(patch)) this.set(patch);
       return;
     }
-    const d = socketToDonation(m);
-    if (d) {
+    if (Number(m.code_ex) === 701) return void this.loadDraw();
+    const d0 = socketToDonation(m);
+    if (d0) {
+      // 크루 후원: [멤버] 메시지, UP 유형은 리스트에 넣지 않는다. 점수는 웹소켓으로 오지 않아 방송 정보를 다시 받는다
+      if (Number(m.code_ex) === 1600) {
+        const crew = (content?.crew ?? {}) as Record<string, unknown>;
+        if (this.crewLive) void this.loadCrewManage();
+        if (crew.crew_donation_type === 'UP') return;
+        if (crew.memberName) d0.text = `[${String(crew.memberName)}] ${d0.text ?? ''}`.trim();
+      }
+      // 수락 대기 영상: 리스트가 아니라 대기 중인 후원으로
+      if (m.intercept === 1 && d0.kind === 'video') return this.addPendingVideo(d0, m);
+      const d = this.withVote(d0);
       this.received++;
       this.addToList([d], false);
       const live = this.d.live;
@@ -194,6 +285,10 @@ export class ServerBackend extends MockBackend {
   // ------------------------------------------------------------------ 후원 리스트
 
   replay(id: string) {
+    if (id.startsWith('rv2:')) {
+      void this.call({ method: 'POST', path: '/dapi/streamer/submit/roulette_v2/replay/{hash}', form: { idx_log: id.slice(4) } }).catch((e) => this.fail('다시 재생하지 못했습니다', e));
+      return this.toast('뽑기 다시 재생을 요청했습니다.');
+    }
     const d = this.d.donations.find((x) => x.id === id);
     if (!d?.server) return this.toast('다시 재생할 수 없는 후원입니다.', 'error');
     if (!d.server.replay) return this.toast('이 알림은 다시 재생할 수 없습니다.', 'error');
@@ -251,8 +346,8 @@ export class ServerBackend extends MockBackend {
   }
 
   setUsage(key: UsageKey, on: boolean) {
-    // 크루 후원은 크루 API(2단계)와 함께 연동한다. 지금은 리모컨 안에서만 바뀐다
-    if (key === 'crew') return super.setUsage(key, on);
+    // 크루 후원은 크루 설정 API로 바꾼다 (기존 앱과 같다)
+    if (key === 'crew') return void this.switchCrew(on);
     this.touched('usage');
     this.set((s) => ({ usage: { ...s.usage, [key]: on } }));
     for (const type of USAGE_FIELDS[key]) void this.send({ name: 'switch', type, on }, () => this.set((s) => ({ usage: { ...s.usage, [key]: !on } })));
@@ -273,11 +368,509 @@ export class ServerBackend extends MockBackend {
     if (patch.audioOnly !== undefined) void this.send({ name: 'switch', type: 'video_hide', on: patch.audioOnly }, revert);
   }
 
+  // ------------------------------------------------------------------ 범용 요청
+
+  /** 2단계 위젯 요청. HTTP 오류면 예외 */
+  private async call(c: ServerCall): Promise<unknown> {
+    const r = await this.srv.call(c);
+    if (r.status >= 400) throw new Error(`HTTP ${r.status}`);
+    return r.body;
+  }
+  private fail(what: string, e: unknown) {
+    this.toast(`${what}: ${errText(e)}`, 'error', 4000);
+  }
+
+  // ------------------------------------------------------------------ 투표
+
+  private async loadVote() {
+    try {
+      const [presets, cur] = await Promise.all([
+        this.call({ method: 'GET', path: '/service/voting/preset/{hash}' }),
+        this.call({ method: 'GET', path: '/service/voting/current/{hash}' }),
+      ]);
+      this.set({ votePresets: votePresetsFrom(presets) });
+      this.applyVote(cur);
+    } catch (e) {
+      this.fail('투표 정보를 받지 못했습니다', e);
+    }
+  }
+
+  private applyVote(cur: unknown) {
+    this.voteRaw = cur;
+    this.set({ vote: voteFromStatus(cur) });
+  }
+
+  /** 투표 후원에 투표 제목·고른 항목을 채운다. 모르는 투표면 받아 와서 다시 채운다 */
+  private withVote(d: Donation): Donation {
+    const v = d.server?.vote;
+    if (d.kind !== 'vote' || !v) return d;
+    if (!this.voteTable[v.hash]) void this.fetchVoteInfo(v.hash);
+    return withVoteChoice(d, v, this.voteTable);
+  }
+  private fetching = new Set<string>();
+  private async fetchVoteInfo(hash: string) {
+    if (this.fetching.has(hash)) return;
+    this.fetching.add(hash);
+    try {
+      const r = (await this.call({ method: 'GET', path: '/streamer/fetch/voting/hash/{vote}', vars: { vote: hash } })) as { title_text?: string; items?: unknown[] } | null;
+      if (!r?.title_text) return;
+      this.voteTable[hash] = { title: r.title_text, items: Array.isArray(r.items) ? r.items.map(String) : [] };
+      this.set((s) => ({ donations: s.donations.map((d) => (d.server?.vote?.hash === hash ? withVoteChoice(d, d.server.vote, this.voteTable) : d)) }));
+    } catch {
+      /* 제목 없이 둔다 */
+    } finally {
+      this.fetching.delete(hash);
+    }
+  }
+
+  startVote(form: VoteForm) {
+    void (async () => {
+      try {
+        const r = (await this.call({ method: 'POST', path: '/streamer/submit/voting/create/{hash}', form: voteCreateBody(form) })) as { code?: unknown; message?: unknown } | null;
+        if (r && typeof r === 'object' && 'code' in r) {
+          return this.toast(`투표를 시작하지 못했습니다. 크리에이터 페이지 > 위젯 > 투표 > 투표위젯 설정에서 '투표 사용하기'가 켜져 있는지 확인해 주세요.${r.message ? ` (${String(r.message)})` : ''}`, 'error', 6000);
+        }
+        await this.loadVote();
+      } catch (e) {
+        this.fail('투표를 시작하지 못했습니다', e);
+      }
+    })();
+  }
+
+  private voteAction(path: string, label: string, vars?: Record<string, string | number>) {
+    void (async () => {
+      try {
+        await this.call({ method: 'GET', path, vars });
+        await this.loadVote();
+      } catch (e) {
+        this.fail(`${label}하지 못했습니다`, e);
+      }
+    })();
+  }
+  pauseVote() {
+    this.voteAction('/streamer/submit/voting/pause/{hash}', '투표를 정지');
+  }
+  resumeVote() {
+    this.voteAction('/streamer/submit/voting/resume/{hash}', '투표를 재개');
+  }
+  endVote() {
+    this.voteAction('/streamer/submit/voting/abort/{hash}', '투표를 종료');
+  }
+  /** 시간 변경은 새 총 시간(초)을 보낸다 */
+  extendVote(seconds: number) {
+    const total = Math.max(60, voteTotalSeconds(this.voteRaw) + seconds);
+    this.voteAction('/streamer/submit/voting/changetime/{hash}?duration={dur}', '투표 시간을 바꾸', { dur: total });
+  }
+
+  // ------------------------------------------------------------------ 대기 중인 후원
+
+  private async loadPending() {
+    const [q, l, p] = await Promise.allSettled([
+      this.call({ method: 'GET', path: '/streamer/fetch/quest/list/{hash}' }),
+      this.call({ method: 'GET', path: '/streamer/fetch/luckybox/list/{hash}' }),
+      this.call({ method: 'GET', path: '/streamer/fetch/playbox/list/{hash}' }),
+    ]);
+    const arr = (r: PromiseSettledResult<unknown>, key: string) =>
+      r.status === 'fulfilled' && Array.isArray((r.value as Record<string, unknown> | null)?.[key]) ? ((r.value as Record<string, unknown>)[key] as Record<string, unknown>[]) : [];
+    const items: PendingItem[] = [
+      ...arr(q, 'quest_active').map(questToPending),
+      ...arr(l, 'luckybox_pending').map(luckyToPending),
+      ...arr(p, 'playbox_pending').map((x) => playToPending(x)),
+    ].filter((x): x is PendingItem => !!x);
+    // 수락 대기 영상은 목록 API가 없어 웹소켓으로 받은 것을 유지한다
+    this.set((s) => ({ pending: [...items, ...s.pending.filter((x) => x.kind === 'video')] }));
+    const failed = [q, l, p].filter((r) => r.status === 'rejected').length;
+    if (failed) this.toast(`대기 중인 후원 일부를 받지 못했습니다 (${failed}건).`, 'error', 4000);
+  }
+
+  private upsertPending(item: PendingItem) {
+    this.set((s) => ({ pending: s.pending.some((x) => x.id === item.id) ? s.pending.map((x) => (x.id === item.id ? item : x)) : [...s.pending, item] }));
+  }
+  private dropPending(id: string) {
+    this.set((s) => ({ pending: s.pending.filter((x) => x.id !== id) }));
+  }
+
+  private onQuest(info: Record<string, unknown>) {
+    const id = `q:${String(info.quest_id ?? '')}`;
+    const p = questToPending(info);
+    if (p) return this.upsertPending(p);
+    this.dropPending(id);
+    const r = questResult(info);
+    if (r) this.addToList([r], false);
+  }
+
+  private onLucky(lb: Record<string, unknown>) {
+    const p = luckyToPending(lb);
+    if (p) return this.upsertPending(p);
+    this.dropPending(`lb:${String(lb.luckybox_id ?? '')}`);
+    const r = luckyResult(lb);
+    if (r) this.addToList([r], false);
+  }
+
+  private onPlay(code: number, msg: Record<string, unknown>) {
+    const pb = (msg.content as { playbox: Record<string, unknown> }).playbox;
+    const id = `pb:${String(pb.playbox_id ?? '')}`;
+    if (code === 251 || code === 252) {
+      const p = playToPending(code === 252 ? { ...msg, content: { ...(msg.content as object), playbox: { ...pb, state: 2 } } } : msg);
+      if (p) this.upsertPending(p);
+      return;
+    }
+    const old = this.d.pending.find((x) => x.id === id);
+    if (code === 256 || code === 254 || code === 255 || code === 257 || code === 258) this.dropPending(id);
+    const result = playResultOf(code);
+    if (result) {
+      const base = old ?? playToPending(msg);
+      if (base) this.addToList([{ id: `pr:${pb.playbox_id}`, kind: 'play', donorId: base.donorId, nickname: base.nickname, account: base.account, cash: base.cash, createdAt: Date.now(), title: base.kind === 'play' ? { choice: '객관식', initial: '초성', drawing: '그림' }[base.mode] : '', result }], false);
+    }
+  }
+
+  private addPendingVideo(d: Donation, msg: Record<string, unknown>) {
+    const time = d.server?.time ?? '';
+    const id = `v:${time}`;
+    this.videoRefs.set(id, { forward: String(msg.forward_data ?? ''), time, donation: d });
+    this.upsertPending({ id, kind: 'video', donorId: d.donorId, nickname: d.nickname, account: d.account, cash: d.cash, createdAt: d.createdAt, title: d.title ?? '', platform: d.platform ?? 'Youtube', thumbnail: d.thumbnail ?? '', url: d.url ?? '', deadline: Infinity });
+  }
+
+  /** 대기 카드 요청: 실패하면 알리고 목록을 다시 받는다 */
+  private async pendingCall(label: string, c: ServerCall, check?: (body: unknown) => string | null) {
+    try {
+      const body = await this.call(c);
+      const err = check?.(body);
+      if (err) throw new Error(err);
+      return true;
+    } catch (e) {
+      this.fail(`${label}하지 못했습니다`, e);
+      void this.loadPending();
+      return false;
+    }
+  }
+
+  acceptPending(id: string) {
+    const p = this.d.pending.find((x) => x.id === id);
+    if (!p) return;
+    if (p.kind === 'quest') {
+      void this.pendingCall('퀘스트를 수락', { method: 'POST', path: '/streamer/submit/quest/accept/{quest}', vars: { quest: id.slice(2) }, form: { hash: '{hash}' } });
+      return;
+    }
+    if (p.kind === 'video') void this.decideVideo(id, true);
+  }
+
+  rejectPending(id: string) {
+    const p = this.d.pending.find((x) => x.id === id);
+    if (!p) return;
+    if (p.kind === 'quest') {
+      this.dropPending(id);
+      void this.pendingCall('퀘스트를 거절', { method: 'POST', path: '/streamer/submit/quest/reject/{quest}', vars: { quest: id.slice(2) }, form: { hash: '{hash}' } });
+      return;
+    }
+    if (p.kind === 'video') void this.decideVideo(id, false);
+  }
+
+  /** 영상 수락: forward(p=forward_data) / 거절: deny/{time}. 그다음 broadcast(p=time, s=1|2) */
+  private async decideVideo(id: string, allow: boolean) {
+    const ref = this.videoRefs.get(id);
+    this.dropPending(id);
+    if (!ref) return;
+    const first = allow
+      ? await this.pendingCall('영상을 수락', { method: 'POST', path: '/streamer/submit/alert/forward/{hash}', form: { p: ref.forward } })
+      : await this.pendingCall('영상을 거절', { method: 'POST', path: '/streamer/submit/alert/deny/{time}', vars: { time: ref.time }, form: {} });
+    if (!first) return;
+    await this.pendingCall('영상 처리 결과를 알리', { method: 'POST', path: '/streamer/submit/alert/broadcast/{hash}', form: { p: ref.time, s: allow ? 1 : 2 } });
+    this.videoRefs.delete(id);
+    this.addToList([ref.donation], false);
+  }
+
+  resolveQuest(id: string, success: boolean) {
+    void this.pendingCall(success ? '퀘스트를 성공 처리' : '퀘스트를 실패 처리', {
+      method: 'POST',
+      path: '/streamer/submit/quest/finalize/{quest}',
+      vars: { quest: id.slice(2) },
+      form: { hash: '{hash}', quest_result: success ? 1 : 0 },
+    });
+  }
+
+  /** 상자 번호는 1부터 */
+  pickLuckyBox(id: string, box: number) {
+    void this.pendingCall('럭키박스를 열', { method: 'POST', path: '/streamer/submit/luckybox/finalize/{box}', vars: { box: id.slice(3) }, form: { hash: '{hash}', box_num: box } });
+  }
+
+  startPlay(id: string) {
+    void this.pendingCall(
+      '플레이 도전을 시작',
+      { method: 'POST', path: '/streamer/submit/playbox/accept/{play}?hash={hash}', vars: { play: id.slice(3) } },
+      (b) => {
+        const r = b as { code?: unknown; limit_time?: unknown } | null;
+        if (Number(r?.code) === 406) return '이미 도전 중인 플레이입니다.';
+        if (r && 'code' in r && Number(r.code) !== 200) return `응답 코드 ${String(r.code)}`;
+        return null;
+      },
+    );
+  }
+
+  submitPlay(id: string, answer: string) {
+    const p = this.d.pending.find((x) => x.id === id);
+    if (!p || p.kind !== 'play') return;
+    void this.pendingCall(
+      '정답을 제출',
+      { method: 'POST', path: '/streamer/submit/playbox/solve/{play}?hash={hash}&answer={answer}', vars: { play: id.slice(3), answer: playAnswer(p, answer) } },
+      (b) => {
+        const r = b as { code?: unknown } | null;
+        if (Number(r?.code) === 404) return '이미 끝난 플레이입니다.';
+        if (r && 'code' in r && Number(r.code) !== 200) return `응답 코드 ${String(r.code)}`;
+        return null;
+      },
+    );
+  }
+
+  giveUpPlay(id: string) {
+    void this.pendingCall('플레이를 포기', { method: 'POST', path: '/streamer/submit/playbox/giveup/{play}?hash={hash}', vars: { play: id.slice(3) } });
+  }
+
+  // ------------------------------------------------------------------ 뽑기 (룰렛 v2)
+
+  private async loadDraw() {
+    try {
+      const r = drawFromList(await this.call({ method: 'GET', path: '/streamer/fetch/roulette_v2/list/{hash}' }));
+      this.drawRecords = r.records;
+      this.set((s) => ({ drawBoards: r.boards, donations: keepPerTab([...s.donations.filter((d) => d.kind !== 'draw'), ...r.records]) }));
+    } catch (e) {
+      this.fail('뽑기 기록을 받지 못했습니다', e);
+    }
+  }
+
+  completeDraws(ids: string[]) {
+    const idx = ids.filter((i) => i.startsWith('rv2:')).map((i) => i.slice(4));
+    if (!idx.length) return;
+    this.set((s) => ({ donations: s.donations.map((d) => (ids.includes(d.id) ? { ...d, completed: true } : d)) }));
+    void (async () => {
+      try {
+        await this.call({ method: 'POST', path: '/dapi/streamer/submit/roulette_v2/reward_check/{hash}', form: { target: idx.join(',') } });
+      } catch (e) {
+        this.fail('완료 처리하지 못했습니다', e);
+      }
+      await this.loadDraw();
+    })();
+  }
+
+  async searchDraws(q: DrawSearchQuery): Promise<DrawSearchResult> {
+    try {
+      const body = await this.call({
+        method: 'POST',
+        path: '/dapi/streamer/submit/roulette_v2/search/{hash}',
+        form: { hash: q.boardId === 'all' ? '' : q.boardId, category: DRAW_CATEGORY[q.field], from: q.from, to: q.to, keyword: q.keyword.trim() },
+      });
+      const r = drawFromList(body);
+      return { items: r.records.sort((a, b) => b.createdAt - a.createdAt), overLimit: r.overLimit };
+    } catch (e) {
+      this.fail('뽑기 검색에 실패했습니다', e);
+      return { items: [], overLimit: false };
+    }
+  }
+
+  // ------------------------------------------------------------------ 투네애드
+
+  private async loadAds() {
+    try {
+      this.set({ ads: adsFrom(await this.call({ method: 'GET', path: '/service/toonadlist/{hash}' })) });
+    } catch (e) {
+      this.fail('투네애드 목록을 받지 못했습니다', e);
+    }
+  }
+
+  private onAd(raw: Record<string, unknown>, finished: boolean) {
+    const ad = adFrom(finished ? { ...raw, data_type: 1 } : raw);
+    if (!ad) return;
+    this.set((s) => ({ ads: [ad, ...s.ads.filter((a) => a.id !== ad.id)] }));
+  }
+
+  private async adState(id: string, play: boolean) {
+    const body = (await this.call({ method: 'POST', path: '/service/toonaad/manual/changed/state/{state}/{hash}', vars: { state: play ? 1 : 2 }, form: { hash: id } })) as { code?: unknown } | null;
+    const code = Number(body?.code ?? 200);
+    if (code !== 200) throw new Error(AD_ERROR[code] ?? (play ? '광고를 재생하지 못했습니다. 다시 시도해 주세요.' : '데이터 처리 중 문제가 발생했습니다.'));
+  }
+
+  playAd(id: string) {
+    const ad = this.d.ads.find((a) => a.id === id);
+    if (!ad || ad.playedAt) return;
+    void (async () => {
+      try {
+        await this.adState(id, true);
+        this.toast(`광고를 재생합니다: ${ad.title}`);
+        this.set((s) => ({ ads: s.ads.map((a) => (a.id === id ? { ...a, playedAt: Date.now(), playable: false } : a)) }));
+      } catch (e) {
+        this.toast(errText(e), 'error', 4000);
+      }
+    })();
+  }
+
+  skipAd(id: string) {
+    void (async () => {
+      try {
+        await this.adState(id, false);
+        this.set((s) => ({ ads: s.ads.filter((a) => a.id !== id) }));
+      } catch (e) {
+        this.toast(errText(e), 'error', 4000);
+      }
+    })();
+  }
+
+  setAdAutoPlay(on: boolean) {
+    this.set({ adAutoPlay: on });
+    void (async () => {
+      try {
+        await this.call({ method: 'POST', path: '/dapi/streamer/toonaad/autoplay', form: { advertise_autoplay: on ? 1 : 0, hash: '{hash}' } });
+        if (!on) this.toast('광고 수동 재생 모드로 전환되었습니다.');
+      } catch (e) {
+        this.set({ adAutoPlay: !on });
+        this.fail('자동 재생 설정을 바꾸지 못했습니다', e);
+      }
+    })();
+  }
+
+  // ------------------------------------------------------------------ 크루 후원 (통합 API + 로그인 토큰)
+
+  private crewCall(c: Omit<ServerCall, 'base'>) {
+    return this.call({ ...c, base: 'api' }).then((body) => {
+      const r = crewResult(body);
+      if (r.status === 401) throw new Error('로그인이 만료되었습니다. 다시 로그인해 주세요.');
+      if (r.status && r.status !== 200) throw new Error(`응답 코드 ${r.status}`);
+      return r.result;
+    });
+  }
+
+  private crewReady(action: boolean): boolean {
+    if (this.info?.hasToken) return true;
+    if (action || !this.crewNoTokenShown) {
+      this.crewNoTokenShown = true;
+      this.toast('크루 후원은 [투네이션 로그인]으로 연결해야 사용할 수 있습니다. (웹 리모컨 주소·API 키 연결에는 로그인 토큰이 없습니다)', 'error', 6000);
+    }
+    return false;
+  }
+
+  private async loadCrew() {
+    if (!this.info?.hasToken) return;
+    try {
+      const [live, conf] = await Promise.all([
+        this.crewCall({ method: 'GET', path: '/crewdonation/creator/stream/broadcast' }),
+        this.crewCall({ method: 'GET', path: '/crewdonation/creator/conf' }),
+      ]);
+      this.crewLive = !!(live as { isLive?: unknown } | null)?.isLive;
+      this.crewConf = (conf as Record<string, unknown> | null) ?? null;
+      if (this.crewConf && 'isDonation' in this.crewConf) this.set((s) => ({ usage: { ...s.usage, crew: !!this.crewConf?.isDonation } }));
+      await this.loadCrewManage();
+      this.watchCrew();
+    } catch (e) {
+      this.fail('크루 후원 정보를 받지 못했습니다', e);
+    }
+  }
+
+  /** 점수는 웹소켓으로 오지 않으므로 방송 중에는 15초마다 다시 받는다 */
+  private watchCrew() {
+    clearInterval(this.crewTimer);
+    if (this.crewLive) this.crewTimer = setInterval(() => void this.loadCrewManage(), 15_000);
+  }
+
+  private async loadCrewManage() {
+    const r = (await this.crewCall({ method: 'GET', path: '/crewdonation/creator/stream/manage' })) as { streamInfo?: Record<string, unknown> | null } | null;
+    this.crewStream = r?.streamInfo ?? null;
+    let crew: CrewState = crewFromManage(r, this.d.crew, this.crewLive);
+    if (this.crewLive && this.crewStream?.streamId !== undefined) {
+      try {
+        const h = await this.crewCall({ method: 'GET', path: '/crewdonation/creator/stream/adjust/history/{stream}?pageNo=1&pageSize=100', vars: { stream: String(this.crewStream.streamId) } });
+        crew = { ...crew, logs: crewLogsFrom(h, crew.members) };
+      } catch {
+        /* 내역 없이 둔다 */
+      }
+    }
+    this.set({ crew });
+  }
+
+  startCrew() {
+    if (!this.crewReady(true)) return;
+    const blocks = startBlockers({ usageMaster: this.d.usageMaster, usageCrew: this.d.usage.crew, crew: this.d.crew });
+    if (blocks.length) return this.toast(START_BLOCK_MESSAGE[blocks[0]], 'error');
+    if (!this.crewStream) return this.toast('크리에이터 페이지 > 위젯 > 크루 후원에서 방송 정보를 먼저 설정해 주세요.', 'error', 5000);
+    const members = this.d.crew.members.filter((m) => m.joined).map((m) => m.id);
+    void (async () => {
+      try {
+        await this.crewCall({ method: 'POST', path: '/crewdonation/creator/stream/broadcast', json: crewStartBody(this.crewStream!, members) });
+        this.crewLive = true;
+        this.set((s) => ({ crew: { ...s.crew, liveSince: Date.now(), result: undefined, totalCash: 0, logs: [] } }));
+        await this.loadCrewManage();
+        this.watchCrew();
+      } catch (e) {
+        this.fail('크루 방송을 시작하지 못했습니다', e);
+      }
+    })();
+  }
+
+  endCrew() {
+    if (!this.crewReady(true) || !isCrewLive(this.d.crew)) return;
+    void this.finishCrew();
+  }
+
+  private async finishCrew() {
+    try {
+      const result = await this.crewCall({ method: 'DELETE', path: '/crewdonation/creator/stream/broadcast' });
+      this.crewLive = false;
+      this.watchCrew();
+      this.set((s) => ({ crew: { ...s.crew, liveSince: undefined, result: crewEndResult(result, s.crew) } }));
+      return true;
+    } catch (e) {
+      this.fail('크루 방송을 종료하지 못했습니다', e);
+      return false;
+    }
+  }
+
+  adjustCrew(memberId: string, field: 'score' | 'contribution', delta: number) {
+    if (!this.crewReady(true)) return;
+    const c = this.d.crew;
+    const m = c.members.find((x) => x.id === memberId);
+    if (!m || !isCrewLive(c) || !this.crewStream) return this.toast('방송 중에만 수정할 수 있습니다.', 'error');
+    const check = validateManual(field, m[field], delta < 0 ? -1 : 1, String(Math.abs(delta)));
+    if (!check.ok) return this.toast(check.error, 'error');
+    void (async () => {
+      try {
+        await this.crewCall({
+          method: 'PUT',
+          path: '/crewdonation/creator/stream/adjust/{member}',
+          vars: { member: memberId },
+          json: { streamId: this.crewStream!.streamId, adjustTarget: field === 'score' ? 'SCORE' : 'CONTRIBUTION', adjustAmount: Math.abs(delta), type: delta < 0 ? 'MINUS' : 'PLUS' },
+        });
+        await this.loadCrewManage();
+        this.toast('반영되었습니다.');
+      } catch (e) {
+        this.fail('점수를 수정하지 못했습니다', e);
+      }
+    })();
+  }
+
+  /** 크루 후원 켜기/끄기: 크루 설정(isDonation)을 바꾼다. 방송 중에 끄면 방송을 먼저 끝낸다 (화면에서 확인을 받는다) */
+  private async switchCrew(on: boolean) {
+    if (!this.crewReady(true)) return;
+    this.set((s) => ({ usage: { ...s.usage, crew: on } }));
+    try {
+      if (!on && this.crewLive) {
+        if (!(await this.finishCrew())) throw new Error('방송 종료 실패');
+        await new Promise((r) => setTimeout(r, 500));
+      }
+      await this.crewCall({ method: 'PUT', path: '/crewdonation/creator/conf', json: crewConfBody(this.crewConf, on) });
+      if (this.crewConf) this.crewConf = { ...this.crewConf, isDonation: on };
+    } catch (e) {
+      this.set((s) => ({ usage: { ...s.usage, crew: !on } }));
+      this.fail('크루 후원 사용을 바꾸지 못했습니다', e);
+    }
+  }
+
   // ------------------------------------------------------------------ 기존 알림창 키 연동과 겹치지 않게
 
   setLiveStatus(live: RemoteData['live']) {
     this.set({ live });
   }
+}
+
+function emptyCrew(): CrewState {
+  return { members: [], event: { on: false, score: 1, contribution: 1 }, goal: { on: false, score: 0 }, totalCash: 0, logs: [] };
 }
 
 function keepPerTab(items: Donation[]): Donation[] {

@@ -157,6 +157,10 @@ function build(o: {
     server: { time: o.timeRaw, replay: replayTypeOf(o.replay ?? { code_ex: o.codeEx, code: o.code }), code: num(o.codeEx || o.code), acc },
   };
   if (kind === 'video') Object.assign(d, videoExtra(o.replay, o.content));
+  if (kind === 'vote') {
+    const v = o.replay?.voting as { hash?: unknown; value?: unknown } | undefined;
+    if (v && str(v.hash)) d.server.vote = { hash: str(v.hash)!, value: num(v.value) };
+  }
   if (kind === 'drawing') {
     const p = o.replay?.painting as Record<string, unknown> | undefined;
     if (p) d.title = str(p.painting_title);

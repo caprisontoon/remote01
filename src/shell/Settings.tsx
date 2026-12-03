@@ -250,20 +250,25 @@ function ServerSettings() {
   const user = useData((d) => d.session.user);
   const [host, setHost] = useState('');
   const [ws, setWs] = useState('');
-  const [initial, setInitial] = useState({ host: '', ws: '' });
+  const [apiHost, setApiHost] = useState('');
+  const [apiDefault, setApiDefault] = useState('');
+  const [initial, setInitial] = useState({ host: '', ws: '', api: '' });
   const [msg, setMsg] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
   useEffect(() => {
     void desktop?.server.info().then((i) => {
       setHost(i.host);
       setWs(i.wsBase);
-      setInitial({ host: i.host, ws: i.wsBase });
+      setApiHost(i.apiHost);
+      setApiDefault(i.apiDefault);
+      setInitial({ host: i.host, ws: i.wsBase, api: i.apiHost });
     });
   }, []);
   const save = async () => {
     try {
-      const info = await desktop!.server.configure(host, ws);
+      const info = await desktop!.server.configure(host, ws, apiHost);
       if (info.host !== initial.host) return location.reload();
-      setInitial({ host: info.host, ws: info.wsBase });
+      setInitial({ host: info.host, ws: info.wsBase, api: info.apiHost });
+      setApiHost(info.apiHost);
       setMsg({ tone: 'ok', text: '저장했습니다. 실시간 연결을 다시 시작합니다.' });
       await desktop!.server.disconnect();
       void desktop!.server.connect();
@@ -295,17 +300,22 @@ function ServerSettings() {
         <span className="text-caption font-semibold text-text-secondary">웹소켓 주소 (비우면 자동으로 찾음)</span>
         <input aria-label="웹소켓 주소" className={field} value={ws} onChange={(e) => setWs(e.target.value)} placeholder="wss://…" />
       </label>
+      <label className="block space-y-1">
+        <span className="text-caption font-semibold text-text-secondary">통합 API 주소 (크루 후원, 비우면 {apiDefault || '자동'})</span>
+        <input aria-label="통합 API 주소" className={field} value={apiHost} onChange={(e) => setApiHost(e.target.value)} placeholder={apiDefault} />
+      </label>
       <ControllerConnect onDone={() => location.reload()} />
       <div className="flex flex-wrap gap-2">
-        <Button size="sm" disabled={host === initial.host && ws === initial.ws} onClick={() => void save()}>저장</Button>
+        <Button size="sm" disabled={host === initial.host && ws === initial.ws && apiHost === initial.api} onClick={() => void save()}>저장</Button>
         <Button size="sm" variant="secondary" disabled={!user} onClick={() => void api.serverReload()}>서버에서 다시 받기</Button>
         <Button size="sm" variant="secondary" onClick={() => void exportLog()}>연동 기록 저장</Button>
         <Button size="sm" variant="secondary" onClick={() => switchDataSource('mock')}>목업으로 전환</Button>
       </div>
       {msg && <p className={`text-caption break-all ${msg.tone === 'error' ? 'text-danger' : 'text-text-secondary'}`}>{msg.text}</p>}
       <ul className="text-caption text-text-tertiary space-y-1 list-disc pl-4">
-        <li>실제 데이터로 동작: 후원 리스트, 퀵 제어(일시정지·건너뛰기), 다시 재생, 차단, 볼륨, 후원 사용, 알림 설정, 영상 설정.</li>
-        <li>아직 목업으로 동작: 대기 중인 후원, 투표, 크루 후원, 투네애드, 뽑기 잔여, 채팅.</li>
+        <li>실제 데이터로 동작: 후원 리스트, 퀵 제어, 다시 재생, 차단, 볼륨, 후원 사용, 알림 설정, 영상 설정, 대기 중인 후원, 투표, 크루 후원, 뽑기, 투네애드.</li>
+        <li>아직 목업으로 동작: 채팅, 알림(종) 목록, 벽지.</li>
+        <li>크루 후원은 [투네이션 로그인]으로 연결했을 때만 됩니다 (로그인 토큰 필요).</li>
         <li>화면이 이상하면 [연동 기록 저장]으로 만든 파일을 전달해 주세요. 알림창 해시·토큰은 가려서 저장됩니다.</li>
       </ul>
     </div>
