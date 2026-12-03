@@ -1,4 +1,4 @@
-import { ChevronLeft, LoaderCircle, Radio, ShieldCheck, SlidersHorizontal, Sparkles, Square, TriangleAlert } from 'lucide-react';
+import { ChevronLeft, LoaderCircle, Monitor, Radio, ShieldCheck, SlidersHorizontal, Sparkles, Square, TriangleAlert } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useStore } from '../state/store';
 import { uiStore } from '../state/ui';
@@ -9,20 +9,68 @@ import { AgentPanel } from './AgentPanel';
 import { AudioPanel, ScenesRow } from './BottomRow';
 import { Preview } from './Preview';
 import { SourcesPanel } from './SourcesPanel';
-import { StopModal, StreamSettingsModal } from './StreamModal';
+import { CloseLiveModal, StopModal, StreamSettingsModal } from './StreamModal';
+import { QuickBar } from './QuickBar';
+import { answerHello, publishLive, showRemote } from './studioWindow';
 import { SBtn, Tag } from './parts';
 import { DROPPED_WARN, checkList, focusAgent, runChecks, startStream } from './agent';
 import { resLabel, streamReady, studioStore } from './studioStore';
 
 /**
- * 방송 스튜디오 (목업) — 리모컨 안의 투네이션 전용 방송 프로그램.
+ * 방송 스튜디오 (목업) — 리모컨과 따로 띄우는 투네이션 전용 방송 프로그램 창.
+ * 창 구조·퀵 제어: docs/studio/방송스튜디오-디자인-추가-20261203-1600.md
+ *  - mode 'window': 별도 창(설치형 BrowserWindow / 웹 새 창). 상단 왼쪽 [리모컨 창 보기]
+ *  - mode 'overlay': 새 창을 못 열었을 때(웹 팝업 차단) 리모컨 화면 위에 띄움. [‹ 리모컨]으로 돌아간다
  * 디자인: docs/studio/방송스튜디오-디자인-20261203-1530.md (미리보기가 주인공인 다크 스튜디오)
  *  - 왼쪽 위 미리보기(가장 큰 16:9), 아래 줄 장면 + 오디오, 오른쪽 360 패널 [소스 | AI 에이전트]
  *  - 빨강은 방송 상태에만, 투네이션 파랑은 투네이션 위젯·에이전트에, 주황은 확인이 필요함에
  * 실제 캡처·인코딩·송출은 다음 단계에서 OBS 엔진(별도 프로세스)으로 붙인다.
  */
-export function StudioPage() {
+export function StudioPage({ mode = 'window' }: { mode?: 'window' | 'overlay' }) {
   const [streamOpen, setStreamOpen] = useState(false);
+  const [closeAsk, setCloseAsk] = useState(false);
+
+  // 송출 상태를 리모컨 창에 알린다 (리모컨 [● LIVE 01:12:34 스튜디오] 버튼, 설치형 창 닫기 판단)
+  useEffect(() => {
+    let last = '';
+    const pub = () => {
+      const l = studioStore.get().live;
+      const live = l.state === 'live' ? { state: l.state, since: l.since } : { state: l.state };
+      const key = JSON.stringify(live);
+      if (key !== last) {
+        last = key;
+        publishLive(live);
+      }
+    };
+    pub();
+    const off = studioStore.subscribe(pub);
+    const offHello = answerHello(() => studioLiveOf());
+    return () => {
+      off();
+      offHello();
+      if (mode === 'overlay') return;
+      publishLive({ state: 'off' });
+    };
+  }, []);
+
+  // 창 닫기: 설치형은 메인 프로세스가 방송 중이면 확인을 요청, 웹은 브라우저 기본 확인
+  useEffect(() => {
+    if (mode !== 'window') return;
+    document.title = '방송 스튜디오 · TOONA';
+    const offAsk = desktop?.studio?.onConfirmClose(() => setCloseAsk(true));
+    const beforeUnload = (e: BeforeUnloadEvent) => {
+      if (desktop || studioStore.get().live.state === 'off') return;
+      e.preventDefault();
+    };
+    const unload = () => !desktop && publishLive({ state: 'off' });
+    window.addEventListener('beforeunload', beforeUnload);
+    window.addEventListener('pagehide', unload);
+    return () => {
+      offAsk?.();
+      window.removeEventListener('beforeunload', beforeUnload);
+      window.removeEventListener('pagehide', unload);
+    };
+  }, []);
   const panel = useStore(studioStore, (s) => s.panel);
   const noticeCount = useStore(studioStore, (s) => (s.notice ? 1 : 0));
 
@@ -40,10 +88,11 @@ export function StudioPage() {
 
   return (
     <div className="fixed inset-0 z-[14000] flex flex-col bg-canvas text-text">
-      <TopBar onOpenStream={() => setStreamOpen(true)} />
+      <TopBar mode={mode} onOpenStream={() => setStreamOpen(true)} />
       <div className="flex-1 min-h-0 flex gap-2 p-2">
         <MainColumn />
         <aside className="w-[360px] shrink-0 flex flex-col rounded-card bg-surface border border-line overflow-hidden">
+          <QuickBar />
           <div role="tablist" className="h-11 shrink-0 flex border-b border-line">
             {(
               [
@@ -67,6 +116,7 @@ export function StudioPage() {
         </aside>
       </div>
       {streamOpen && <StreamSettingsModal onClose={() => setStreamOpen(false)} />}
+      {closeAsk && <CloseLiveModal onClose={() => setCloseAsk(false)} />}
     </div>
   );
 }
@@ -110,7 +160,12 @@ function MainColumn() {
 
 const hms = (sec: number) => [Math.floor(sec / 3600), Math.floor(sec / 60) % 60, sec % 60].map((n) => String(n).padStart(2, '0')).join(':');
 
-function TopBar({ onOpenStream }: { onOpenStream: () => void }) {
+const studioLiveOf = () => {
+  const l = studioStore.get().live;
+  return l.state === 'live' ? { state: l.state, since: l.since } : { state: l.state };
+};
+
+function TopBar({ mode, onOpenStream }: { mode: 'window' | 'overlay'; onOpenStream: () => void }) {
   const live = useStore(studioStore, (s) => s.live);
   const stats = useStore(studioStore, (s) => s.stats);
   const stream = useStore(studioStore, (s) => s.stream);
@@ -130,15 +185,27 @@ function TopBar({ onOpenStream }: { onOpenStream: () => void }) {
 
   return (
     <header className={`shrink-0 h-12 flex items-center gap-2 pl-3 pr-2 bg-surface border-b border-line ${desktop ? 'app-drag' : ''}`}>
-      <button onClick={() => uiStore.set({ studioOpen: false })} className="app-no-drag h-8 pl-1 pr-2 rounded-control flex items-center gap-0.5 text-body font-semibold text-text-secondary hover:text-text hover:bg-surface-raised">
-        <ChevronLeft size={16} /> 리모컨
-      </button>
-      <span className="w-px h-5 bg-line mx-1" />
+      {mode === 'overlay' && (
+        <>
+          <button onClick={() => uiStore.set({ studioOpen: false })} className="app-no-drag h-8 pl-1 pr-2 rounded-control flex items-center gap-0.5 text-body font-semibold text-text-secondary hover:text-text hover:bg-surface-raised">
+            <ChevronLeft size={16} /> 리모컨
+          </button>
+          <span className="w-px h-5 bg-line mx-1" />
+        </>
+      )}
       <span className="w-6 h-6 rounded-control bg-brand-tint text-link flex items-center justify-center">
         <Radio size={14} />
       </span>
       <span className="text-title-widget whitespace-nowrap">방송 스튜디오</span>
       <Tag tone="muted">목업</Tag>
+      {mode === 'window' && (
+        <>
+          <span className="w-px h-5 bg-line mx-1" />
+          <button onClick={() => showRemote()} className="app-no-drag h-8 px-2 rounded-control flex items-center gap-1.5 text-caption font-semibold text-text-secondary whitespace-nowrap hover:text-text hover:bg-surface-raised">
+            <Monitor size={14} /> 리모컨 창 보기
+          </button>
+        </>
+      )}
 
       <div className="flex-1 min-w-0 flex justify-center">
         {live.state === 'live' ? (

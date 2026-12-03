@@ -9,7 +9,7 @@ import { desktop, openUrl } from '../platform';
 import { Badge, Tooltip } from '../components/ui';
 import { Logo, Symbol } from '../components/Brand';
 import { createStore, useStore } from '../state/store';
-import { studioStore } from '../studio/studioStore';
+import { openStudio, studioLiveStore } from '../studio/studioWindow';
 
 export const TITLEBAR_HEIGHT = 44;
 
@@ -153,14 +153,14 @@ function LiveBadge() {
 
 /** 방송 스튜디오 진입 버튼: 평소 보조 버튼, 방송 중이면 LIVE 배지 + 방송 시간 */
 function StudioButton() {
-  const live = useStore(studioStore, (s) => s.live);
+  const live = useStore(studioLiveStore, (s) => s);
   const now = useNow();
-  const open = () => uiStore.set({ studioOpen: true });
+  const open = openStudio;
   if (live.state === 'live') {
-    const sec = Math.max(0, Math.floor((now - live.since) / 1000));
+    const sec = Math.max(0, Math.floor((now - (live.since ?? now)) / 1000));
     const t = [Math.floor(sec / 3600), Math.floor(sec / 60) % 60, sec % 60].map((n) => String(n).padStart(2, '0')).join(':');
     return (
-      <button onClick={open} title="방송 스튜디오로 가기" className="shrink-0 h-8 pl-1 pr-2.5 rounded-control bg-danger-tint border border-danger-line flex items-center gap-1.5 text-caption font-bold text-text whitespace-nowrap hover:brightness-110">
+      <button onClick={open} title="방송 스튜디오 창으로 가기" className="shrink-0 h-8 pl-1 pr-2.5 rounded-control bg-danger-tint border border-danger-line flex items-center gap-1.5 text-caption font-bold text-text whitespace-nowrap hover:brightness-110">
         <span className="h-[22px] px-1.5 rounded-tag bg-danger-strong text-white text-[10px] font-extrabold flex items-center gap-1">
           <span className="w-1.5 h-1.5 rounded-pill bg-white" /> LIVE
         </span>

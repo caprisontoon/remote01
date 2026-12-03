@@ -5,6 +5,8 @@ import { useStore } from '../state/store';
 import { DROPPED_WARN, stopStream } from './agent';
 import { SBtn, Seg, Tag, inputCls } from './parts';
 import { bitrateRange, resLabel, studioStore, type StreamSettings } from './studioStore';
+import { desktop } from '../platform';
+import { useNow } from '../lib/hooks';
 
 const SERVERS: [string, string][] = [
   ['rtmp://a.rtmp.youtube.com/live2', '기본'],
@@ -243,18 +245,20 @@ export function StreamSettingsModal({ onClose }: { onClose: () => void }) {
   );
 }
 
-export function StopModal({ elapsed, onClose }: { elapsed: string; onClose: () => void }) {
+/** 방송 종료 확인. variant 'window' = 방송 중 스튜디오 창 닫기 (추가 전달서 §1) */
+export function StopModal({ elapsed, onClose, variant = 'stop' }: { elapsed: string; onClose: () => void; variant?: 'stop' | 'window' }) {
   const dropped = useStore(studioStore, (s) => s.stats.dropped);
+  const win = variant === 'window';
   return (
-    <Shell width="max-w-[420px]" onClose={onClose} label="방송 종료">
+    <Shell width="max-w-[420px]" onClose={onClose} label={win ? '방송 중이에요' : '방송 종료'}>
       <div className="p-5">
         <div className="flex gap-3">
           <span className="w-9 h-9 shrink-0 rounded-pill bg-danger-tint text-danger-text flex items-center justify-center">
             <Square size={12} fill="currentColor" />
           </span>
           <div>
-            <h2 className="text-[1rem] font-bold">방송을 종료할까요?</h2>
-            <p className="mt-1 text-body text-text-secondary">YouTube 송출이 바로 끊기고, 시청자 화면에서 방송이 끝나요.</p>
+            <h2 className="text-[1rem] font-bold">{win ? '방송 중이에요' : '방송을 종료할까요?'}</h2>
+            <p className="mt-1 text-body text-text-secondary">{win ? '창을 닫으면 방송이 종료돼요.' : 'YouTube 송출이 바로 끊기고, 시청자 화면에서 방송이 끝나요.'}</p>
           </div>
         </div>
         <div className="mt-4 ml-12 grid grid-cols-2 gap-2">
@@ -277,12 +281,23 @@ export function StopModal({ elapsed, onClose }: { elapsed: string; onClose: () =
             onClick={() => {
               onClose();
               stopStream();
+              // 창 닫기: 종료가 끝나면(송출 상태 off를 알린 뒤) 창을 닫는다
+              if (win) setTimeout(() => desktop?.studio?.closeNow(), 1000);
             }}
           >
-            방송 종료
+            {win ? '방송 종료하고 닫기' : '방송 종료'}
           </SBtn>
         </div>
       </div>
     </Shell>
   );
+}
+
+/** 설치형: 방송 중에 스튜디오 창을 닫으려 할 때 (메인 프로세스가 요청) */
+export function CloseLiveModal({ onClose }: { onClose: () => void }) {
+  const live = useStore(studioStore, (s) => s.live);
+  const now = useNow();
+  const sec = live.state === 'live' ? Math.max(0, Math.floor((now - live.since) / 1000)) : 0;
+  const t = [Math.floor(sec / 3600), Math.floor(sec / 60) % 60, sec % 60].map((n) => String(n).padStart(2, '0')).join(':');
+  return <StopModal variant="window" elapsed={t} onClose={onClose} />;
 }

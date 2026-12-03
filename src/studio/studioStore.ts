@@ -185,22 +185,38 @@ const talk: Scene = {
 const waiting: Scene = { id: 'scene-wait', name: '방송 대기 화면', sources: [makeSource('text', { x: 0.25, y: 0.45, w: 0.5, h: 0.1 }), makeSource('image', { x: 0, y: 0, w: 1, h: 1 })] };
 waiting.sources[0].options = { text: '잠시 후 방송이 시작됩니다' };
 
+/**
+ * 스튜디오 창은 닫았다 다시 열 수 있어서 장면·소스·오디오·송출 설정을 이 PC(localStorage)에 남긴다.
+ * 스트림 키는 남기지 않는다 (목업 단계: 실제 구현에서 OS 보안 저장소에 넣는다).
+ */
+const SAVE_KEY = 'toona.studio';
+type Saved = Pick<StudioState, 'scenes' | 'activeSceneId' | 'mixer' | 'stream'>;
+function loadSaved(): Partial<Saved> {
+  try {
+    const raw = typeof localStorage === 'undefined' ? null : localStorage.getItem(SAVE_KEY);
+    const v = raw ? (JSON.parse(raw) as Partial<Saved>) : {};
+    return Array.isArray(v.scenes) && v.scenes.length && Array.isArray(v.mixer) ? v : {};
+  } catch {
+    return {};
+  }
+}
+const saved = loadSaved();
+
 export const studioStore = createStore<StudioState>({
-  scenes: [talk, waiting],
-  activeSceneId: talk.id,
+  scenes: saved.scenes ?? [talk, waiting],
+  activeSceneId: saved.scenes?.some((x) => x.id === saved.activeSceneId) ? saved.activeSceneId! : (saved.scenes?.[0].id ?? talk.id),
   selectedSourceId: null,
   sourceView: 'list',
   addMenuOpen: false,
   live: { state: 'off' },
   stats: { fps: 0, kbps: 0, cpu: 0, dropped: 0 },
-  mixer: [
+  mixer: saved.mixer ?? [
     { id: 'mic', name: '마이크', device: 'USB 마이크 (Yeti)', kind: 'mic', volume: 80, muted: false },
     { id: 'desktop', name: '데스크톱 소리', device: '스피커 (Realtek)', kind: 'desktop', volume: 64, muted: false },
   ],
   stream: {
     method: 'key',
     channel: '',
-    key: '',
     server: 'rtmp://a.rtmp.youtube.com/live2',
     resolution: '1920x1080',
     fps: 60,
@@ -208,6 +224,8 @@ export const studioStore = createStore<StudioState>({
     encoder: 'nvenc',
     title: '',
     privacy: 'public',
+    ...saved.stream,
+    key: '',
   },
   panel: 'sources',
   agent: [
@@ -222,6 +240,22 @@ export const studioStore = createStore<StudioState>({
   highlight: null,
   notice: null,
   checksRun: false,
+});
+
+let saveTimer: ReturnType<typeof setTimeout> | undefined;
+let lastSaved: Saved | null = null;
+studioStore.subscribe(() => {
+  const s = studioStore.get();
+  if (lastSaved && lastSaved.scenes === s.scenes && lastSaved.activeSceneId === s.activeSceneId && lastSaved.mixer === s.mixer && lastSaved.stream === s.stream) return;
+  lastSaved = { scenes: s.scenes, activeSceneId: s.activeSceneId, mixer: s.mixer, stream: s.stream };
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    try {
+      localStorage.setItem(SAVE_KEY, JSON.stringify({ ...lastSaved, stream: { ...lastSaved!.stream, key: '' } }));
+    } catch {
+      /* 저장 실패는 무시 */
+    }
+  }, 400);
 });
 
 // ------------------------------------------------------------------ 편의 함수

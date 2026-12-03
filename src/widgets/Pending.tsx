@@ -14,6 +14,14 @@ import { KindTag } from './donations/parts';
 
 /** 대기 중인 후원 (p62~67). 수락·미션 수행 전인 후원 수를 배지로 보여준다. */
 export default function Pending() {
+  return <PendingView header />;
+}
+
+/**
+ * 대기 중인 후원 목록 + 미리보기·정답 입력 화면. 리모컨 위젯과 방송 스튜디오 퀵 제어 팝오버가 같이 쓴다.
+ * studio: 스튜디오 팝오버 (제목줄 없음, 영상 수락 버튼은 [재생 허용])
+ */
+export function PendingView({ header = false, studio = false, emptyText = '대기 중인 후원이 없습니다.' }: { header?: boolean; studio?: boolean; emptyText?: string }) {
   const pending = useData((d) => d.pending);
   const now = useNow();
   const [detail, setDetail] = useState<string | null>(null);
@@ -25,15 +33,17 @@ export default function Pending() {
 
   return (
     <div className="h-full flex flex-col">
-      <WidgetHeader>
-        <span className="self-center"><Badge count={pending.length} /></span>
-      </WidgetHeader>
+      {header && (
+        <WidgetHeader>
+          <span className="self-center"><Badge count={pending.length} /></span>
+        </WidgetHeader>
+      )}
       {pending.length === 0 ? (
-        <Empty>대기 중인 후원이 없습니다.</Empty>
+        <Empty>{emptyText}</Empty>
       ) : (
         <ul className="flex-1 overflow-auto p-2.5 space-y-2">
           {pending.map((p) => (
-            <Card key={p.id} p={p} now={now} onOpen={() => setDetail(p.id)} />
+            <Card key={p.id} p={p} now={now} studio={studio} onOpen={() => setDetail(p.id)} />
           ))}
         </ul>
       )}
@@ -42,7 +52,7 @@ export default function Pending() {
 }
 
 /** 카드 = surface-raised + 1px line + radius-card. 종류 태그는 외곽선형, 버튼은 주 버튼 / 외곽선 버튼 한 쌍. */
-function Card({ p, now, onOpen }: { p: PendingItem; now: number; onOpen: () => void }) {
+function Card({ p, now, onOpen, studio }: { p: PendingItem; now: number; onOpen: () => void; studio?: boolean }) {
   const t = useT();
   const remain = p.deadline - now;
   const urgent = remain < 15_000;
@@ -100,7 +110,7 @@ function Card({ p, now, onOpen }: { p: PendingItem; now: number; onOpen: () => v
         )}
         {(p.kind === 'video' || p.kind === 'drawing') && (
           <>
-            <Button onClick={() => api.acceptPending(p.id)}>{t('수락')}</Button>
+            <Button onClick={() => api.acceptPending(p.id)}>{studio && p.kind === 'video' ? '재생 허용' : t('수락')}</Button>
             <Button variant="outline" onClick={() => api.rejectPending(p.id)}>{t('거절')}</Button>
           </>
         )}
