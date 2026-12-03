@@ -1,9 +1,10 @@
+import { dataSource } from './lib/dataSource';
 import { useEffect, useState } from 'react';
 import { api, dataStore, detachedWidgetId, settingsStore } from './state/app';
 import { uiStore } from './state/ui';
 import { useStore } from './state/store';
 import { useData } from './lib/hooks';
-import { desktop, isDesktop } from './platform';
+import { desktop } from './platform';
 import type { ShortcutAction, WidgetId } from './types';
 import { Toasts } from './components/ui';
 import { Canvas } from './shell/Canvas';
@@ -33,10 +34,10 @@ function useTheme() {
   }, [scale]);
 }
 
+/** 가로가 768px 이하면 웹 모바일 화면(p88~). 설치형도 창을 좁히면 같은 화면으로 바뀐다 */
 function useIsMobile() {
-  const [mobile, setMobile] = useState(() => !isDesktop && window.innerWidth <= MOBILE_MAX);
+  const [mobile, setMobile] = useState(() => window.innerWidth <= MOBILE_MAX);
   useEffect(() => {
-    if (isDesktop) return;
     const h = () => setMobile(window.innerWidth <= MOBILE_MAX);
     window.addEventListener('resize', h);
     return () => window.removeEventListener('resize', h);
@@ -87,7 +88,7 @@ export default function App() {
 
   // 저장된 알림창 키가 있으면 로그인 후 자동 연결
   useEffect(() => {
-    if (!desktop || detachedWidgetId || phase !== 'ready') return;
+    if (!desktop || detachedWidgetId || phase !== 'ready' || dataSource === 'server') return;
     const key = settingsStore.get().liveAlertbox;
     if (key) void desktop.toonation.connect(key);
     return () => void desktop?.toonation.disconnect();

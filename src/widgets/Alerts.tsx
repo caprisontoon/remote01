@@ -5,7 +5,7 @@ import { Toggle } from '../components/ui';
 
 const GROUPS: { title: string; items: { key: AlertKey; label: string }[] }[] = [
   { title: '투네 애드 알림', items: [{ key: 'toneAd', label: '투네 애드' }] },
-  { title: '유튜브 알림', items: [{ key: 'ytSuperchat', label: '슈퍼쳇' }, { key: 'ytMembership', label: '멤버십' }] },
+  { title: '유튜브 알림', items: [{ key: 'ytSuperchat', label: '슈퍼쳇' }, { key: 'ytMembership', label: '멤버십' }, { key: 'ytSubscribe', label: '유튜브 구독' }] },
   { title: '치지직 알림', items: [{ key: 'chzzkCheese', label: '치즈 후원' }, { key: 'chzzkSubscribe', label: '치지직 구독' }] },
   {
     title: '트위치 알림',
@@ -15,6 +15,8 @@ const GROUPS: { title: string; items: { key: AlertKey; label: string }[] }[] = [
       { key: 'twitchGiftSub', label: '구독 선물' },
       { key: 'twitchGiftSubCount', label: '구독 선물 개수' },
       { key: 'twitchRaid', label: '레이드' },
+      { key: 'twitchFollow', label: '팔로우' },
+      { key: 'twitchHost', label: '호스팅' },
     ],
   },
   { title: '투네이션 후원 알림', items: [{ key: 'toonation', label: '투네이션 후원' }] },

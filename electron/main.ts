@@ -1,11 +1,13 @@
 // 설치형 리모컨(Electron) 메인 프로세스.
 // 웹 리모컨과 같은 화면(dist)을 띄우고, 설치형 전용 기능을 맡는다:
 // 위젯 독립창 분리/복귀, 자석 기능, 압정(항상 위), 전역 단축키, 창 상태 저장.
-import { BrowserWindow, app, globalShortcut, ipcMain, shell, type IpcMainEvent, type Rectangle } from 'electron';
+import { BrowserWindow, app, globalShortcut, ipcMain, session, shell, type IpcMainEvent, type Rectangle } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
 import { attachedGroup, snap, type Box } from './magnet';
 import { ToonationFeed } from './toonation';
+import { ToonaServer } from './toonaServer';
+import { ChatHub } from './chat';
 import { setupUpdater } from './updater';
 
 const DEV_URL = process.env.VITE_DEV_SERVER_URL;
@@ -293,6 +295,32 @@ ipcMain.handle('toonation:connect', (_e, input: string) => toonation.connect(inp
 ipcMain.handle('toonation:disconnect', () => toonation.disconnect());
 ipcMain.handle('toonation:rawMessages', () => rawMessages);
 
+// 투네이션 서버(개발 서버) 연동. 설정의 '데이터 연결'이 개발 서버일 때 렌더러가 사용한다.
+let server: ToonaServer | null = null;
+const srv = () => (server ??= new ToonaServer((ev) => main?.webContents.send('server:event', ev)));
+ipcMain.handle('server:info', () => srv().info());
+ipcMain.handle('server:configure', (_e, host: string, wsBase: string, apiHost?: string) => srv().configure(host, wsBase, apiHost));
+ipcMain.handle('server:call', (_e, c: Parameters<ToonaServer['call']>[0]) => srv().call(c, main));
+ipcMain.handle('server:fetchText', (_e, url: string) => srv().fetchText(url));
+ipcMain.handle('server:loginWeb', () => srv().loginWithWeb(main));
+ipcMain.handle('server:loginKey', (_e, key: string) => srv().loginWithKey(key));
+ipcMain.handle('server:refreshChannels', () => srv().refreshChannels());
+ipcMain.handle('server:loginController', (_e, url: string) => srv().loginWithController(url));
+ipcMain.handle('server:logout', () => srv().logout());
+ipcMain.handle('server:connect', () => srv().connect());
+ipcMain.handle('server:disconnect', () => srv().disconnect());
+ipcMain.handle('server:fetch', (_e, what: Parameters<ToonaServer['fetch']>[0]) => srv().fetch(what));
+ipcMain.handle('server:command', (_e, c: Parameters<ToonaServer['command']>[0]) => srv().command(c));
+ipcMain.handle('server:exportLog', () => srv().exportLog(main));
+// 실제 방송 채팅 (연결 계정의 트위치·치지직 채널)
+const chat = new ChatHub(
+  (msg) => main?.webContents.send('server:event', { type: 'chat', msg }),
+  (status) => main?.webContents.send('server:event', { type: 'chatStatus', status }),
+  (text) => console.warn(text),
+);
+ipcMain.handle('server:chatStart', (_e, channels: { twitch?: string; chzzk?: string }) => chat.start(channels));
+ipcMain.handle('server:chatStop', () => chat.stop());
+
 ipcMain.on('app:openExternal', (_e, url: string) => {
   if (/^https?:\/\//.test(url)) void shell.openExternal(url);
 });
@@ -309,6 +337,11 @@ if (!app.requestSingleInstanceLock()) {
     main.focus();
   });
   app.whenReady().then(() => {
+    // 영상 후원 미리보기: 유튜브 embed는 Referer가 없으면(file:// 페이지) 재생을 막으므로 embed 요청에만 붙인다
+    session.defaultSession.webRequest.onBeforeSendHeaders({ urls: ['https://www.youtube.com/embed/*', 'https://www.youtube-nocookie.com/embed/*'] }, (d, cb) => {
+      if (!d.requestHeaders.Referer) d.requestHeaders.Referer = 'https://toon.at/';
+      cb({ requestHeaders: d.requestHeaders });
+    });
     state = readState();
     createMain();
     setupUpdater();

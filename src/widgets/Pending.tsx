@@ -1,10 +1,12 @@
 import { ArrowLeft, ExternalLink, Play as PlayIcon, Timer } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { api } from '../state/app';
 import { mmss, useData, useNow } from '../lib/hooks';
+import { embedUrl } from '../lib/video';
 import { useT } from '../lib/i18n';
 import { openUrl } from '../platform';
-import type { PendingItem } from '../types';
+import type { DrawingPoint, PendingItem } from '../types';
+import { DrawingCanvas } from './DrawingCanvas';
 import { Badge, Button, Cash, Empty, fieldClass } from '../components/ui';
 import { WidgetHeader } from '../shell/WidgetFrame';
 import { KindTag } from './donations/parts';
@@ -19,6 +21,7 @@ export default function Pending() {
 
   if (current?.kind === 'play' && current.challenging) return <PlayQuestion p={current} now={now} onBack={() => setDetail(null)} />;
   if (current?.kind === 'video') return <VideoPreview p={current} onBack={() => setDetail(null)} />;
+  if (current?.kind === 'drawing') return <DrawingPreview p={current} onBack={() => setDetail(null)} />;
 
   return (
     <div className="h-full flex flex-col">
@@ -43,8 +46,13 @@ function Card({ p, now, onOpen }: { p: PendingItem; now: number; onOpen: () => v
   const t = useT();
   const remain = p.deadline - now;
   const urgent = remain < 15_000;
-  const cashLabel = p.kind === 'video' ? '후원캐시' : '성공캐시';
-  const desc = p.kind === 'quest' ? p.title : p.kind === 'video' ? `[${p.platform}] ${p.title}` : p.kind === 'luckybox' ? '럭키박스 결과 확인 대기' : '플레이 후원 도전 대기';
+  const cashLabel = p.kind === 'video' || p.kind === 'drawing' ? '후원캐시' : '성공캐시';
+  const desc =
+    p.kind === 'quest' ? p.title
+    : p.kind === 'video' ? `[${p.platform}] ${p.title}`
+    : p.kind === 'drawing' ? `[그림] ${p.title}`
+    : p.kind === 'luckybox' ? '럭키박스 결과 확인 대기'
+    : '플레이 후원 도전 대기';
   return (
     <li className="rounded-card bg-surface-raised border border-line p-3">
       <div className="flex items-center gap-2 min-w-0">
@@ -62,6 +70,12 @@ function Card({ p, now, onOpen }: { p: PendingItem; now: number; onOpen: () => v
         <button onClick={onOpen} className="mt-2 w-full flex items-center gap-2 rounded-control border border-line p-1.5 text-left hover:bg-surface-sunken">
           <img src={p.thumbnail} alt="" className="w-16 aspect-video rounded-tag object-cover" />
           <span className="flex-1 min-w-0 text-caption text-text-body truncate">{p.title}</span>
+          <span className="text-caption font-semibold text-link shrink-0">{t('미리보기')} ▶</span>
+        </button>
+      )}
+      {p.kind === 'drawing' && (
+        <button onClick={onOpen} className="mt-2 w-full flex items-center justify-between gap-2 rounded-control border border-line px-2.5 py-1.5 text-left hover:bg-surface-sunken">
+          <span className="text-caption text-text-body truncate">그림 보기</span>
           <span className="text-caption font-semibold text-link shrink-0">{t('미리보기')} ▶</span>
         </button>
       )}
@@ -84,7 +98,7 @@ function Card({ p, now, onOpen }: { p: PendingItem; now: number; onOpen: () => v
             {p.challenging ? t('도전 중') : t('도전')}
           </Button>
         )}
-        {p.kind === 'video' && (
+        {(p.kind === 'video' || p.kind === 'drawing') && (
           <>
             <Button onClick={() => api.acceptPending(p.id)}>{t('수락')}</Button>
             <Button variant="outline" onClick={() => api.rejectPending(p.id)}>{t('거절')}</Button>
@@ -157,9 +171,48 @@ function PlayQuestion({ p, now, onBack }: { p: Extract<PendingItem, { kind: 'pla
   );
 }
 
+/** 그림 후원 미리보기: 서버에서 획을 받아 캔버스에 그린 뒤 수락·거절 */
+function DrawingPreview({ p, onBack }: { p: Extract<PendingItem, { kind: 'drawing' }>; onBack: () => void }) {
+  const t = useT();
+  const [points, setPoints] = useState<DrawingPoint[] | null | undefined>(p.strokes);
+  useEffect(() => {
+    if (p.strokes) return;
+    let alive = true;
+    void Promise.resolve(api.drawingStrokes(p.id)).then((r) => alive && setPoints(r ?? null));
+    return () => {
+      alive = false;
+    };
+  }, [p.id, p.strokes]);
+  return (
+    <div className="h-full flex flex-col">
+      <div className="flex items-center gap-2 px-2 h-10 border-b border-line shrink-0">
+        <button aria-label="뒤로 가기" onClick={onBack} className="p-1 rounded-control text-text-secondary hover:text-text hover:bg-surface-raised"><ArrowLeft size={15} /></button>
+        <span className="text-body font-semibold text-text">그림 후원 미리보기</span>
+      </div>
+      <div className="flex-1 overflow-auto p-3 space-y-2">
+        {points ? (
+          <DrawingCanvas points={points} />
+        ) : (
+          <div className="w-full aspect-video rounded-card bg-surface-raised border border-line flex items-center justify-center text-caption text-text-tertiary">
+            {points === null ? '그림을 불러오지 못했습니다.' : '그림을 불러오는 중…'}
+          </div>
+        )}
+        <div className="text-body font-semibold text-text">[그림] {p.title}</div>
+        <div className="text-caption text-text-secondary">{p.nickname} · <Cash value={p.cash} /> 캐시</div>
+      </div>
+      <div className="p-2.5 grid grid-cols-2 gap-1.5 border-t border-line">
+        <Button onClick={() => { api.acceptPending(p.id); onBack(); }}>{t('수락')}</Button>
+        <Button variant="outline" onClick={() => { api.rejectPending(p.id); onBack(); }}>{t('거절')}</Button>
+      </div>
+    </div>
+  );
+}
+
 /** 영상 후원 미리보기 (p64 ①) */
 function VideoPreview({ p, onBack }: { p: Extract<PendingItem, { kind: 'video' }>; onBack: () => void }) {
   const t = useT();
+  const [playing, setPlaying] = useState(false);
+  const embed = embedUrl(p);
   return (
     <div className="h-full flex flex-col">
       <div className="flex items-center gap-2 px-2 h-10 border-b border-line shrink-0">
@@ -167,10 +220,21 @@ function VideoPreview({ p, onBack }: { p: Extract<PendingItem, { kind: 'video' }
         <span className="text-body font-semibold text-text">영상 후원 미리보기</span>
       </div>
       <div className="flex-1 overflow-auto p-3 space-y-2">
-        <button onClick={() => openUrl(p.url)} className="relative block w-full rounded-card overflow-hidden">
-          <img src={p.thumbnail} alt="영상 썸네일" className="w-full aspect-video object-cover" />
-          <span className="absolute inset-0 flex items-center justify-center"><PlayIcon size={36} className="text-white drop-shadow" /></span>
-        </button>
+        {/* 썸네일을 누르면 이 자리에서 재생한다 (유튜브). 그 밖의 플랫폼은 브라우저로 연다 */}
+        {playing && embed ? (
+          <iframe
+            src={embed}
+            title={`${p.title} 미리보기`}
+            className="block w-full aspect-video rounded-card bg-black"
+            allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+            allowFullScreen
+          />
+        ) : (
+          <button onClick={() => (embed ? setPlaying(true) : openUrl(p.url))} aria-label="영상 재생" className="relative block w-full rounded-card overflow-hidden">
+            <img src={p.thumbnail} alt="영상 썸네일" className="w-full aspect-video object-cover" />
+            <span className="absolute inset-0 flex items-center justify-center"><PlayIcon size={36} className="text-white drop-shadow" /></span>
+          </button>
+        )}
         <div className="text-body font-semibold text-text">[{p.platform}] {p.title}</div>
         <div className="text-caption text-text-secondary">{p.nickname} · <Cash value={p.cash} /> 캐시</div>
         <button onClick={() => openUrl(p.url)} className="text-caption font-semibold text-link flex items-center gap-1"><ExternalLink size={12} /> 영상 보러 가기</button>

@@ -72,6 +72,8 @@ export function useOutsideClick<T extends HTMLElement>(onOutside: () => void, ac
 }
 
 export const mmss = (ms: number) => {
+  // 서버가 마감 시간을 주지 않는 항목(예: 수락 전 퀘스트)은 시간을 표시하지 않는다
+  if (!Number.isFinite(ms)) return '--:--';
   const s = Math.max(0, Math.ceil(ms / 1000));
   const h = Math.floor(s / 3600);
   const m = Math.floor((s % 3600) / 60);

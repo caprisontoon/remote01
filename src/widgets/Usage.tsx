@@ -18,6 +18,8 @@ const ITEMS: { key: UsageKey; label: string }[] = [
   { key: 'play', label: '플레이' },
   { key: 'signature', label: '시그니처' },
   { key: 'game', label: '게임' },
+  { key: 'wishlist', label: '위시리스트' },
+  { key: 'vote', label: '투표' },
   { key: 'crew', label: '크루' },
 ];
 

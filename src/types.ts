@@ -100,6 +100,23 @@ export interface Donation {
   game?: { name: string; server: string; character: string; item: string };
   /** 뽑기: 완료 처리 여부 (p45) */
   completed?: boolean;
+  /** 영상 후원: 도네이터가 정한 재생 구간(초) */
+  start?: number;
+  end?: number;
+  /** 투네이션 서버에서 받은 후원의 원본 정보 (다시 재생·차단 요청에 쓴다) */
+  server?: ServerRef;
+}
+
+export interface ServerRef {
+  /** 알림 시각 원본(틱). 다시 재생 요청의 키 */
+  time: string;
+  /** 다시 재생 type (1 = 후원, 2 = 플랫폼 알림). null = 다시 재생 없음 */
+  replay: 1 | 2 | null;
+  code: number;
+  /** 가리지 않은 계정 (차단 요청에 쓴다) */
+  acc: string;
+  /** 투표 후원: 투표 해시와 고른 항목 번호 */
+  vote?: { hash: string; value: number };
 }
 
 export type ListTab = 'all' | 'game' | 'draw';
@@ -133,7 +150,18 @@ export type PendingItem =
       answerLength?: number;
       limitSeconds: number;
     })
-  | (PendingBase & { kind: 'video'; title: string; platform: string; thumbnail: string; url: string });
+  | (PendingBase & { kind: 'video'; title: string; platform: string; thumbnail: string; url: string; start?: number; end?: number })
+  | (PendingBase & { kind: 'drawing'; title: string; strokes?: DrawingPoint[] });
+
+/** 그림 후원 획 점 (1920×1080 캔버스 기준). isRoot = 새 획 시작, isTransparent = 지우개 */
+export interface DrawingPoint {
+  x: number;
+  y: number;
+  color: string;
+  size: number;
+  isRoot?: boolean;
+  isTransparent?: boolean;
+}
 
 // ---------------------------------------------------------------------------
 // 제어 위젯
@@ -155,6 +183,8 @@ export type UsageKey =
   | 'play'
   | 'signature'
   | 'game'
+  | 'wishlist'
+  | 'vote'
   | 'crew';
 
 export type AlertKey =
@@ -168,6 +198,9 @@ export type AlertKey =
   | 'twitchGiftSub'
   | 'twitchGiftSubCount'
   | 'twitchRaid'
+  | 'twitchFollow'
+  | 'twitchHost'
+  | 'ytSubscribe'
   | 'toonation';
 
 export interface DrawBoard {

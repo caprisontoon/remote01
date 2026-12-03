@@ -1,5 +1,5 @@
 // 목업 데이터 생성기. 실제 서버 연동 전까지 화면과 동작을 확인하는 용도다.
-import type { CrewMember, Donation, DonationKind, DrawBoard, PendingItem, ToneAd } from '../types';
+import type { CrewMember, Donation, DonationKind, DrawBoard, PendingItem, ToneAd, DrawingPoint } from '../types';
 
 let seq = 0;
 export const uid = (p: string) => `${p}-${Date.now().toString(36)}-${(seq++).toString(36)}`;
@@ -165,7 +165,24 @@ export function makePending(kind: PendingItem['kind'], now: number): PendingItem
       const title = pick(VIDEO_TITLES);
       return { ...base, kind, title, platform: 'Youtube', thumbnail: thumb(title), url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' };
     }
+    case 'drawing':
+      return { ...base, kind, title: pick(['고양이 그려봤어요', '스트리머님 초상화', '오늘의 낙서']), strokes: sampleStrokes() };
   }
+}
+
+/** 목업 그림: 웃는 얼굴 (1920×1080 기준 획 점) */
+export function sampleStrokes(): DrawingPoint[] {
+  const pts: DrawingPoint[] = [];
+  const circle = (cx: number, cy: number, r: number, color: string, size: number, from = 0, to = Math.PI * 2) => {
+    for (let i = 0; i <= 40; i++) {
+      const a = from + ((to - from) * i) / 40;
+      pts.push({ x: cx + Math.cos(a) * r, y: cy + Math.sin(a) * r, color, size, isRoot: i === 0 });
+    }
+  };
+  circle(960, 540, 360, '#f5a623', 24);
+  pts.push({ x: 820, y: 440, color: '#333333', size: 60, isRoot: true }, { x: 1100, y: 440, color: '#333333', size: 60, isRoot: true });
+  circle(960, 560, 200, '#d0021b', 20, 0.15 * Math.PI, 0.85 * Math.PI);
+  return pts;
 }
 
 export function initialAds(): ToneAd[] {

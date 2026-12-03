@@ -1,4 +1,5 @@
 import { ArrowUp, ChevronDown, ChevronUp, ExternalLink } from 'lucide-react';
+import { EmoteText } from '../../components/EmoteText';
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { contentText, relativeTime, sortDonations, tabOf } from '../../lib/donation';
 import { useData, useNow, useSettings } from '../../lib/hooks';
@@ -110,7 +111,7 @@ export function AlertList({ tab, compact, dense }: { tab: 'all' | 'game'; compac
                         )}
                         <span className="truncate" onMouseEnter={(e) => !d.thumbnail && onEnterContent(e, d, 'text')}>
                           {d.kind === 'video' && <span className="mr-1">[{d.platform}]</span>}
-                          {d.kind === 'video' ? d.title : contentText(d)}
+                          {d.kind === 'video' ? d.title : <EmoteText text={contentText(d)} />}
                         </span>
                       </div>
                     </td>
@@ -133,7 +134,7 @@ export function AlertList({ tab, compact, dense }: { tab: 'all' | 'game'; compac
           {hover.mode === 'thumb' ? (
             <ThumbPreview d={hover.d} />
           ) : (
-            <div className="max-w-[320px] rounded-control bg-surface-raised border border-line-strong text-text text-caption leading-relaxed px-3 py-2 shadow-float whitespace-pre-wrap select-text">{contentText(hover.d)}</div>
+            <div className="max-w-[320px] rounded-control bg-surface-raised border border-line-strong text-text text-caption leading-relaxed px-3 py-2 shadow-float whitespace-pre-wrap select-text"><EmoteText text={contentText(hover.d)} /></div>
           )}
         </div>
       )}
@@ -173,7 +174,7 @@ function Card({ d, now, blocked, playing, open, onToggle }: { d: Donation; now: 
         </div>
         <div className={`mt-1 text-text-body ${open ? 'whitespace-pre-wrap break-words' : 'line-clamp-2'}`}>
           {d.kind === 'video' && <span className="mr-1">[{d.platform}]</span>}
-          {d.kind === 'video' ? d.title : contentText(d)}
+          {d.kind === 'video' ? d.title : <EmoteText text={contentText(d)} />}
         </div>
       </button>
       {open && (

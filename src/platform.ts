@@ -1,6 +1,7 @@
 // 설치형(Electron) 리모컨에서만 있는 기능의 브리지. 웹 리모컨에서는 window.toona가 없다.
 import type { Donation, Shortcut, WidgetId } from './types';
 import type { LiveStatus } from './api/toonation';
+import type { HttpResult, LoginResult, ServerCall, ServerCommand, ServerEvent, ServerFetch, ServerInfo } from './api/toonaServer';
 
 export type UpdateStatus =
   | { state: 'idle' }
@@ -60,6 +61,33 @@ export interface DesktopBridge {
     rawMessages(): Promise<unknown[]>;
     onStatus(cb: (s: LiveStatus) => void): () => void;
     onDonation(cb: (d: Donation) => void): () => void;
+  };
+  /** 투네이션 서버(개발 서버) 연동 (electron/toonaServer.ts) */
+  server: {
+    info(): Promise<ServerInfo>;
+    configure(host: string, wsBase: string, apiHost?: string): Promise<ServerInfo>;
+    /** 2단계 위젯의 범용 요청 */
+    call(c: ServerCall): Promise<HttpResult & { saved?: string }>;
+    /** 투네이션 도메인의 텍스트 받기 (그림 후원 획 데이터) */
+    fetchText(url: string): Promise<string | null>;
+    /** 투네이션 웹 로그인 창 (캡차·SNS는 웹페이지가 처리) */
+    loginWeb(): Promise<LoginResult>;
+    loginKey(key: string): Promise<LoginResult>;
+    /** 연결된 방송 채널(채팅용)을 다시 받는다 */
+    refreshChannels(): Promise<void>;
+    /** 웹 리모컨 주소(…/widget/controller/<해시>)로 연결 */
+    loginController(url: string): Promise<LoginResult>;
+    logout(): Promise<void>;
+    connect(): Promise<void>;
+    disconnect(): Promise<void>;
+    fetch(what: ServerFetch): Promise<HttpResult>;
+    command(c: ServerCommand): Promise<HttpResult>;
+    /** 연동 기록(요청·응답·웹소켓 메시지)을 파일로 저장 */
+    exportLog(): Promise<{ ok: boolean; path?: string }>;
+    /** 실제 방송 채팅 연결 (트위치 IRC·치지직 채팅, 읽기 전용) */
+    chatStart(channels: { twitch?: string; chzzk?: string }): Promise<void>;
+    chatStop(): Promise<void>;
+    onEvent(cb: (ev: ServerEvent) => void): () => void;
   };
   setShortcuts(list: Shortcut[]): Promise<{ id: string; ok: boolean }[]>;
   onShortcut(cb: (action: string) => void): () => void;

@@ -28,6 +28,7 @@
 .bs-l .cw-pf, .bs-l .cw-badge{font-size:.72em}
 .cw-tnb{border:1px solid rgba(255,255,255,.7); box-shadow:0 0 .4em rgba(120,160,255,.6)}
 .cw-emote{display:inline-block; font-size:1.1em; line-height:1; vertical-align:-.08em; -webkit-text-stroke:0}
+.cw-emote-img{display:inline-block; height:1.6em; width:auto; vertical-align:middle; margin:0 .1em}
 .cw-ev{display:inline-block; font:700 .7em/1.2 var(--ui); padding:.14em .5em; border-radius:.4em; background:#ffcf3f; color:#2a1d00; margin-right:.42em; vertical-align:.14em; -webkit-text-stroke:0}
 .cw-ev.sub{background:#b9a3ff; color:#1b0f3a}
 .cw-ev.tn{background:#2f6bff; color:#fff}

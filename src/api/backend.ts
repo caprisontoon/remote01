@@ -1,4 +1,4 @@
-import type { AlertKey, Donation, Notice, QuickKind, UsageKey, VolumeKey, VoteForm } from '../types';
+import type { AlertKey, Donation, DrawingPoint, Notice, QuickKind, UsageKey, VolumeKey, VoteForm } from '../types';
 import type { LiveStatus } from './toonation';
 
 export interface DrawSearchQuery {
@@ -26,7 +26,11 @@ export interface RemoteBackend {
   login(id: string, password: string, keep: boolean): Promise<{ ok: true } | { ok: false; reason: 'mismatch' | 'failed' }>;
   loginWithSns(provider: string): Promise<{ ok: true } | { ok: false; reason: 'failed' }>;
   selectAccount(accountId: string): void;
+  /** 투네이션 서버(개발 서버) 로그인: web = 투네이션 웹 로그인 창, key = API 키 */
+  serverLogin(kind: 'web' | 'key' | 'controller', value?: string): Promise<{ ok: true } | { ok: false; error: string }>;
   logout(): void;
+  /** 서버 모드: 알림 목록·리모컨 설정을 다시 받는다 */
+  serverReload(): Promise<void>;
   installUpdate(): void;
   retryMaintenance(): void;
   /** 이용 정지 화면에서 로그아웃 */
@@ -67,6 +71,9 @@ export interface RemoteBackend {
   setUsage(key: UsageKey, on: boolean): void;
   setAlert(key: AlertKey, on: boolean): void;
   setVideo(patch: Partial<{ autoplay: boolean; audioOnly: boolean }>): void;
+  setDrawingAutoplay(on: boolean): void;
+  /** 그림 후원 미리보기 획 (대기 중인 그림 후원) */
+  drawingStrokes(pendingId: string): Promise<DrawingPoint[] | null>;
 
   // 투표
   startVote(form: VoteForm): void;
