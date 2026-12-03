@@ -9,6 +9,7 @@ import { desktop, openUrl } from '../platform';
 import { Badge, Tooltip } from '../components/ui';
 import { Logo, Symbol } from '../components/Brand';
 import { createStore, useStore } from '../state/store';
+import { studioStore } from '../studio/studioStore';
 
 export const TITLEBAR_HEIGHT = 44;
 
@@ -48,11 +49,7 @@ export function TitleBar() {
       <LiveBadge />
       <div className={`app-no-drag flex items-center ${narrow ? 'gap-1' : 'gap-1.5'}`}>
         {/* 방송 스튜디오 (목업): 투네이션 전용 방송 프로그램 + AI 방송 에이전트 */}
-        {!narrow && (
-          <button onClick={() => uiStore.set({ studioOpen: true })} className="h-8 px-2.5 rounded-control border border-line flex items-center gap-1.5 text-caption font-semibold text-text hover:bg-surface-raised">
-            <Radio size={14} className="text-live" /> 방송 스튜디오
-          </button>
-        )}
+        {!narrow && <StudioButton />}
         <AlarmButton />
         <Tooltip label={t('설정')} side="bottom">
           <button aria-label={t('설정')} onClick={() => uiStore.set({ settingsOpen: true })} className={barButton}>
@@ -145,10 +142,36 @@ function LiveBadge() {
   const live = useData((d) => d.live);
   if (live.state === 'off') return null;
   const on = live.state === 'connected';
+  // 버튼 모양 없이 점 + 글자 (방송 스튜디오 디자인 §3-11). 줄바꿈하지 않는다.
   return (
-    <button onClick={() => uiStore.set({ settingsOpen: true })} title="설정 > 투네이션 연동" className="app-no-drag h-8 px-2.5 rounded-control border border-line flex items-center gap-1.5 text-caption font-semibold text-text">
-      <span className={`w-2 h-2 rounded-pill ${on ? 'bg-live blink' : live.state === 'error' ? 'bg-danger' : 'bg-warning'}`} />
-      {on ? '실시간' : live.state === 'error' ? '연결 오류' : '연결 중'}
+    <button onClick={() => uiStore.set({ settingsOpen: true })} title="설정 > 투네이션 연동" className="app-no-drag shrink-0 h-8 px-1.5 rounded-control flex items-center gap-1.5 text-caption font-semibold text-text-secondary whitespace-nowrap hover:text-text">
+      <span className={`w-2 h-2 rounded-pill ${on ? 'bg-success' : live.state === 'error' ? 'bg-danger' : 'bg-warning blink'}`} />
+      {on ? '실시간 연결' : live.state === 'error' ? '연결 오류' : '연결 중'}
+    </button>
+  );
+}
+
+/** 방송 스튜디오 진입 버튼: 평소 보조 버튼, 방송 중이면 LIVE 배지 + 방송 시간 */
+function StudioButton() {
+  const live = useStore(studioStore, (s) => s.live);
+  const now = useNow();
+  const open = () => uiStore.set({ studioOpen: true });
+  if (live.state === 'live') {
+    const sec = Math.max(0, Math.floor((now - live.since) / 1000));
+    const t = [Math.floor(sec / 3600), Math.floor(sec / 60) % 60, sec % 60].map((n) => String(n).padStart(2, '0')).join(':');
+    return (
+      <button onClick={open} title="방송 스튜디오로 가기" className="shrink-0 h-8 pl-1 pr-2.5 rounded-control bg-danger-tint border border-danger-line flex items-center gap-1.5 text-caption font-bold text-text whitespace-nowrap hover:brightness-110">
+        <span className="h-[22px] px-1.5 rounded-tag bg-danger-strong text-white text-[10px] font-extrabold flex items-center gap-1">
+          <span className="w-1.5 h-1.5 rounded-pill bg-white" /> LIVE
+        </span>
+        <span className="font-num font-semibold">{t}</span>
+        스튜디오
+      </button>
+    );
+  }
+  return (
+    <button onClick={open} className="shrink-0 h-8 px-2.5 rounded-control bg-surface-raised border border-line-strong flex items-center gap-1.5 text-caption font-bold text-text whitespace-nowrap transition-colors hover:bg-brand-tint hover:border-brand-bi hover:text-link focus-visible:bg-brand-tint focus-visible:border-brand-bi focus-visible:text-link outline-none">
+      <Radio size={14} /> 방송 스튜디오
     </button>
   );
 }
