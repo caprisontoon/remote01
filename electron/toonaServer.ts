@@ -27,6 +27,7 @@ import {
   type ServerEvent,
   type ServerFetch,
   type ServerInfo,
+  type ServerCall,
   type ServerSession,
 } from '../src/api/toonaServer';
 
@@ -37,6 +38,8 @@ const LOG_MAX = 400;
 
 interface Saved {
   host: string;
+  /** 통합 API 주소 (크루 후원 등). 비우면 서버 주소에서 정한다 */
+  apiHost?: string;
   /** 직접 지정한 웹소켓 주소 (비우면 자동으로 찾는다) */
   wsBase: string;
   /** 자동으로 찾아 연결에 성공했던 주소 */
@@ -103,11 +106,11 @@ export class ToonaServer {
   }
 
   info(): ServerInfo {
-    return { host: this.saved.host, wsBase: this.saved.wsBase, loggedIn: !!this.sess, method: this.sess?.method, linktag: this.sess?.linktag };
+    return { host: this.saved.host, wsBase: this.saved.wsBase, apiHost: this.saved.apiHost ?? '', apiDefault: defaultApiHost(this.saved.host), loggedIn: !!this.sess, method: this.sess?.method, linktag: this.sess?.linktag, hasToken: !!this.sess?.jwt };
   }
 
   /** 서버 주소 바꾸기. 주소가 바뀌면 로그인 세션은 지운다 */
-  configure(host: string, wsBase: string) {
+  configure(host: string, wsBase: string, apiHost?: string) {
     const h = normalizeHost(host) ?? DEFAULT_SERVER_HOST;
     const w = wsBase.trim().replace(/\/+$/, '');
     if (w && !/^wss?:\/\//.test(w)) throw new Error('웹소켓 주소는 wss:// 로 시작해야 합니다.');
@@ -117,6 +120,7 @@ export class ToonaServer {
     }
     this.saved.host = h;
     this.saved.wsBase = w;
+    if (apiHost !== undefined) this.saved.apiHost = normalizeHost(apiHost) ?? '';
     this.persist();
     return this.info();
   }
@@ -160,15 +164,24 @@ export class ToonaServer {
     return this.saved.host + fillPath(p, { hash: this.sess?.hash ?? '', ...vars });
   }
 
-  request(url: string, o: { method?: 'GET' | 'POST'; form?: Record<string, string | number>; headers?: Record<string, string> } = {}): Promise<HttpResult> {
-    // 설정한 서버 주소로만 보낸다
-    if (!url.startsWith(`${this.saved.host}/`)) return Promise.reject(new Error(`허용되지 않은 주소: ${url}`));
-    const method = o.method ?? (o.form ? 'POST' : 'GET');
-    const body = o.form ? new URLSearchParams(Object.entries(o.form).map(([k, v]): [string, string] => [k, String(v)])).toString() : undefined;
+  /** 통합 API 주소: 직접 지정한 값 → 운영 api.toon.at, 개발 liveapi.toon.at, 스테이징 stgapi.toon.at (기존 앱 규칙) */
+  apiBase(): string {
+    if (this.saved.apiHost) return this.saved.apiHost;
+    return defaultApiHost(this.saved.host);
+  }
+
+  request(
+    url: string,
+    o: { method?: 'GET' | 'POST' | 'PUT' | 'DELETE'; form?: Record<string, unknown>; json?: unknown; headers?: Record<string, string>; binary?: boolean } = {},
+  ): Promise<HttpResult & { buffer?: Buffer; fileName?: string }> {
+    // 설정한 서버·통합 API 주소로만 보낸다
+    if (!url.startsWith(`${this.saved.host}/`) && !url.startsWith(`${this.apiBase()}/`)) return Promise.reject(new Error(`허용되지 않은 주소: ${url}`));
+    const method = o.method ?? (o.form || o.json !== undefined ? 'POST' : 'GET');
+    const body = o.json !== undefined ? JSON.stringify(o.json) : o.form ? encodeForm(o.form) : undefined;
     return new Promise((resolve, reject) => {
       const req = net.request({ url, method, session: this.ses, useSessionCookies: true });
-      req.setHeader('Content-Type', 'application/x-www-form-urlencoded; charset=UTF-8');
-      req.setHeader('Accept', 'application/json, text/plain, */*');
+      req.setHeader('Content-Type', o.json !== undefined ? 'application/json; charset=UTF-8' : 'application/x-www-form-urlencoded; charset=UTF-8');
+      req.setHeader('Accept', o.binary ? '*/*' : 'application/json, text/plain, */*');
       if (this.sess?.jwt) req.setHeader('Authorization', `Bearer ${this.sess.jwt}`);
       for (const [k, v] of Object.entries(o.headers ?? {})) req.setHeader(k, v);
       const timer = setTimeout(() => req.abort(), 15_000);
@@ -177,14 +190,21 @@ export class ToonaServer {
         res.on('data', (c) => chunks.push(Buffer.from(c)));
         res.on('end', () => {
           clearTimeout(timer);
-          const text = Buffer.concat(chunks).toString('utf-8');
+          const buf = Buffer.concat(chunks);
+          if (o.binary && res.statusCode === 200) {
+            const cd = String(res.headers['content-disposition'] ?? '');
+            const fileName = /filename\*=UTF-8''([^;]+)/i.exec(cd)?.[1] ?? /filename="?([^";]+)"?/i.exec(cd)?.[1];
+            this.record('http', `${method} ${url} → ${res.statusCode} (파일 ${buf.length}바이트)`);
+            return resolve({ status: res.statusCode, body: null, buffer: buf, fileName: fileName ? decodeURIComponent(fileName) : undefined });
+          }
+          const text = buf.toString('utf-8');
           let parsed: unknown = text;
           try {
             parsed = text ? JSON.parse(text) : null;
           } catch {
             /* HTML 등은 문자열 그대로 */
           }
-          this.record('http', `${method} ${url} → ${res.statusCode}${body ? ` (보냄: ${body})` : ''}`, parsed);
+          this.record('http', `${method} ${url} → ${res.statusCode}${body ? ` (보냄: ${body.slice(0, 2000)})` : ''}`, parsed);
           resolve({ status: res.statusCode, body: parsed });
         });
       });
@@ -200,6 +220,24 @@ export class ToonaServer {
       });
       req.end(body);
     });
+  }
+
+  /**
+   * 범용 요청 (2단계 위젯). 경로는 정해진 접두어만 허용하고, {hash}는 로그인 세션의 해시로 채운다.
+   * download가 있으면 응답을 파일로 저장한다 (저장 창).
+   */
+  async call(c: ServerCall, parent: BrowserWindow | null): Promise<HttpResult & { saved?: string }> {
+    if (!this.sess) throw new Error('로그인이 필요합니다.');
+    if (!CALL_PREFIXES.some((p) => c.path.startsWith(p))) throw new Error(`허용되지 않은 경로: ${c.path}`);
+    const base = c.base === 'api' ? this.apiBase() : this.saved.host;
+    const url = base + fillPath(c.path, { hash: this.sess.hash, ...(c.vars ?? {}) });
+    const r = await this.request(url, { method: c.method, form: c.form, json: c.json, binary: !!c.download });
+    if (!c.download || !r.buffer) return { status: r.status, body: r.body };
+    const opts = { defaultPath: path.join(app.getPath('downloads'), r.fileName ?? c.download), filters: [{ name: '파일', extensions: [path.extname(r.fileName ?? c.download).slice(1) || '*'] }] };
+    const d = parent ? await dialog.showSaveDialog(parent, opts) : await dialog.showSaveDialog(opts);
+    if (d.canceled || !d.filePath) return { status: r.status, body: null };
+    fs.writeFileSync(d.filePath, r.buffer);
+    return { status: r.status, body: null, saved: d.filePath };
   }
 
   /** 로그인된 상태에서 데이터 받기 */
@@ -484,6 +522,30 @@ function maskFields(text: string): string {
   return text
     .replace(/("(?:hash|toonnation_api_jwt|accessToken|access_token|token|jwt|itoken)"\s*:\s*")([^"]{0,3})[^"]*"/g, '$1$2…(가림)"')
     .replace(/(streamingapp\/v3\/|widget\/controller\/|widget\/alertbox\/)([^/?\s"]{0,3})[^/?\s"]*/g, '$1$2…(가림)');
+}
+
+/** 범용 요청(call)이 쓸 수 있는 경로 */
+const CALL_PREFIXES = ['/streamer/', '/service/', '/dapi/', '/crewdonation/', '/integration/'];
+
+export function defaultApiHost(host: string): string {
+  const h = new URL(host).host;
+  if (h === 'toon.at' || h === 'www.toon.at') return 'https://api.toon.at';
+  if (/^stg\.toon\.at$/.test(h)) return 'https://stgapi.toon.at';
+  if (/^dev\d*\.toon\.at$/.test(h)) return 'https://liveapi.toon.at';
+  return host;
+}
+
+/** qs.stringify(기존 앱이 쓰던 방식)와 같은 폼 인코딩: 배열·객체는 a[0]=x, a[b]=y */
+export function encodeForm(obj: Record<string, unknown>): string {
+  const out: string[] = [];
+  const walk = (key: string, v: unknown) => {
+    if (v === undefined || v === null) return;
+    if (Array.isArray(v)) return v.forEach((x, i) => walk(`${key}[${i}]`, x));
+    if (typeof v === 'object') return Object.entries(v as Record<string, unknown>).forEach(([k, x]) => walk(`${key}[${k}]`, x));
+    out.push(`${encodeURIComponent(key)}=${encodeURIComponent(typeof v === 'boolean' ? String(v) : String(v))}`);
+  };
+  Object.entries(obj).forEach(([k, v]) => walk(k, v));
+  return out.join('&');
 }
 
 export function normalizeHost(input: string): string | null {

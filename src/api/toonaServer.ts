@@ -440,6 +440,11 @@ export type ServerEvent =
 export interface ServerInfo {
   host: string;
   wsBase: string;
+  /** 통합 API 주소 (직접 지정한 값, 비면 apiDefault 사용) */
+  apiHost: string;
+  apiDefault: string;
+  /** 로그인 토큰(JWT)이 있는지. 웹 리모컨 주소·API 키 연결에는 없다 */
+  hasToken: boolean;
   loggedIn: boolean;
   method?: ServerSession['method'];
   linktag?: string;
@@ -459,5 +464,19 @@ export type ServerCommand =
   | { name: 'volume'; type: string; value: number }
   | { name: 'switch'; type: string; on: boolean }
   | { name: 'block'; acc: string; on: boolean };
+
+/** 2단계 위젯의 범용 요청. base: 'site' = 서버 주소(toon.at), 'api' = 통합 API 주소 */
+export interface ServerCall {
+  method: 'GET' | 'POST' | 'PUT' | 'DELETE';
+  base?: 'site' | 'api';
+  path: string;
+  vars?: Record<string, string | number>;
+  /** 폼 전송 (기존 앱의 api.post, qs 방식) */
+  form?: Record<string, unknown>;
+  /** JSON 전송 (기존 앱의 api.post.json / api.put.json) */
+  json?: unknown;
+  /** 응답을 파일로 저장 (기본 파일 이름) */
+  download?: string;
+}
 
 export type LoginResult = { ok: true } | { ok: false; error: string };

@@ -1,7 +1,7 @@
 // 설치형(Electron) 리모컨에서만 있는 기능의 브리지. 웹 리모컨에서는 window.toona가 없다.
 import type { Donation, Shortcut, WidgetId } from './types';
 import type { LiveStatus } from './api/toonation';
-import type { HttpResult, LoginResult, ServerCommand, ServerEvent, ServerFetch, ServerInfo } from './api/toonaServer';
+import type { HttpResult, LoginResult, ServerCall, ServerCommand, ServerEvent, ServerFetch, ServerInfo } from './api/toonaServer';
 
 export type UpdateStatus =
   | { state: 'idle' }
@@ -65,7 +65,9 @@ export interface DesktopBridge {
   /** 투네이션 서버(개발 서버) 연동 (electron/toonaServer.ts) */
   server: {
     info(): Promise<ServerInfo>;
-    configure(host: string, wsBase: string): Promise<ServerInfo>;
+    configure(host: string, wsBase: string, apiHost?: string): Promise<ServerInfo>;
+    /** 2단계 위젯의 범용 요청 */
+    call(c: ServerCall): Promise<HttpResult & { saved?: string }>;
     /** 투네이션 웹 로그인 창 (캡차·SNS는 웹페이지가 처리) */
     loginWeb(): Promise<LoginResult>;
     loginKey(key: string): Promise<LoginResult>;
