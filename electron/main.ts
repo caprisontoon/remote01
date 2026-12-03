@@ -301,6 +301,7 @@ ipcMain.handle('server:info', () => srv().info());
 ipcMain.handle('server:configure', (_e, host: string, wsBase: string) => srv().configure(host, wsBase));
 ipcMain.handle('server:loginWeb', () => srv().loginWithWeb(main));
 ipcMain.handle('server:loginKey', (_e, key: string) => srv().loginWithKey(key));
+ipcMain.handle('server:loginController', (_e, url: string) => srv().loginWithController(url));
 ipcMain.handle('server:logout', () => srv().logout());
 ipcMain.handle('server:connect', () => srv().connect());
 ipcMain.handle('server:disconnect', () => srv().disconnect());

@@ -69,6 +69,8 @@ export interface DesktopBridge {
     /** 투네이션 웹 로그인 창 (캡차·SNS는 웹페이지가 처리) */
     loginWeb(): Promise<LoginResult>;
     loginKey(key: string): Promise<LoginResult>;
+    /** 웹 리모컨 주소(…/widget/controller/<해시>)로 연결 */
+    loginController(url: string): Promise<LoginResult>;
     logout(): Promise<void>;
     connect(): Promise<void>;
     disconnect(): Promise<void>;

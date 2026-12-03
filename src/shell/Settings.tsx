@@ -11,6 +11,8 @@ import { Button, Confirm, IconButton, Modal, Segmented, Toggle, fieldClass } fro
 import { uid } from '../api/mockData';
 import { useInstall } from '../lib/pwa';
 import { canUseServer, dataSource, switchDataSource } from '../lib/dataSource';
+import { parseControllerUrl } from '../api/toonaServer';
+import { ControllerUrlHint } from './Entry';
 
 type Tab = 'basic' | 'shortcut' | 'live' | 'info';
 
@@ -234,6 +236,7 @@ export function LiveSettings() {
           <p className="font-semibold">투네이션 서버 연결</p>
           <p className="text-caption text-text-secondary">체험용 목업 대신 투네이션 서버(기본: 개발 서버 dev.toon.at)에 로그인해 실제 데이터로 리모컨을 씁니다. 사내망에서만 접속되는 서버는 사내망에 연결된 PC에서 사용하세요.</p>
           <Button size="sm" onClick={() => switchDataSource('server')}>투네이션 서버로 전환</Button>
+          <ControllerConnect onDone={() => switchDataSource('server')} />
         </div>
       )}
       <AlertboxSettings />
@@ -292,6 +295,7 @@ function ServerSettings() {
         <span className="text-caption font-semibold text-text-secondary">웹소켓 주소 (비우면 자동으로 찾음)</span>
         <input aria-label="웹소켓 주소" className={field} value={ws} onChange={(e) => setWs(e.target.value)} placeholder="wss://…" />
       </label>
+      <ControllerConnect onDone={() => location.reload()} />
       <div className="flex flex-wrap gap-2">
         <Button size="sm" disabled={host === initial.host && ws === initial.ws} onClick={() => void save()}>저장</Button>
         <Button size="sm" variant="secondary" disabled={!user} onClick={() => void api.serverReload()}>서버에서 다시 받기</Button>
@@ -304,6 +308,32 @@ function ServerSettings() {
         <li>아직 목업으로 동작: 대기 중인 후원, 투표, 크루 후원, 투네애드, 뽑기 잔여, 채팅.</li>
         <li>화면이 이상하면 [연동 기록 저장]으로 만든 파일을 전달해 주세요. 알림창 해시·토큰은 가려서 저장됩니다.</li>
       </ul>
+    </div>
+  );
+}
+
+/** 웹 리모컨 주소(…/widget/controller/<해시>)로 바로 연결. 로그인한 것과 같다 */
+function ControllerConnect({ onDone }: { onDone: () => void }) {
+  const [url, setUrl] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const connect = async () => {
+    setBusy(true);
+    setError(null);
+    const r = await desktop!.server.loginController(url);
+    setBusy(false);
+    if (r.ok) onDone();
+    else setError(r.error);
+  };
+  return (
+    <div className="space-y-1 pt-2">
+      <span className="text-caption font-semibold text-text-secondary">웹 리모컨 주소로 연결</span>
+      <div className="flex gap-2">
+        <input aria-label="웹 리모컨 주소" type="password" autoComplete="off" className={`${fieldClass} flex-1 h-[34px]`} placeholder="https://…/widget/controller/…" value={url} onChange={(e) => setUrl(e.target.value)} />
+        <Button size="sm" disabled={!parseControllerUrl(url) || busy} onClick={() => void connect()}>{busy ? '연결 중…' : '연결'}</Button>
+      </div>
+      <ControllerUrlHint url={url} />
+      {error && <p className="text-caption text-danger">{error}</p>}
     </div>
   );
 }

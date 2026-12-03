@@ -48,6 +48,7 @@ contextBridge.exposeInMainWorld('toona', {
     configure: (host: string, wsBase: string) => ipcRenderer.invoke('server:configure', host, wsBase),
     loginWeb: () => ipcRenderer.invoke('server:loginWeb'),
     loginKey: (key: string) => ipcRenderer.invoke('server:loginKey', key),
+    loginController: (url: string) => ipcRenderer.invoke('server:loginController', url),
     logout: () => ipcRenderer.invoke('server:logout'),
     connect: () => ipcRenderer.invoke('server:connect'),
     disconnect: () => ipcRenderer.invoke('server:disconnect'),

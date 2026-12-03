@@ -384,7 +384,7 @@ export interface ServerSession {
   hash: string;
   linktag?: string;
   jwt?: string;
-  method: 'web' | 'apikey';
+  method: 'web' | 'apikey' | 'controller';
 }
 
 export function parseLoginSession(res: unknown): ServerSession | null {
@@ -394,6 +394,25 @@ export function parseLoginSession(res: unknown): ServerSession | null {
   if (!hash) return null;
   return { hash, linktag: str(r.linktag), jwt: str(r.toonnation_api_jwt), method: 'web' };
 }
+
+/**
+ * 웹 리모컨 주소(https://<서버>/widget/controller/<알림창 해시>)에서 서버 주소와 해시를 꺼낸다.
+ * 이 해시는 로그인 후 받는 세션 해시와 같은 값이다 (기존 앱의 API 키 로그인도 이 주소에서 해시를 꺼낸다).
+ */
+export function parseControllerUrl(input: string): { host: string; hash: string } | null {
+  const s = input.trim();
+  let u: URL;
+  try {
+    u = new URL(/^https?:\/\//.test(s) ? s : `https://${s}`);
+  } catch {
+    return null;
+  }
+  const hash = /^\/widget\/controller\/([A-Za-z0-9_-]{8,})\/?$/.exec(u.pathname)?.[1];
+  return hash ? { host: `${u.protocol}//${u.host}`, hash } : null;
+}
+
+/** 운영 서버면 true (조작이 실제 방송에 반영된다) */
+export const isProductionHost = (host: string) => /^https:\/\/(www\.)?toon\.at$/.test(host);
 
 export function parseApiKeyLogin(res: unknown): ServerSession | null {
   if (!res || typeof res !== 'object' || 'error' in (res as object)) return null;

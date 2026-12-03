@@ -10,7 +10,9 @@ import {
   findSocketBase,
   kindOf,
   maskSecrets,
+  isProductionHost,
   parseApiKeyLogin,
+  parseControllerUrl,
   parseLoginSession,
   remotePacketToState,
   replayTypeOf,
@@ -123,6 +125,14 @@ describe('로그인·접속', () => {
   it('API 키 로그인 응답', () => {
     expect(parseApiKeyLogin({ widget: { alert_controller: 'https://dev.toon.at/widget/controller/abc123' }, donation_link: 'https://dev.toon.at/donate/tag1' })).toEqual({ hash: 'abc123', linktag: 'tag1', method: 'apikey' });
     expect(parseApiKeyLogin({ error: 'x' })).toBeNull();
+  });
+  it('웹 리모컨 주소', () => {
+    expect(parseControllerUrl('https://dev.toon.at/widget/controller/abcDEF123456')).toEqual({ host: 'https://dev.toon.at', hash: 'abcDEF123456' });
+    expect(parseControllerUrl(' toon.at/widget/controller/abcDEF123456/ ')).toEqual({ host: 'https://toon.at', hash: 'abcDEF123456' });
+    expect(parseControllerUrl('https://toon.at/widget/alertbox/abcDEF123456')).toBeNull();
+    expect(parseControllerUrl('아무 글자')).toBeNull();
+    expect(isProductionHost('https://toon.at')).toBe(true);
+    expect(isProductionHost('https://dev.toon.at')).toBe(false);
   });
   it('웹소켓 주소', () => {
     const url = socketUrl('wss://ws.example/', 'HASH');

@@ -17,6 +17,7 @@ import {
   VOLUME_FIELD,
   alertListToDonations,
   configToState,
+  isProductionHost,
   remotePacketToState,
   socketToDonation,
   type ServerCommand,
@@ -53,8 +54,8 @@ export class ServerBackend extends MockBackend {
     })();
   }
 
-  async serverLogin(kind: 'web' | 'key', key?: string) {
-    const r = kind === 'web' ? await this.srv.loginWeb() : await this.srv.loginKey(key ?? '');
+  async serverLogin(kind: 'web' | 'key' | 'controller', value?: string) {
+    const r = kind === 'web' ? await this.srv.loginWeb() : kind === 'key' ? await this.srv.loginKey(value ?? '') : await this.srv.loginController(value ?? '');
     if (r.ok) await this.enterServer();
     return r;
   }
@@ -82,10 +83,13 @@ export class ServerBackend extends MockBackend {
   private async enterServer() {
     this.info = await this.srv.info();
     const host = new URL(this.info.host).host;
-    const how = this.info.method === 'apikey' ? 'API 키' : '웹 로그인';
+    const how = this.info.method === 'apikey' ? 'API 키' : this.info.method === 'controller' ? '웹 리모컨 주소' : '웹 로그인';
+    const prod = isProductionHost(this.info.host);
     this.set((s) => ({
       session: { ...s.session, phase: 'ready', user: { nickname: this.info?.linktag || '투네이션 계정', loginMethod: `${host} · ${how}` }, showAd: false },
-      notice: { text: `투네이션 서버(${host})에 연결되었습니다. 후원 리스트·퀵 제어·볼륨·후원 사용·알림 설정이 실제 데이터로 동작합니다.` },
+      notice: prod
+        ? { text: `[운영 서버] ${host}에 연결되었습니다. 일시정지·볼륨·후원 사용 등 조작이 실제 방송에 바로 반영됩니다.` }
+        : { text: `투네이션 서버(${host})에 연결되었습니다. 후원 리스트·퀵 제어·볼륨·후원 사용·알림 설정이 실제 데이터로 동작합니다.` },
       // 아직 연동하지 않은 위젯의 가상 데이터는 비운다
       donations: [],
       pending: [],

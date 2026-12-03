@@ -162,7 +162,7 @@ export class MockBackend implements RemoteBackend {
   }
 
   /** 투네이션 서버 로그인 (서버 연동 모드에서만, ServerBackend가 구현) */
-  async serverLogin(_kind: 'web' | 'key', _key?: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  async serverLogin(_kind: 'web' | 'key' | 'controller', _value?: string): Promise<{ ok: true } | { ok: false; error: string }> {
     return { ok: false, error: '목업 모드에서는 서버에 로그인하지 않습니다.' };
   }
 

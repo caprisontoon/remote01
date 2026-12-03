@@ -8,6 +8,7 @@ import { thumb } from '../api/mockData';
 import { Logo } from '../components/Brand';
 import { MaintenanceView, SUPPORT_URL, SuspendedView } from '../components/StatusScreens';
 import { canUseServer, dataSource, switchDataSource } from '../lib/dataSource';
+import { isProductionHost, parseControllerUrl } from '../api/toonaServer';
 import { desktop } from '../platform';
 
 const LOGIN_HELP = 'https://toon.at/streamer/login';
@@ -50,15 +51,16 @@ export function Login() {
 function ServerLogin() {
   const [host, setHost] = useState('');
   const [key, setKey] = useState('');
-  const [busy, setBusy] = useState<'web' | 'key' | null>(null);
+  const [url, setUrl] = useState('');
+  const [busy, setBusy] = useState<'web' | 'key' | 'controller' | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     void desktop?.server.info().then((i) => setHost(new URL(i.host).host));
   }, []);
-  const run = async (kind: 'web' | 'key') => {
+  const run = async (kind: 'web' | 'key' | 'controller') => {
     setBusy(kind);
     setError(null);
-    const r = await api.serverLogin(kind, key);
+    const r = await api.serverLogin(kind, kind === 'controller' ? url : key);
     setBusy(null);
     if (!r.ok && r.error !== '로그인 창을 닫았습니다.') setError(r.error);
   };
@@ -74,6 +76,12 @@ function ServerLogin() {
         <Button size="lg" className="w-full" disabled={!!busy} onClick={() => void run('web')}>{busy === 'web' ? '로그인 창에서 로그인해 주세요…' : '투네이션 로그인'}</Button>
         <p className="mt-2 text-micro text-text-tertiary text-center">투네이션 로그인 창이 열립니다. 아이디·SNS 로그인 모두 그 창에서 하면 됩니다.</p>
         <div className="mt-6 pt-4 border-t border-line space-y-2">
+          <div className="text-caption font-semibold text-text-secondary">웹 리모컨 주소로 연결</div>
+          <input aria-label="웹 리모컨 주소" type="password" autoComplete="off" className={field} placeholder="https://…/widget/controller/…" value={url} onChange={(e) => setUrl(e.target.value)} />
+          <ControllerUrlHint url={url} />
+          <Button variant="secondary" className="w-full" disabled={!parseControllerUrl(url) || !!busy} onClick={() => void run('controller')}>{busy === 'controller' ? '연결 중…' : '웹 리모컨 주소로 연결'}</Button>
+        </div>
+        <div className="mt-6 pt-4 border-t border-line space-y-2">
           <div className="text-caption font-semibold text-text-secondary">API 키로 로그인</div>
           <input aria-label="API 키" type="password" autoComplete="off" className={field} placeholder="크리에이터 페이지의 API 키" value={key} onChange={(e) => setKey(e.target.value)} />
           <Button variant="secondary" className="w-full" disabled={!key.trim() || !!busy} onClick={() => void run('key')}>{busy === 'key' ? '확인 중…' : 'API 키로 로그인'}</Button>
@@ -83,6 +91,17 @@ function ServerLogin() {
       {error && <Alert title="로그인 실패" message={error} onClose={() => setError(null)} />}
     </Screen>
   );
+}
+
+/** 웹 리모컨 주소 입력 안내: 어느 서버인지, 운영 서버면 경고 */
+export function ControllerUrlHint({ url }: { url: string }) {
+  if (!url.trim()) return <p className="text-micro text-text-tertiary">웹 리모컨(투네이션 크리에이터 페이지의 리모컨) 창의 주소를 붙여 넣으세요. 이 주소는 비밀번호처럼 다뤄 주세요.</p>;
+  const c = parseControllerUrl(url);
+  if (!c) return <p className="text-micro text-danger">…/widget/controller/… 형식의 주소가 아닙니다.</p>;
+  const host = new URL(c.host).host;
+  return isProductionHost(c.host)
+    ? <p className="text-micro text-danger font-semibold">운영 서버({host})입니다. 연결하면 일시정지·볼륨·후원 사용 등 조작이 실제 방송에 바로 반영됩니다.</p>
+    : <p className="text-micro text-text-secondary">서버: {host}</p>;
 }
 
 function MockLogin() {

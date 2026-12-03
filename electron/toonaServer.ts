@@ -18,6 +18,7 @@ import {
   findSocketBase,
   maskSecrets,
   parseApiKeyLogin,
+  parseControllerUrl,
   parseLoginSession,
   socketUrl,
   type HttpResult,
@@ -315,6 +316,34 @@ export class ToonaServer {
     } catch (e) {
       return { ok: false, error: `${new URL(this.saved.host).host}에 접속할 수 없습니다: ${(e as Error).message}` };
     }
+  }
+
+  /** 웹 리모컨 주소로 연결: 주소의 서버로 바꾸고 해시를 세션으로 쓴다. 알림 목록을 받아 보고 맞는지 확인한다 */
+  async loginWithController(input: string): Promise<LoginResult> {
+    const c = parseControllerUrl(input);
+    if (!c) return { ok: false, error: '웹 리모컨 주소(https://…/widget/controller/…)를 확인해 주세요.' };
+    const prev = { saved: { ...this.saved }, sess: this.sess };
+    // 확인하는 동안만 새 주소·해시를 쓴다. 기존 실시간 연결은 확인이 끝난 뒤에 끊는다
+    if (c.host !== this.saved.host) {
+      this.saved.host = c.host;
+      delete this.saved.wsDetected;
+      this.saved.wsBase = '';
+    }
+    this.sess = { hash: c.hash, method: 'controller' };
+    try {
+      const r = await this.request(this.url(PATHS.alertList));
+      const ok = r.status === 200 && !!r.body && typeof r.body === 'object' && Array.isArray((r.body as { list?: unknown }).list);
+      if (!ok) throw new Error(r.status === 200 ? '알림 목록을 받지 못했습니다. 주소를 확인해 주세요.' : `서버 응답 ${r.status}`);
+    } catch (e) {
+      // 실패하면 서버 주소·웹소켓 주소·세션을 그대로 되돌린다
+      this.saved = prev.saved;
+      this.sess = prev.sess;
+      return { ok: false, error: `연결하지 못했습니다: ${(e as Error).message}` };
+    }
+    this.disconnect();
+    this.saveSession({ hash: c.hash, method: 'controller' });
+    this.record('info', `연결 성공 (웹 리모컨 주소, ${c.host})`);
+    return { ok: true };
   }
 
   logout() {
