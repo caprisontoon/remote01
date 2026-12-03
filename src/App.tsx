@@ -19,6 +19,7 @@ import { MobileApp } from './mobile/MobileApp';
 import { UpdatePrompt } from './shell/UpdatePrompt';
 import { listenWebWindows } from './shell/webWindows';
 import { WIDGETS } from './widgets/meta';
+import { StudioPage } from './studio/StudioPage';
 
 const MOBILE_MAX = 768;
 
@@ -125,7 +126,7 @@ export default function App() {
 /** PC 리모컨 (설치형 + PC 웹 공용). 웹은 창 분리·압정·단축키만 빠진다 (p6, p86). */
 function PcRemote() {
   const pinned = useStore(settingsStore, (s) => s.dockPinned);
-  const { settingsOpen, presetsOpen, wallpaperOpen } = useStore(uiStore, (s) => s);
+  const { settingsOpen, presetsOpen, wallpaperOpen, studioOpen } = useStore(uiStore, (s) => s);
   return (
     // 리모컨 전체 최소 크기: 그 이하로 줄이면 스크롤 (p9). 설치형 창 최소 너비(400px, 모바일 화면 정도)와 맞춘다.
     <div className="h-full w-full overflow-auto">
@@ -140,6 +141,7 @@ function PcRemote() {
       {presetsOpen && <PresetsPanel />}
       {settingsOpen && <SettingsModal onClose={() => uiStore.set({ settingsOpen: false })} />}
       {wallpaperOpen && <WallpaperModal onClose={() => uiStore.set({ wallpaperOpen: false })} />}
+      {studioOpen && <StudioPage />}
     </div>
   );
 }

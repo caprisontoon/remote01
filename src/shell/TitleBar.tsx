@@ -1,4 +1,4 @@
-import { Bell, Copy, Minus, Pin, Settings, Square, X } from 'lucide-react';
+import { Bell, Copy, Minus, Pin, Radio, Settings, Square, X } from 'lucide-react';
 import { useCallback, useState } from 'react';
 import { api } from '../state/app';
 import { uiStore } from '../state/ui';
@@ -47,6 +47,12 @@ export function TitleBar() {
       )}
       <LiveBadge />
       <div className={`app-no-drag flex items-center ${narrow ? 'gap-1' : 'gap-1.5'}`}>
+        {/* 방송 스튜디오 (목업): 투네이션 전용 방송 프로그램 + AI 방송 에이전트 */}
+        {!narrow && (
+          <button onClick={() => uiStore.set({ studioOpen: true })} className="h-8 px-2.5 rounded-control border border-line flex items-center gap-1.5 text-caption font-semibold text-text hover:bg-surface-raised">
+            <Radio size={14} className="text-live" /> 방송 스튜디오
+          </button>
+        )}
         <AlarmButton />
         <Tooltip label={t('설정')} side="bottom">
           <button aria-label={t('설정')} onClick={() => uiStore.set({ settingsOpen: true })} className={barButton}>
