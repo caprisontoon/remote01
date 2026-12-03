@@ -360,7 +360,9 @@ export class ToonaServer {
     const list: string[] = [];
     if (this.saved.wsDetected) list.push(this.saved.wsDetected);
     const host = new URL(this.saved.host).host;
+    // 확인된 주소: 운영 wss://ws.toon.at, 개발 서버 wss://dev.toon.at:8444 (웹 리모컨이 쓰는 주소)
     if (host === 'toon.at') list.push('wss://ws.toon.at');
+    if (/^(dev\d*|stg)\.toon\.at$/.test(host)) list.push(`wss://${host}:8444`);
     // 웹 리모컨 페이지에 들어 있는 웹소켓 주소를 찾는다
     try {
       const r = await this.request(this.url(PATHS.controllerPage));
