@@ -150,7 +150,18 @@ export type PendingItem =
       answerLength?: number;
       limitSeconds: number;
     })
-  | (PendingBase & { kind: 'video'; title: string; platform: string; thumbnail: string; url: string; start?: number; end?: number });
+  | (PendingBase & { kind: 'video'; title: string; platform: string; thumbnail: string; url: string; start?: number; end?: number })
+  | (PendingBase & { kind: 'drawing'; title: string; strokes?: DrawingPoint[] });
+
+/** 그림 후원 획 점 (1920×1080 캔버스 기준). isRoot = 새 획 시작, isTransparent = 지우개 */
+export interface DrawingPoint {
+  x: number;
+  y: number;
+  color: string;
+  size: number;
+  isRoot?: boolean;
+  isTransparent?: boolean;
+}
 
 // ---------------------------------------------------------------------------
 // 제어 위젯

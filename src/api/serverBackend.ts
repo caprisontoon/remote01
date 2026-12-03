@@ -14,6 +14,9 @@ import {
   DRAW_CATEGORY,
   adFrom,
   adsFrom,
+  chzzkEmojisFrom,
+  gameFromSocket,
+  gamesFrom,
   crewConfBody,
   crewEndResult,
   crewFromManage,
@@ -37,6 +40,8 @@ import {
   type VoteTable,
 } from './serverWidgets';
 import { START_BLOCK_MESSAGE, isCrewLive, startBlockers, validateManual } from '../lib/crew';
+import { decompressFromBase64 } from 'lz-string';
+import type { DrawingPoint } from '../types';
 import { LIST_LIMIT, tabOf } from '../lib/donation';
 import {
   ALERT_FIELD,
@@ -46,6 +51,7 @@ import {
   USAGE_FIELDS,
   VOLUME_FIELD,
   alertListToDonations,
+  decodeReplayData,
   configToState,
   isProductionHost,
   remotePacketToState,
@@ -73,8 +79,12 @@ export class ServerBackend extends MockBackend {
   private voteRaw: unknown = null;
   /** 뽑기 당첨 기록 (뽑기 탭). 알림 목록의 뽑기 행 대신 쓴다 */
   private drawRecords: Donation[] = [];
+  /** 게임 후원 (게임 탭). 게임 후원 전용 목록을 쓴다 */
+  private gameRecords: Donation[] = [];
   /** 수락 대기 영상: 대기 카드 id → 수락·거절에 필요한 값 */
   private videoRefs = new Map<string, { forward: string; time: string; donation: Donation }>();
+  /** 수락 대기 그림: 대기 카드 id → 수락·거절에 필요한 값 (p = replay_data 원본, 획 데이터 주소) */
+  private drawingRefs = new Map<string, { replayRaw: string; time: string; info: string; donation: Donation }>();
   /** 크루: 방송 정보 원본(시작 요청에 그대로 쓴다)·설정 원본 */
   private crewStream: Record<string, unknown> | null = null;
   private crewConf: Record<string, unknown> | null = null;
@@ -150,7 +160,9 @@ export class ServerBackend extends MockBackend {
       live: { state: 'connecting' },
     }));
     this.drawRecords = [];
+    this.gameRecords = [];
     this.videoRefs.clear();
+    this.drawingRefs.clear();
     this.playQueue = [];
     this.start();
     await this.reload();
@@ -168,9 +180,9 @@ export class ServerBackend extends MockBackend {
     if (list.status === 'fulfilled') {
       this.voteTable = { ...this.voteTable, ...voteTableFrom(list.value.body) };
       const items = alertListToDonations(list.value.body)
-        .filter((d) => d.kind !== 'draw')
+        .filter((d) => d.kind !== 'draw' && d.kind !== 'game')
         .map((d) => this.withVote(d));
-      this.set({ donations: keepPerTab([...items, ...this.drawRecords]) });
+      this.set({ donations: keepPerTab([...items, ...this.drawRecords, ...this.gameRecords]) });
       if (list.value.status !== 200 || (!items.length && !Array.isArray((list.value.body as { list?: unknown })?.list))) {
         this.toast(`알림 목록 응답을 읽지 못했습니다 (HTTP ${list.value.status}). 설정 > 투네이션 연동에서 연동 기록을 저장해 전달해 주세요.`, 'error', 5000);
       }
@@ -179,6 +191,7 @@ export class ServerBackend extends MockBackend {
       this.set((s) => configToState(conf.value.body, s));
       const data = (conf.value.body as { data?: Record<string, unknown> } | null)?.data;
       if (data && 'advertise_autoplay' in data) this.set({ adAutoPlay: !!data.advertise_autoplay });
+      if (data && 'painting_autoplay' in data) this.set({ drawingAutoplay: !!data.painting_autoplay });
     }
     else this.toast(`리모컨 설정을 받지 못했습니다: ${errText(conf.reason)}`, 'error', 5000);
     void this.loadVote();
@@ -186,6 +199,8 @@ export class ServerBackend extends MockBackend {
     void this.loadDraw();
     void this.loadAds();
     void this.loadCrew();
+    void this.loadGames();
+    void this.loadEmojis();
     if (blocks.status === 'fulfilled') {
       const raw = (blocks.value.body as { list?: unknown })?.list ?? blocks.value.body;
       if (Array.isArray(raw)) {
@@ -214,7 +229,8 @@ export class ServerBackend extends MockBackend {
     const msg = ev.data;
     if (!msg || typeof msg !== 'object') return;
     const m = msg as Record<string, unknown>;
-    if ('remote_sync' in m) return void this.reload();
+    // 다른 기기가 영상·그림을 수락(1)·거절(2)함: payload = 그 후원의 시각
+    if ('remote_sync' in m) return m.payload ? this.onRemoteDecision(String(m.payload)) : void this.reload();
     if ('voting' in m) return this.applyVote(m.data);
     if (m.eventType === 'CREW_CONF' && m.payload && typeof m.payload === 'object') {
       const p = m.payload as Record<string, unknown>;
@@ -226,6 +242,14 @@ export class ServerBackend extends MockBackend {
     const content = (m.content && typeof m.content === 'object' ? m.content : null) as Record<string, unknown> | null;
     if (content?.luckybox && typeof content.luckybox === 'object') return this.onLucky(content.luckybox as Record<string, unknown>);
     if (content?.playbox && typeof content.playbox === 'object') return this.onPlay(Number(m.code), m);
+    if (content?.game && typeof content.game === 'object') {
+      const g = gameFromSocket(content);
+      if (g) {
+        this.gameRecords = [g, ...this.gameRecords.filter((x) => x.id !== g.id)];
+        this.addToList([g], false);
+      }
+      return;
+    }
     const code0 = Number(m.code);
     if (code0 === 403) return void this.loadDraw();
     if (code0 === 475 && content?.toonad) return this.onAd(content.toonad as Record<string, unknown>, false);
@@ -235,6 +259,7 @@ export class ServerBackend extends MockBackend {
       const code = Number(m.code);
       if (code === REMOTE_CANCEL) return;
       if (code === 473) return void this.set({ adAutoPlay: !!m.value });
+      if (code === 248) return void (this.isEcho({ drawingAutoplay: true }) || this.set({ drawingAutoplay: !!m.value }));
       const patch = remotePacketToState(code, m.value, this.d);
       if (patch && !this.isEcho(patch)) this.set(patch);
       return;
@@ -251,6 +276,8 @@ export class ServerBackend extends MockBackend {
       }
       // 수락 대기 영상: 리스트가 아니라 대기 중인 후원으로
       if (m.intercept === 1 && d0.kind === 'video') return this.addPendingVideo(d0, m);
+      // 그림 자동 재생이 꺼져 있으면 그림 후원은 수락 대기
+      if (d0.kind === 'drawing' && !this.d.drawingAutoplay) return this.addPendingDrawing(d0, m);
       const d = this.withVote(d0);
       this.received++;
       this.addToList([d], false);
@@ -285,6 +312,11 @@ export class ServerBackend extends MockBackend {
   // ------------------------------------------------------------------ 후원 리스트
 
   replay(id: string) {
+    // 게임 후원: replay/{idx_game}/3
+    if (id.startsWith('g:')) {
+      void this.call({ method: 'POST', path: '/streamer/submit/alert/replay/{game}/3', vars: { game: id.slice(2) }, form: {} }).catch((e) => this.fail('다시 재생하지 못했습니다', e));
+      return this.toast('게임 후원 다시 재생을 요청했습니다.');
+    }
     if (id.startsWith('rv2:')) {
       void this.call({ method: 'POST', path: '/dapi/streamer/submit/roulette_v2/replay/{hash}', form: { idx_log: id.slice(4) } }).catch((e) => this.fail('다시 재생하지 못했습니다', e));
       return this.toast('뽑기 다시 재생을 요청했습니다.');
@@ -477,8 +509,8 @@ export class ServerBackend extends MockBackend {
       ...arr(l, 'luckybox_pending').map(luckyToPending),
       ...arr(p, 'playbox_pending').map((x) => playToPending(x)),
     ].filter((x): x is PendingItem => !!x);
-    // 수락 대기 영상은 목록 API가 없어 웹소켓으로 받은 것을 유지한다
-    this.set((s) => ({ pending: [...items, ...s.pending.filter((x) => x.kind === 'video')] }));
+    // 수락 대기 영상·그림은 목록 API가 없어 웹소켓으로 받은 것을 유지한다
+    this.set((s) => ({ pending: [...items, ...s.pending.filter((x) => x.kind === 'video' || x.kind === 'drawing')] }));
     const failed = [q, l, p].filter((r) => r.status === 'rejected').length;
     if (failed) this.toast(`대기 중인 후원 일부를 받지 못했습니다 (${failed}건).`, 'error', 4000);
   }
@@ -531,6 +563,56 @@ export class ServerBackend extends MockBackend {
     this.upsertPending({ id, kind: 'video', donorId: d.donorId, nickname: d.nickname, account: d.account, cash: d.cash, createdAt: d.createdAt, title: d.title ?? '', platform: d.platform ?? 'Youtube', thumbnail: d.thumbnail ?? '', url: d.url ?? '', start: d.start, end: d.end, deadline: Infinity });
   }
 
+  private addPendingDrawing(d: Donation, msg: Record<string, unknown>) {
+    const time = d.server?.time ?? '';
+    const id = `d:${time}`;
+    const painting = (decodeReplayData(msg.replay_data)?.painting ?? {}) as { painting_title?: unknown; painting_info?: unknown };
+    this.drawingRefs.set(id, { replayRaw: String(msg.replay_data ?? ''), time, info: String(painting.painting_info ?? ''), donation: d });
+    this.upsertPending({ id, kind: 'drawing', donorId: d.donorId, nickname: d.nickname, account: d.account, cash: d.cash, createdAt: d.createdAt, title: String(painting.painting_title ?? d.title ?? ''), deadline: Infinity });
+  }
+
+  /** 그림 수락: painting/accept, 거절: painting/reject (p = replay_data 원본). 그다음 broadcast(p=time, s=1|2) */
+  private async decideDrawing(id: string, allow: boolean) {
+    const ref = this.drawingRefs.get(id);
+    this.dropPending(id);
+    if (!ref) return;
+    const ok = await this.pendingCall(allow ? '그림을 수락' : '그림을 거절', { method: 'POST', path: allow ? '/streamer/submit/painting/accept/{hash}' : '/streamer/submit/painting/reject/{hash}', form: { p: ref.replayRaw } });
+    if (!ok) return;
+    await this.pendingCall('그림 처리 결과를 알리', { method: 'POST', path: '/streamer/submit/alert/broadcast/{hash}', form: { p: ref.time, s: allow ? 1 : 2 } });
+    this.drawingRefs.delete(id);
+    this.addToList([ref.donation], false);
+  }
+
+  /** 다른 기기에서 영상·그림을 처리했으면 이 기기의 대기 항목도 끝낸다 */
+  private onRemoteDecision(time: string) {
+    for (const [id, refs] of [[`v:${time}`, this.videoRefs], [`d:${time}`, this.drawingRefs]] as const) {
+      const ref = refs.get(id);
+      if (!ref) continue;
+      refs.delete(id);
+      this.dropPending(id);
+      this.addToList([ref.donation], false);
+    }
+  }
+
+  async drawingStrokes(id: string): Promise<DrawingPoint[] | null> {
+    const ref = this.drawingRefs.get(id);
+    if (!ref?.info) return null;
+    const text = await this.srv.fetchText(ref.info);
+    if (!text) return null;
+    try {
+      const pts = JSON.parse(decompressFromBase64(text.trim()) || '[]');
+      return Array.isArray(pts) ? pts : null;
+    } catch {
+      return null;
+    }
+  }
+
+  setDrawingAutoplay(on: boolean) {
+    this.touched('drawingAutoplay');
+    this.set({ drawingAutoplay: on });
+    void this.send({ name: 'switch', type: 'painting_autoplay', on }, () => this.set({ drawingAutoplay: !on }));
+  }
+
   /** 대기 카드 요청: 실패하면 알리고 목록을 다시 받는다 */
   private async pendingCall(label: string, c: ServerCall, check?: (body: unknown) => string | null) {
     try {
@@ -553,6 +635,7 @@ export class ServerBackend extends MockBackend {
       return;
     }
     if (p.kind === 'video') void this.decideVideo(id, true);
+    if (p.kind === 'drawing') void this.decideDrawing(id, true);
   }
 
   rejectPending(id: string) {
@@ -564,6 +647,7 @@ export class ServerBackend extends MockBackend {
       return;
     }
     if (p.kind === 'video') void this.decideVideo(id, false);
+    if (p.kind === 'drawing') void this.decideDrawing(id, false);
   }
 
   /** 영상 수락: forward(p=forward_data) / 거절: deny/{time}. 그다음 broadcast(p=time, s=1|2) */
@@ -624,6 +708,25 @@ export class ServerBackend extends MockBackend {
 
   giveUpPlay(id: string) {
     void this.pendingCall('플레이를 포기', { method: 'POST', path: '/streamer/submit/playbox/giveup/{play}?hash={hash}', vars: { play: id.slice(3) } });
+  }
+
+  // ------------------------------------------------------------------ 게임 후원·치지직 이모지
+
+  private async loadGames() {
+    try {
+      this.gameRecords = gamesFrom(await this.call({ method: 'POST', path: '/service/fetch/gamedonation/{hash}', form: {} }));
+      this.set((s) => ({ donations: keepPerTab([...s.donations.filter((d) => d.kind !== 'game'), ...this.gameRecords]) }));
+    } catch (e) {
+      this.fail('게임 후원 목록을 받지 못했습니다', e);
+    }
+  }
+
+  private async loadEmojis() {
+    try {
+      this.set({ emojis: chzzkEmojisFrom(await this.call({ method: 'GET', path: '/dapi/streamer/chzzk_get_emoji_packs/{hash}' })) });
+    } catch {
+      /* 이모지 없이 글자로 보여 준다 */
+    }
   }
 
   // ------------------------------------------------------------------ 뽑기 (룰렛 v2)

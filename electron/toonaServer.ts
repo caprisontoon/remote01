@@ -222,6 +222,33 @@ export class ToonaServer {
     });
   }
 
+  /** 투네이션 도메인의 텍스트 받기 (그림 후원 획 데이터 등). 쿠키·토큰은 보내지 않는다 */
+  fetchText(url: string): Promise<string | null> {
+    let u: URL;
+    try {
+      u = new URL(url);
+    } catch {
+      return Promise.resolve(null);
+    }
+    if (u.protocol !== 'https:' || !/(^|\.)(toon\.at|toona\.xyz)$/.test(u.hostname)) return Promise.resolve(null);
+    return new Promise((resolve) => {
+      const req = net.request({ url: u.toString(), method: 'GET' });
+      const timer = setTimeout(() => req.abort(), 15_000);
+      req.on('response', (res) => {
+        const chunks: Buffer[] = [];
+        res.on('data', (c) => chunks.push(Buffer.from(c)));
+        res.on('end', () => {
+          clearTimeout(timer);
+          this.record('http', `GET ${u.origin}${u.pathname} → ${res.statusCode} (${chunks.reduce((n, c) => n + c.length, 0)}바이트)`);
+          resolve(res.statusCode === 200 ? Buffer.concat(chunks).toString('utf-8') : null);
+        });
+      });
+      req.on('error', () => resolve(null));
+      req.on('abort', () => resolve(null));
+      req.end();
+    });
+  }
+
   /**
    * 범용 요청 (2단계 위젯). 경로는 정해진 접두어만 허용하고, {hash}는 로그인 세션의 해시로 채운다.
    * download가 있으면 응답을 파일로 저장한다 (저장 창).

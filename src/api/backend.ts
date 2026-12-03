@@ -1,4 +1,4 @@
-import type { AlertKey, Donation, Notice, QuickKind, UsageKey, VolumeKey, VoteForm } from '../types';
+import type { AlertKey, Donation, DrawingPoint, Notice, QuickKind, UsageKey, VolumeKey, VoteForm } from '../types';
 import type { LiveStatus } from './toonation';
 
 export interface DrawSearchQuery {
@@ -71,6 +71,9 @@ export interface RemoteBackend {
   setUsage(key: UsageKey, on: boolean): void;
   setAlert(key: AlertKey, on: boolean): void;
   setVideo(patch: Partial<{ autoplay: boolean; audioOnly: boolean }>): void;
+  setDrawingAutoplay(on: boolean): void;
+  /** 그림 후원 미리보기 획 (대기 중인 그림 후원) */
+  drawingStrokes(pendingId: string): Promise<DrawingPoint[] | null>;
 
   // 투표
   startVote(form: VoteForm): void;

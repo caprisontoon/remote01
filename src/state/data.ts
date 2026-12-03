@@ -51,6 +51,10 @@ export interface RemoteData {
   usage: Record<UsageKey, boolean>;
   alerts: Record<AlertKey, boolean>;
   video: { autoplay: boolean; audioOnly: boolean };
+  /** 그림 자동 재생. OFF면 그림 후원은 대기 중인 후원에서 수락 후 재생 */
+  drawingAutoplay: boolean;
+  /** 치지직 이모지 (emojiId → 이미지 주소). 후원 메시지의 {:emojiId:}를 그림으로 바꾼다 */
+  emojis: Record<string, string>;
   drawBoards: DrawBoard[];
   votePresets: { name: string; items: string[]; price: number; freeTickets: number; seconds: number }[];
   vote: VoteState;

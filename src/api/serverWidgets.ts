@@ -441,3 +441,68 @@ export function crewConfBody(conf: Record<string, unknown> | null, isDonation: b
     },
   };
 }
+
+// ------------------------------------------------------------------ 치지직 이모지
+
+/** GET /dapi/streamer/chzzk_get_emoji_packs/{hash} → {emojiId: imageUrl} */
+export function chzzkEmojisFrom(res: unknown): Record<string, string> {
+  const r = res as { code?: unknown; data?: { emojiPacks?: unknown; subscriptionEmojiPacks?: unknown } } | null;
+  const out: Record<string, string> = {};
+  for (const packs of [r?.data?.emojiPacks, r?.data?.subscriptionEmojiPacks]) {
+    if (!Array.isArray(packs)) continue;
+    for (const pack of packs as { emojis?: unknown }[]) {
+      if (!Array.isArray(pack?.emojis)) continue;
+      for (const e of pack.emojis as { emojiId?: unknown; imageUrl?: unknown }[]) {
+        const id = str(e?.emojiId);
+        const url = str(e?.imageUrl);
+        if (id && url) out[id] = url;
+      }
+    }
+  }
+  return out;
+}
+
+// ------------------------------------------------------------------ 게임 후원
+
+const gameName = (v: unknown) => (str(v) === '1' ? 'DK모바일 리본' : str(v) ?? '');
+
+/** POST /service/fetch/gamedonation/{hash} 항목 → 게임 탭 행 */
+export function gameFromList(g: Record<string, unknown>): Donation {
+  const acc = str(g.donatorAccount) ?? '';
+  const nickname = decodeText(g.displayName) || '익명';
+  return {
+    id: `g:${str(g.donationId)}`,
+    kind: 'game',
+    donorId: acc ? `acc:${acc}` : `nick:${nickname}`,
+    nickname,
+    account: maskAccount(acc),
+    cash: num(g.amount),
+    createdAt: parseLocalTime(g.donationDateTime) ?? Date.now(),
+    text: decodeText(g.message) || undefined,
+    quantity: num(g.quantity, 1),
+    game: { name: gameName(g.applicationName), server: decodeText(g.characterServerName), character: decodeText(g.characterName), item: decodeText(g.productName) },
+  };
+}
+
+/** 웹소켓 content.game → 게임 탭 행 */
+export function gameFromSocket(c: Record<string, unknown>): Donation | null {
+  const g = c.game as Record<string, unknown> | undefined;
+  if (!g || typeof g !== 'object') return null;
+  return gameFromList({
+    donatorAccount: c.account,
+    donationId: g.idx_game,
+    displayName: c.name,
+    amount: c.amount,
+    message: c.message,
+    applicationName: g.game_type,
+    productName: g.item_name,
+    quantity: g.item_count,
+    characterName: g.character_name,
+    characterServerName: g.server_name,
+  });
+}
+
+export function gamesFrom(res: unknown): Donation[] {
+  const r = res as { code?: unknown; data?: unknown } | null;
+  return Array.isArray(r?.data) ? (r!.data as unknown[]).filter((x): x is Record<string, unknown> => !!x && typeof x === 'object').map(gameFromList) : [];
+}

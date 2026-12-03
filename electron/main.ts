@@ -300,6 +300,7 @@ const srv = () => (server ??= new ToonaServer((ev) => main?.webContents.send('se
 ipcMain.handle('server:info', () => srv().info());
 ipcMain.handle('server:configure', (_e, host: string, wsBase: string, apiHost?: string) => srv().configure(host, wsBase, apiHost));
 ipcMain.handle('server:call', (_e, c: Parameters<ToonaServer['call']>[0]) => srv().call(c, main));
+ipcMain.handle('server:fetchText', (_e, url: string) => srv().fetchText(url));
 ipcMain.handle('server:loginWeb', () => srv().loginWithWeb(main));
 ipcMain.handle('server:loginKey', (_e, key: string) => srv().loginWithKey(key));
 ipcMain.handle('server:loginController', (_e, url: string) => srv().loginWithController(url));

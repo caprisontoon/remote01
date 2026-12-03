@@ -68,6 +68,8 @@ export interface DesktopBridge {
     configure(host: string, wsBase: string, apiHost?: string): Promise<ServerInfo>;
     /** 2단계 위젯의 범용 요청 */
     call(c: ServerCall): Promise<HttpResult & { saved?: string }>;
+    /** 투네이션 도메인의 텍스트 받기 (그림 후원 획 데이터) */
+    fetchText(url: string): Promise<string | null>;
     /** 투네이션 웹 로그인 창 (캡차·SNS는 웹페이지가 처리) */
     loginWeb(): Promise<LoginResult>;
     loginKey(key: string): Promise<LoginResult>;

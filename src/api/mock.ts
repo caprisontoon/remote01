@@ -56,6 +56,8 @@ export function initialData(now = Date.now()): RemoteData {
     usage: { text: true, mini: true, voice: true, video: true, roulette: true, quest: true, drawing: false, gift: true, luckybox: true, play: true, signature: true, game: true, wishlist: true, vote: true, crew: false },
     alerts: { toneAd: true, ytSuperchat: true, ytMembership: true, chzzkCheese: true, chzzkSubscribe: true, twitchBits: true, twitchSubscribe: true, twitchGiftSub: true, twitchGiftSubCount: false, twitchRaid: true, twitchFollow: true, twitchHost: false, ytSubscribe: true, toonation: true },
     video: { autoplay: false, audioOnly: false },
+    drawingAutoplay: false,
+    emojis: {},
     drawBoards: initialDrawBoards(),
     votePresets: [
       { name: '프리미어리그 우승팀은?', items: ['맨시티', '아스날', '리버풀'], price: 1000, freeTickets: 1, seconds: 600 },
@@ -325,9 +327,9 @@ export class MockBackend implements RemoteBackend {
       const who = { donorId: fresh[0].donorId, nickname: fresh[0].nickname, account: fresh[0].account, title: fresh[0].title };
       fresh.forEach((d) => Object.assign(d, who));
     }
-    // 영상 자동 재생 OFF면 영상 후원은 대기 중인 후원으로 간다 (p14 ③, p72)
-    if (kind === 'video' && !this.d.video.autoplay) {
-      const p = makePending('video', now);
+    // 영상·그림 자동 재생 OFF면 대기 중인 후원으로 간다 (p14 ③, p72)
+    if ((kind === 'video' && !this.d.video.autoplay) || (kind === 'drawing' && !this.d.drawingAutoplay)) {
+      const p = makePending(kind, now);
       this.set((s) => ({ pending: [...s.pending, p] }));
       return;
     }
@@ -397,6 +399,7 @@ export class MockBackend implements RemoteBackend {
     if (p.kind === 'quest') return { ...base, title: p.title, ...extra };
     if (p.kind === 'play') return { ...base, title: p.mode === 'choice' ? '객관식' : p.mode === 'initial' ? '초성' : '그림', ...extra };
     if (p.kind === 'video') return { ...base, platform: p.platform, title: p.title, thumbnail: p.thumbnail, url: p.url, ...extra };
+    if (p.kind === 'drawing') return { ...base, title: p.title, ...extra };
     return { ...base, ...extra };
   }
 
@@ -505,7 +508,7 @@ export class MockBackend implements RemoteBackend {
       this.set((s) => ({ pending: s.pending.map((x) => (x.id === id ? { ...x, accepted: true, deadline: Date.now() + 120_000 } : x)) }));
       return;
     }
-    if (p.kind === 'video') {
+    if (p.kind === 'video' || p.kind === 'drawing') {
       this.removePending(id);
       this.addToList([this.pendingToDonation(p, {})], true);
     }
@@ -513,8 +516,8 @@ export class MockBackend implements RemoteBackend {
 
   rejectPending(id: string) {
     const p = this.removePending(id);
-    // 퀘스트 거절은 리스트에 남지 않는다 (p65 ④). 영상은 수락/거절 모두 리스트에 노출 (p64 ②)
-    if (p?.kind === 'video') this.addToList([this.pendingToDonation(p, {})], false);
+    // 퀘스트 거절은 리스트에 남지 않는다 (p65 ④). 영상·그림은 수락/거절 모두 리스트에 노출 (p64 ②)
+    if (p?.kind === 'video' || p?.kind === 'drawing') this.addToList([this.pendingToDonation(p, {})], false);
   }
 
   resolveQuest(id: string, success: boolean) {
@@ -564,6 +567,13 @@ export class MockBackend implements RemoteBackend {
   }
   setVideo(patch: Partial<RemoteData['video']>) {
     this.set((s) => ({ video: { ...s.video, ...patch } }));
+  }
+  setDrawingAutoplay(on: boolean) {
+    this.set({ drawingAutoplay: on });
+  }
+  async drawingStrokes(id: string) {
+    const p = this.d.pending.find((x) => x.id === id);
+    return p?.kind === 'drawing' ? (p.strokes ?? null) : null;
   }
 
   // ------------------------------------------------------------------ 투표

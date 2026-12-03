@@ -13,6 +13,7 @@ const ROWS = [
  */
 export default function VideoControl() {
   const video = useData((d) => d.video);
+  const drawingAutoplay = useData((d) => d.drawingAutoplay);
   return (
     <div className="p-3 grid grid-cols-[repeat(auto-fill,minmax(8rem,1fr))] gap-2">
       {ROWS.map((r) => (
@@ -21,6 +22,11 @@ export default function VideoControl() {
           <Toggle size="sm" on={video[r.key]} onChange={(v) => api.setVideo({ [r.key]: v })} label={r.label} />
         </div>
       ))}
+      {/* 그림 후원도 자동 재생을 끄면 대기 중인 후원에서 미리 보고 수락한다 */}
+      <div className="rounded-card bg-surface-raised border border-line px-2.5 py-2 flex items-center justify-between gap-2">
+        <span className="text-caption font-semibold text-text truncate">그림 자동 재생</span>
+        <Toggle size="sm" on={drawingAutoplay} onChange={api.setDrawingAutoplay} label="그림 자동 재생" />
+      </div>
     </div>
   );
 }
