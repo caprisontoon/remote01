@@ -44,23 +44,32 @@ export function Login() {
   return dataSource === 'server' ? <ServerLogin /> : <MockLogin />;
 }
 
+/** SNS 로그인 버튼 (기획서 p31 순서). 카카오는 기존 앱에도 바로 가기가 없어 투네이션 로그인 창을 연다 */
+const SNS_BUTTONS: { name: string; platform: 'google' | 'naver' | 'twitch' | null }[] = [
+  { name: '유튜브', platform: 'google' },
+  { name: '치지직', platform: 'naver' },
+  { name: '트위치', platform: 'twitch' },
+  { name: '카카오', platform: null },
+];
+
 /**
- * 투네이션 서버(개발 서버) 로그인. 아이디·비밀번호·캡차·SNS는 투네이션 웹 로그인 창이 처리하고,
- * 로그인이 끝나면 리모컨이 세션(알림창 해시)을 받아 온다. API 키로도 로그인할 수 있다.
+ * 투네이션 서버(개발 서버) 로그인. 아이디·비밀번호·캡차는 투네이션 웹 로그인 창이 처리하고,
+ * SNS 버튼은 그 플랫폼 로그인 페이지를 로그인 창에 바로 연다 (기존 설치형 리모컨과 같은 흐름).
+ * 로그인이 끝나면 리모컨이 세션(알림창 해시)을 받아 온다. 웹 리모컨 주소·API 키로도 로그인할 수 있다.
  */
 function ServerLogin() {
   const [host, setHost] = useState('');
   const [key, setKey] = useState('');
   const [url, setUrl] = useState('');
-  const [busy, setBusy] = useState<'web' | 'key' | 'controller' | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     void desktop?.server.info().then((i) => setHost(new URL(i.host).host));
   }, []);
-  const run = async (kind: 'web' | 'key' | 'controller') => {
-    setBusy(kind);
+  const run = async (kind: 'web' | 'key' | 'controller' | 'sns', platform?: string) => {
+    setBusy(platform ?? kind);
     setError(null);
-    const r = await api.serverLogin(kind, kind === 'controller' ? url : key);
+    const r = await api.serverLogin(kind, kind === 'controller' ? url : kind === 'sns' ? platform : key);
     setBusy(null);
     if (!r.ok && r.error !== '로그인 창을 닫았습니다.') setError(r.error);
   };
@@ -74,7 +83,26 @@ function ServerLogin() {
           <p className="mt-1 text-caption text-text-tertiary">투네이션 서버 · <b className="text-text-secondary">{host || '…'}</b></p>
         </div>
         <Button size="lg" className="w-full" disabled={!!busy} onClick={() => void run('web')}>{busy === 'web' ? '로그인 창에서 로그인해 주세요…' : '투네이션 로그인'}</Button>
-        <p className="mt-2 text-micro text-text-tertiary text-center">투네이션 로그인 창이 열립니다. 아이디·SNS 로그인 모두 그 창에서 하면 됩니다.</p>
+        <p className="mt-2 text-micro text-text-tertiary text-center">투네이션 로그인 창이 열립니다. 투네이션 아이디로 로그인하세요.</p>
+        <div className="mt-5">
+          <div className="text-center text-caption font-semibold text-text-secondary mb-2">SNS 계정으로 로그인</div>
+          <div className="grid grid-cols-4 gap-2">
+            {SNS_BUTTONS.map((b) => (
+              <Button
+                key={b.name}
+                variant="secondary"
+                size="sm"
+                className="!px-0"
+                disabled={!!busy}
+                title={b.platform ? `${b.name} 로그인 창이 열립니다` : '투네이션 로그인 창에서 카카오를 선택해 주세요'}
+                onClick={() => void (b.platform ? run('sns', b.platform) : run('web'))}
+              >
+                {b.platform && busy === b.platform ? '로그인 중…' : b.name}
+              </Button>
+            ))}
+          </div>
+          <p className="mt-2 text-micro text-text-tertiary text-center">SNS 계정은 투네이션 ID와 연결돼 있어야 해요. 카카오는 투네이션 로그인 창이 열립니다.</p>
+        </div>
         <div className="mt-6 pt-4 border-t border-line space-y-2">
           <div className="text-caption font-semibold text-text-secondary">웹 리모컨 주소로 연결</div>
           <input aria-label="웹 리모컨 주소" type="password" autoComplete="off" className={field} placeholder="https://…/widget/controller/…" value={url} onChange={(e) => setUrl(e.target.value)} />

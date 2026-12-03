@@ -14,6 +14,8 @@ import {
   parseApiKeyLogin,
   parseControllerUrl,
   parseLoginSession,
+  parseLoginPayload,
+  snsLoginUrl,
   remotePacketToState,
   replayTypeOf,
   socketToDonation,
@@ -141,5 +143,22 @@ describe('로그인·접속', () => {
   });
   it('기록에서 비밀값을 가린다', () => {
     expect(maskSecrets('/x/ABCDEFGH/y', ['ABCDEFGH'])).toBe('/x/ABC…(가림)/y');
+  });
+});
+
+describe('SNS 로그인', () => {
+  it('payload 응답에서 플랫폼별 state를 꺼낸다', () => {
+    expect(parseLoginPayload({ payload_twitch: 'tw1', payload_google: 'gg1', payload_mixer: 'mx', payload_naver: 'nv1' })).toEqual({ twitch: 'tw1', google: 'gg1', naver: 'nv1' });
+    expect(parseLoginPayload('{"payload_google":"g"}')).toEqual({ twitch: undefined, google: 'g', naver: undefined });
+    expect(parseLoginPayload('<html>')).toBeNull();
+    expect(parseLoginPayload({})).toBeNull();
+  });
+  it('플랫폼 로그인 주소: 개발/운영 클라이언트 ID, 서버 redirect', () => {
+    const dev = snsLoginUrl('google', 'https://dev.toon.at', 'S T');
+    expect(dev.startsWith('https://accounts.google.com/o/oauth2/v2/auth?access_type=offline&prompt=consent&state=S%20T&response_type=code&client_id=74114274996-')).toBe(true);
+    expect(dev).toContain(`redirect_uri=${encodeURIComponent('https://dev.toon.at/streamer/redirect')}`);
+    expect(dev).toContain('scope=email+profile+https://www.googleapis.com/auth/youtube.readonly');
+    expect(snsLoginUrl('twitch', 'https://toon.at/', 'x')).toContain('client_id=ojjuypaoxhpwzunfdbasove4n223msx&redirect_uri=https%3A%2F%2Ftoon.at%2Fstreamer%2Fredirect');
+    expect(snsLoginUrl('naver', 'https://dev.toon.at', 'n')).toMatch(/^https:\/\/nid\.naver\.com\/oauth2\.0\/authorize\?state=n&response_type=code&client_id=4rwelCCC1TAsIp7sZVzV/);
   });
 });

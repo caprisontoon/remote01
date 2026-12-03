@@ -21,7 +21,10 @@ import {
   parseApiKeyLogin,
   parseControllerUrl,
   parseLoginSession,
+  parseLoginPayload,
+  snsLoginUrl,
   socketUrl,
+  type SnsPlatform,
   type HttpResult,
   type LoginResult,
   type ServerCommand,
@@ -33,6 +36,7 @@ import {
 } from '../src/api/toonaServer';
 
 const PARTITION = 'persist:toona-server';
+const SNS_NAME: Record<SnsPlatform, string> = { google: '유튜브(구글)', naver: '치지직(네이버)', twitch: '트위치' };
 const PING_MS = 12_000;
 const RECONNECT_MS = 10_000;
 const LOG_MAX = 400;
@@ -309,8 +313,25 @@ export class ToonaServer {
 
   // ------------------------------------------------------------------ 로그인
 
+  /**
+   * SNS 로그인 (기존 설치형 리모컨과 같은 흐름): 서버에서 state(payload)를 받아 플랫폼 로그인 페이지를 로그인 창에 바로 연다.
+   * 플랫폼 로그인 뒤 서버(/streamer/redirect → /streamer/…)로 돌아오면 웹 로그인과 같이 세션을 받는다.
+   */
+  async loginWithSns(parent: BrowserWindow | null, platform: SnsPlatform): Promise<LoginResult> {
+    let state: string | undefined;
+    try {
+      const r = await this.request(this.url(PATHS.loginPayload));
+      state = parseLoginPayload(r.body)?.[platform];
+      this.record('info', `SNS 로그인 준비 (${platform}): ${state ? 'state 받음' : `state 없음 (HTTP ${r.status})`}`);
+    } catch (e) {
+      return { ok: false, error: `${new URL(this.saved.host).host}에 접속할 수 없습니다 (${(e as Error).message}). 사내망에 연결되어 있는지 확인해 주세요.` };
+    }
+    if (!state) return { ok: false, error: 'SNS 로그인 준비 정보를 받지 못했습니다. [투네이션 로그인]으로 로그인해 주세요.' };
+    return this.loginWithWeb(parent, { url: snsLoginUrl(platform, this.saved.host, state), sns: platform });
+  }
+
   /** 투네이션 웹 로그인 창. 로그인이 끝나 크리에이터 페이지로 넘어가면 세션을 받아 창을 닫는다 */
-  loginWithWeb(parent: BrowserWindow | null): Promise<LoginResult> {
+  loginWithWeb(parent: BrowserWindow | null, start?: { url: string; sns: SnsPlatform }): Promise<LoginResult> {
     if (this.loginWin && !this.loginWin.isDestroyed()) {
       this.loginWin.focus();
       return Promise.resolve({ ok: false, error: '로그인 창이 이미 열려 있습니다.' });
@@ -329,7 +350,7 @@ export class ToonaServer {
         width: 480,
         height: 780,
         parent: parent ?? undefined,
-        title: `투네이션 로그인 (${host.host})`,
+        title: start ? `${SNS_NAME[start.sns]} 로그인 · 투네이션 (${host.host})` : `투네이션 로그인 (${host.host})`,
         autoHideMenuBar: true,
         webPreferences: { partition: PARTITION, contextIsolation: true, nodeIntegration: false, sandbox: true },
       });
@@ -351,8 +372,8 @@ export class ToonaServer {
         if (u.pathname.startsWith('/streamer/login') && u.searchParams.get('error') === '10') {
           return finish({ ok: false, error: '탈퇴 신청한 계정입니다. 투네이션 웹사이트에서 계정을 복구한 뒤 다시 로그인해 주세요.' });
         }
-        // 로그인이 끝나면 /streamer/… (대시보드 등)로 넘어간다
-        if (!u.pathname.startsWith('/streamer') || u.pathname.startsWith('/streamer/login') || checking) return;
+        // 로그인이 끝나면 /streamer/… (대시보드 등)로 넘어간다. SNS 로그인이 돌아오는 /streamer/redirect는 세션을 만드는 중이라 다음 페이지를 기다린다
+        if (!u.pathname.startsWith('/streamer') || u.pathname.startsWith('/streamer/login') || u.pathname.startsWith(PATHS.snsRedirect) || checking) return;
         checking = true;
         this.record('info', `로그인 창 이동: ${u.origin}${u.pathname}`);
         try {
@@ -363,6 +384,8 @@ export class ToonaServer {
             this.record('info', `로그인 성공 (웹, linktag=${s.linktag ?? '-'})`);
             return finish({ ok: true });
           }
+          // SNS 계정이 투네이션 ID와 연결되지 않았으면 세션 대신 페이지(문자열)가 온다 (기존 앱 안내 문구)
+          if (start && typeof r.body === 'string') return finish({ ok: false, error: 'SNS 로그인은 투네이션 ID와 연결해야 로그인할 수 있습니다. 투네이션 ID를 먼저 만들고 SNS 계정을 연결한 뒤 다시 로그인해 주세요.' });
           finish({ ok: false, error: '로그인은 되었지만 크리에이터(알림창) 정보를 받지 못했습니다. 크리에이터 계정인지 확인해 주세요.' });
         } catch (e) {
           finish({ ok: false, error: `세션을 받지 못했습니다: ${(e as Error).message}` });
@@ -376,11 +399,17 @@ export class ToonaServer {
       win.webContents.on('did-fail-load', (_e, code, desc, url, isMain) => {
         if (isMain && code !== -3) {
           this.record('info', `로그인 창 불러오기 실패: ${desc} (${url})`);
-          finish({ ok: false, error: `${host.host}에 접속할 수 없습니다 (${desc}). 사내망에 연결되어 있는지 확인해 주세요.` });
+          let failed = host.host;
+          try {
+            failed = new URL(url).host || host.host;
+          } catch {
+            /* 주소를 못 읽으면 서버 주소로 안내 */
+          }
+          finish({ ok: false, error: `${failed}에 접속할 수 없습니다 (${desc}). ${failed === host.host ? '사내망에 연결되어 있는지 확인해 주세요.' : '인터넷 연결을 확인해 주세요.'}` });
         }
       });
       win.on('closed', () => finish({ ok: false, error: '로그인 창을 닫았습니다.' }));
-      void win.loadURL(`${this.saved.host}${PATHS.loginPage}`);
+      void win.loadURL(start?.url ?? `${this.saved.host}${PATHS.loginPage}`);
     });
   }
 

@@ -110,8 +110,13 @@ export class ServerBackend extends MockBackend {
     })();
   }
 
-  async serverLogin(kind: 'web' | 'key' | 'controller', value?: string) {
-    const r = kind === 'web' ? await this.srv.loginWeb() : kind === 'key' ? await this.srv.loginKey(value ?? '') : await this.srv.loginController(value ?? '');
+  /** sns: value = 'twitch' | 'google' | 'naver' (플랫폼 로그인 페이지를 로그인 창에 바로 연다) */
+  async serverLogin(kind: 'web' | 'key' | 'controller' | 'sns', value?: string) {
+    const r =
+      kind === 'web' ? await this.srv.loginWeb()
+      : kind === 'sns' ? await this.srv.loginSns(value as 'twitch' | 'google' | 'naver')
+      : kind === 'key' ? await this.srv.loginKey(value ?? '')
+      : await this.srv.loginController(value ?? '');
     if (r.ok) await this.enterServer();
     return r;
   }

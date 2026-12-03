@@ -407,6 +407,7 @@ ipcMain.handle('server:configure', (_e, host: string, wsBase: string, apiHost?: 
 ipcMain.handle('server:call', (_e, c: Parameters<ToonaServer['call']>[0]) => srv().call(c, main));
 ipcMain.handle('server:fetchText', (_e, url: string) => srv().fetchText(url));
 ipcMain.handle('server:loginWeb', () => srv().loginWithWeb(main));
+ipcMain.handle('server:loginSns', (_e, platform: 'twitch' | 'google' | 'naver') => srv().loginWithSns(main, platform));
 ipcMain.handle('server:loginKey', (_e, key: string) => srv().loginWithKey(key));
 ipcMain.handle('server:refreshChannels', () => srv().refreshChannels());
 ipcMain.handle('server:loginController', (_e, url: string) => srv().loginWithController(url));
