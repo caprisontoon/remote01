@@ -36,6 +36,8 @@ import {
 } from '../src/api/toonaServer';
 
 const PARTITION = 'persist:toona-server';
+/** 로그인 직후 세션 확인: 바로 한 번, 그 뒤 잠깐씩 기다리며 다시 (모두 약 5초) */
+const SESSION_RETRY_MS = [0, 400, 700, 1200, 2500];
 const SNS_NAME: Record<SnsPlatform, string> = { google: '유튜브(구글)', naver: '치지직(네이버)', twitch: '트위치' };
 const PING_MS = 12_000;
 const RECONNECT_MS = 10_000;
@@ -377,16 +379,32 @@ export class ToonaServer {
         checking = true;
         this.record('info', `로그인 창 이동: ${u.origin}${u.pathname}`);
         try {
-          const r = await this.request(`${this.saved.host}${PATHS.loginSession}`);
-          const s = parseLoginSession(r.body);
-          if (s) {
-            this.saveSession(s);
-            this.record('info', `로그인 성공 (웹, linktag=${s.linktag ?? '-'})`);
-            return finish({ ok: true });
+          // 로그인 직후에는 서버가 세션을 만드는 중이라 첫 요청에 세션이 없을 수 있다 → 잠깐씩 기다리며 다시 묻는다
+          let last: HttpResult | null = null;
+          for (const wait of SESSION_RETRY_MS) {
+            if (done) return;
+            if (wait) await new Promise((r) => setTimeout(r, wait));
+            if (done) return;
+            last = await this.request(`${this.saved.host}${PATHS.loginSession}`);
+            const s = parseLoginSession(last.body);
+            if (s) {
+              this.saveSession(s);
+              this.record('info', `로그인 성공 (${start ? `SNS ${start.sns}` : '웹'}, linktag=${s.linktag ?? '-'})`);
+              return finish({ ok: true });
+            }
+            // 객체(JSON)인데 해시가 없으면 크리에이터 계정이 아니다 → 더 기다려도 같다
+            if (last.body && typeof last.body === 'object') break;
           }
-          // SNS 계정이 투네이션 ID와 연결되지 않았으면 세션 대신 페이지(문자열)가 온다 (기존 앱 안내 문구)
-          if (start && typeof r.body === 'string') return finish({ ok: false, error: 'SNS 로그인은 투네이션 ID와 연결해야 로그인할 수 있습니다. 투네이션 ID를 먼저 만들고 SNS 계정을 연결한 뒤 다시 로그인해 주세요.' });
-          finish({ ok: false, error: '로그인은 되었지만 크리에이터(알림창) 정보를 받지 못했습니다. 크리에이터 계정인지 확인해 주세요.' });
+          const isObject = !!last?.body && typeof last.body === 'object';
+          this.record('info', `세션 없음 (${u.pathname}, HTTP ${last?.status}, ${isObject ? 'JSON' : '페이지'})`);
+          if (isObject) return finish({ ok: false, error: '로그인은 되었지만 크리에이터(알림창) 정보를 받지 못했습니다. 크리에이터 계정인지 확인해 주세요.' });
+          // 세션 대신 페이지가 온다 = 아직 로그인되지 않음
+          if (u.pathname.startsWith('/streamer/dashboard')) {
+            // SNS 계정이 투네이션 ID와 연결되지 않았으면 대시보드로 오지만 세션이 없다 (기존 앱 안내 문구)
+            if (start) return finish({ ok: false, error: 'SNS 로그인은 투네이션 ID와 연결해야 로그인할 수 있습니다. 투네이션 ID를 먼저 만들고 SNS 계정을 연결한 뒤 다시 로그인해 주세요.' });
+            return finish({ ok: false, error: '로그인 상태를 확인하지 못했습니다. 잠시 뒤 다시 로그인해 주세요. 계속되면 설정 > 투네이션 연동 > [연동 기록 저장]으로 기록을 보내 주세요.' });
+          }
+          // 대시보드가 아닌 중간 페이지면 창을 닫지 않고 다음 이동을 기다린다
         } catch (e) {
           finish({ ok: false, error: `세션을 받지 못했습니다: ${(e as Error).message}` });
         } finally {
