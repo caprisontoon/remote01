@@ -47,6 +47,8 @@ function serverMessage(b: unknown): string {
   const m = [r.message, r.msg, r.error, r.reason].find((x) => typeof x === 'string' && x.trim());
   return typeof m === 'string' ? m.trim().slice(0, 120) : '';
 }
+/** 로그인 뒤 페이지가 다 뜬 다음 세션을 묻기 전에 기다리는 시간 */
+const SESSION_SETTLE_MS = 1500;
 const SESSION_RETRY_MS = [0, 400, 700, 1200, 2000, 3000, 4000];
 const PING_MS = 12_000;
 const RECONNECT_MS = 10_000;
@@ -358,33 +360,9 @@ export class ToonaServer {
         parent: parent ?? undefined,
         title: `투네이션 로그인 (${host.host})`,
         autoHideMenuBar: true,
-        // 로그인 페이지를 한 번 더 불러온 뒤 보인다 (아래 '미리 한 번 열기')
-        show: false,
         webPreferences: { partition: PARTITION, contextIsolation: true, nodeIntegration: false, sandbox: true },
       });
       this.loginWin = win;
-      const reveal = () => !win.isDestroyed() && !win.isVisible() && win.show();
-      setTimeout(reveal, 6000);
-      // 로그인 정보를 지운 뒤 첫 로그인이 로그인 화면으로 되돌아가는 일이 있어(첫 방문에 페이지가 만드는 쿠키가 필요한 것으로 보임),
-      // 로그인 페이지를 한 번 불러 쿠키를 받은 뒤 다시 불러서 보인다
-      let warmed = false;
-      win.webContents.on('did-finish-load', () => {
-        if (win.isDestroyed()) return;
-        const path = (() => {
-          try {
-            return new URL(win.webContents.getURL()).pathname;
-          } catch {
-            return '';
-          }
-        })();
-        if (!warmed && path.startsWith(PATHS.loginPage)) {
-          warmed = true;
-          this.record('info', '로그인 창: 로그인 페이지를 한 번 더 불러옵니다');
-          win.webContents.reload();
-          return;
-        }
-        reveal();
-      });
       // 진단용 기록: 로그인 창이 지나가는 페이지와 요청 결과 (주소는 호스트·경로만, 쿼리는 남기지 않는다)
       const wcId = win.webContents.id;
       this.ses.webRequest.onCompleted({ urls: ['*://*/*'] }, (d) => {
@@ -420,6 +398,20 @@ export class ToonaServer {
         checking = true;
         this.record('info', `로그인 창 이동: ${u.origin}${u.pathname}`);
         try {
+          // 페이지가 스스로 로그인 마무리(쿠키 정리·로그인 확인)를 끝낼 때까지 기다렸다가 묻는다.
+          // 너무 일찍 /service/login/session을 부르면 개발 서버에서 막 만든 로그인이 풀리는 일이 있었다 (2026-12-04 연동 기록:
+          // 대시보드 이동 0.02초 뒤에 물으면 그 뒤로 계속 {} → 페이지도 로그인 화면으로, 페이지가 먼저 끝난 뒤 물으면 정상)
+          if (!win.isDestroyed() && win.webContents.isLoading()) {
+            await new Promise<void>((r) => {
+              const t = setTimeout(r, 10_000);
+              win.webContents.once('did-finish-load', () => {
+                clearTimeout(t);
+                r();
+              });
+            });
+          }
+          await new Promise((r) => setTimeout(r, SESSION_SETTLE_MS));
+          if (done) return;
           // 로그인 직후에는 서버가 세션을 만드는 중이라 첫 요청에 세션이 없을 수 있다 → 잠깐씩 기다리며 다시 묻는다
           let last: HttpResult | null = null;
           for (const wait of SESSION_RETRY_MS) {
@@ -465,7 +457,6 @@ export class ToonaServer {
         }
       };
       win.webContents.on('did-navigate', (_e, url) => void check(url));
-      win.webContents.on('did-redirect-navigation', (_e, url) => void check(url));
       win.webContents.on('did-navigate-in-page', (_e, url) => void check(url));
       win.webContents.on('did-fail-load', (_e, code, desc, url, isMain) => {
         if (isMain && code !== -3) {
