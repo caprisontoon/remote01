@@ -53,6 +53,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
+      # 방송 스튜디오 송출 엔진(ffmpeg, LGPL)을 설치 파일에 넣는다
+      - run: npm run fetch:ffmpeg
       - run: npm run dist:win
       - name: 릴리스에 올리기
         shell: bash

@@ -12,6 +12,7 @@ import { SourcesPanel } from './SourcesPanel';
 import { CloseLiveModal, StopModal, StreamSettingsModal } from './StreamModal';
 import { QuickBar } from './QuickBar';
 import { answerHello, publishLive, showRemote } from './studioWindow';
+import { engine, initEngine } from './engineClient';
 import { SBtn, Tag } from './parts';
 import { DROPPED_WARN, checkList, focusAgent, runChecks, startStream } from './agent';
 import { resLabel, streamReady, studioStore } from './studioStore';
@@ -29,6 +30,10 @@ import { resLabel, streamReady, studioStore } from './studioStore';
 export function StudioPage({ mode = 'window' }: { mode?: 'window' | 'overlay' }) {
   const [streamOpen, setStreamOpen] = useState(false);
   const [closeAsk, setCloseAsk] = useState(false);
+  const engineError = useStore(studioStore, (s) => s.engineError);
+
+  // 설치형: 실제 송출 엔진 연결 (인코더·화면 확인, 상태·수치 받기)
+  useEffect(() => initEngine(), []);
 
   // 송출 상태를 리모컨 창에 알린다 (리모컨 [● LIVE 01:12:34 스튜디오] 버튼, 설치형 창 닫기 판단)
   useEffect(() => {
@@ -89,6 +94,18 @@ export function StudioPage({ mode = 'window' }: { mode?: 'window' | 'overlay' })
   return (
     <div className="fixed inset-0 z-[14000] flex flex-col bg-canvas text-text">
       <TopBar mode={mode} onOpenStream={() => setStreamOpen(true)} />
+      {engineError && (
+        <div role="alert" className="shrink-0 flex items-center gap-2 px-3 py-2 bg-danger-tint border-b border-danger-line text-caption text-danger-text">
+          <TriangleAlert size={14} className="shrink-0" />
+          <span className="flex-1 min-w-0">송출 오류 · {engineError}</span>
+          <button className="shrink-0 font-semibold hover:underline" onClick={() => setStreamOpen(true)}>
+            송출 설정
+          </button>
+          <button aria-label="닫기" className="shrink-0 w-6 h-6 flex items-center justify-center hover:bg-danger-line/40 rounded-tag" onClick={() => studioStore.set({ engineError: null })}>
+            ✕
+          </button>
+        </div>
+      )}
       <div className="flex-1 min-h-0 flex gap-2 p-2">
         <MainColumn />
         <aside className="w-[360px] shrink-0 flex flex-col rounded-card bg-surface border border-line overflow-hidden">
@@ -197,7 +214,7 @@ function TopBar({ mode, onOpenStream }: { mode: 'window' | 'overlay'; onOpenStre
         <Radio size={14} />
       </span>
       <span className="text-title-widget whitespace-nowrap">방송 스튜디오</span>
-      <Tag tone="muted">목업</Tag>
+      {!engine && <Tag tone="muted">목업</Tag>}
       {mode === 'window' && (
         <>
           <span className="w-px h-5 bg-line mx-1" />
@@ -217,7 +234,7 @@ function TopBar({ mode, onOpenStream }: { mode: 'window' | 'overlay'; onOpenStre
             <span className="h-[30px] px-3 rounded-[15px] bg-surface-raised border border-line hidden lg:flex items-center gap-3 text-caption font-num font-semibold text-text-secondary whitespace-nowrap">
               <span>{stats.kbps.toLocaleString()} kbps</span>
               <span>{stats.fps} fps</span>
-              <span>CPU {stats.cpu}%</span>
+              {stats.encoder ? <span>{stats.encoder}</span> : <span>CPU {stats.cpu}%</span>}
               {stats.dropped >= DROPPED_WARN ? (
                 <span className="flex items-center gap-1 text-warning-text">
                   <TriangleAlert size={13} /> 끊긴 프레임 {stats.dropped}

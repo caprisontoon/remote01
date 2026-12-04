@@ -99,7 +99,7 @@ export function Tag({ tone, children, className = '' }: { tone: 'brand' | 'dange
 }
 
 /** 세그먼트 (높이 32): 선택 = brand 채움 */
-export function Seg<T extends string | number>({ value, options, onChange, label }: { value: T; options: [T, string][]; onChange: (v: T) => void; label?: string }) {
+export function Seg<T extends string | number>({ value, options, onChange, label, disabled = [] }: { value: T; options: [T, string][]; onChange: (v: T) => void; label?: string; disabled?: T[] }) {
   return (
     <div role="radiogroup" aria-label={label} className="flex h-[34px] p-0.5 gap-0.5 rounded-control bg-surface-raised border border-line">
       {options.map(([v, l]) => (
@@ -108,8 +108,9 @@ export function Seg<T extends string | number>({ value, options, onChange, label
           type="button"
           role="radio"
           aria-checked={value === v}
+          disabled={disabled.includes(v)}
           onClick={() => onChange(v)}
-          className={`flex-1 rounded-[4px] text-caption whitespace-nowrap transition-colors ${value === v ? 'bg-brand text-white font-bold' : 'text-text-secondary hover:text-text'}`}
+          className={`flex-1 rounded-[4px] text-caption whitespace-nowrap transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${value === v ? 'bg-brand text-white font-bold' : 'text-text-secondary hover:text-text'}`}
         >
           {l}
         </button>

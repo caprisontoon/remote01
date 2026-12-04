@@ -9,6 +9,7 @@ import { ToonationFeed } from './toonation';
 import { ToonaServer } from './toonaServer';
 import { ChatHub } from './chat';
 import { setupUpdater } from './updater';
+import { StreamEngine, type StreamStartOptions } from './stream';
 
 const DEV_URL = process.env.VITE_DEV_SERVER_URL;
 // 최소 창 크기: 가로는 모바일 화면 정도(400px)까지 줄일 수 있다 — 좁은 창에서는 상단 바·Dock·설정이 촘촘한 모양으로 바뀐다.
@@ -249,6 +250,7 @@ function openStudio() {
   });
   studio.on('closed', () => {
     studio = null;
+    engine.stop();
     studioLive = { state: 'off' };
     sendStudioLive();
     // 방송 중에 리모컨 창을 닫아 숨겨 둔 상태였다면 이제 앱을 끝낸다
@@ -366,6 +368,20 @@ ipcMain.on('studio:closeNow', () => {
   studio?.close();
 });
 
+// 방송 송출 엔진 (1단계: 화면 캡처 + 위젯 + 마이크 → ffmpeg → 유튜브 RTMP)
+const engine = new StreamEngine((channel, payload) => studio?.webContents.send(channel, payload));
+ipcMain.handle('stream:capabilities', () => engine.capabilities());
+ipcMain.handle('stream:start', (_e, o: StreamStartOptions) => engine.start(o));
+ipcMain.on('stream:stop', () => engine.stop());
+ipcMain.handle('stream:getState', () => engine.getState());
+ipcMain.on('stream:scene', (_e, scene: unknown) => engine.setScene(scene));
+ipcMain.handle('stream:saveKey', (_e, key: string) => engine.saveKey(key));
+ipcMain.handle('stream:clearKey', () => engine.clearKey());
+// 방송 화면 창(오프스크린) → 소리
+ipcMain.on('program:audio', (e, buf: ArrayBuffer) => engine.audio(e.sender, buf));
+ipcMain.on('program:levels', (e, levels: unknown) => engine.isProgram(e.sender) && studio?.webContents.send('stream:levels', levels));
+ipcMain.on('program:log', (e, text: string) => engine.isProgram(e.sender) && console.log(`[program] ${text}`));
+
 // 창 간 상태 동기화: 받은 메시지를 다른 모든 창에 전달
 ipcMain.on('sync:post', (e, msg: unknown) => {
   for (const w of BrowserWindow.getAllWindows()) if (w.webContents !== e.sender) w.webContents.send('sync:msg', msg);
@@ -445,6 +461,9 @@ if (!app.requestSingleInstanceLock()) {
     createMain();
     setupUpdater();
   });
-  app.on('will-quit', () => globalShortcut.unregisterAll());
+  app.on('will-quit', () => {
+    globalShortcut.unregisterAll();
+    engine.stop();
+  });
   app.on('window-all-closed', () => app.quit());
 }

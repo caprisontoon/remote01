@@ -1,5 +1,7 @@
 import { Gamepad2, Image as ImageIcon, AppWindow, Plus, Sparkles, SquareArrowOutUpRight, Video } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { capsStore, engine } from './engineClient';
+import { StreamVideo, getScreenStream } from './media';
 import { useData } from '../lib/hooks';
 import symbol64 from '../assets/brand/toonation-symbol-64.png';
 import { useStore } from '../state/store';
@@ -60,7 +62,7 @@ export function Preview() {
             className={`absolute ${src.locked ? '' : 'cursor-move'} ${highlight?.sourceIds.includes(src.id) ? 'outline-2 outline-dashed outline-offset-[3px] outline-brand-bi' : ''}`}
             style={{ left: `${src.x * 100}%`, top: `${src.y * 100}%`, width: `${src.w * 100}%`, height: `${src.h * 100}%` }}
           >
-            <SourceView src={src} />
+            <PreviewSource src={src} />
           </div>
         ) : null,
       )}
@@ -131,6 +133,15 @@ function EmptyScene() {
 
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
+/** 설치형: 화면·게임·창 캡처는 실제 화면을 작게 받아 보여 준다 (방송 화면은 숨은 창이 따로 크게 받는다) */
+function PreviewSource({ src }: { src: StudioSource }) {
+  const screens = useStore(capsStore, (s) => s.caps?.screens);
+  const id = String(src.options?.screenId ?? screens?.[0]?.id ?? '');
+  const get = useCallback(() => getScreenStream(id, 960, 15), [id]);
+  if (engine && id && (src.kind === 'display' || src.kind === 'game' || src.kind === 'window')) return <StreamVideo get={get} fallback={<SourceView src={src} />} />;
+  return <SourceView src={src} />;
+}
+
 /** 크기에 맞춰 커지는 글자: 미리보기 높이 기준 (container query 단위) */
 const cq = (px: number) => `${(px / 1080) * 100}cqh`;
 
@@ -142,7 +153,7 @@ function Label({ children }: { children: React.ReactNode }) {
   );
 }
 
-function SourceView({ src }: { src: StudioSource }) {
+export function SourceView({ src }: { src: StudioSource }) {
   const o = src.options ?? {};
   switch (src.kind) {
     case 'game':

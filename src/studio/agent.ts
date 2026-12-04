@@ -18,6 +18,7 @@ import {
   type Scene,
   type StudioState,
 } from './studioStore';
+import { engine, startEngineStream, stopEngineStream } from './engineClient';
 
 type Snapshot = Pick<StudioState, 'scenes' | 'activeSceneId' | 'mixer' | 'stream'> & { pausedAlert: boolean; usage: boolean };
 /** 적용 전 상태 (되돌리기용) */
@@ -328,6 +329,11 @@ let noticeTimer: ReturnType<typeof setTimeout> | undefined;
 
 export function startStream() {
   if (!streamReady() || studioStore.get().live.state !== 'off') return false;
+  // 설치형: 실제 송출 엔진으로 유튜브에 보낸다
+  if (engine) {
+    void startEngineStream();
+    return true;
+  }
   studioStore.set({ live: { state: 'starting' } });
   setTimeout(() => {
     studioStore.set({ live: { state: 'live', since: Date.now() } });
@@ -351,6 +357,7 @@ export function startStream() {
 }
 
 export function stopStream() {
+  if (engine) return stopEngineStream();
   studioStore.set({ live: { state: 'stopping' } });
   clearTimeout(noticeTimer);
   setTimeout(() => {

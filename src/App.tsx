@@ -1,6 +1,6 @@
 import { dataSource } from './lib/dataSource';
 import { useEffect, useState } from 'react';
-import { api, dataStore, detachedWidgetId, isStudioWindow, settingsStore } from './state/app';
+import { api, dataStore, detachedWidgetId, isProgramWindow, isStudioWindow, settingsStore } from './state/app';
 import { uiStore } from './state/ui';
 import { useStore } from './state/store';
 import { useData } from './lib/hooks';
@@ -21,6 +21,7 @@ import { listenWebWindows } from './shell/webWindows';
 import { WIDGETS } from './widgets/meta';
 import { StudioPage } from './studio/StudioPage';
 import { listenStudio } from './studio/studioWindow';
+import { ProgramOutput } from './studio/Program';
 
 const MOBILE_MAX = 768;
 
@@ -59,6 +60,12 @@ const SHORTCUT_RUN: Record<ShortcutAction, () => void> = {
 };
 
 export default function App() {
+  // 숨은 방송 화면 창: 테마·로그인 화면 없이 방송 화면만
+  if (isProgramWindow) return <ProgramOutput />;
+  return <MainApp />;
+}
+
+function MainApp() {
   useTheme();
   const mobile = useIsMobile();
   const phase = useData((d) => d.session.phase);

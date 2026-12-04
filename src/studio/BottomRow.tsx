@@ -156,7 +156,10 @@ const SEGMENTS = 30;
 export function AudioPanel() {
   const mixer = useStore(studioStore, (s) => s.mixer);
   const canAdd = useStore(studioStore, canAddChannel);
-  const [levels, setLevels] = useState<Record<string, number>>({});
+  const [mockLevels, setLevels] = useState<Record<string, number>>({});
+  // 실제 송출 중이면 방송 화면 창이 보낸 소리 크기, 아니면 흉내
+  const realLevels = useStore(studioStore, (s) => s.levels);
+  const levels = realLevels ?? mockLevels;
   useEffect(() => {
     const t = setInterval(() => {
       const next: Record<string, number> = {};
@@ -175,15 +178,16 @@ export function AudioPanel() {
       </header>
       <ul className="flex-1 min-h-0 overflow-y-auto px-3 pb-3 space-y-1.5">
         {mixer.map((c) => (
-          <Channel key={c.id} c={c} level={levels[c.id] ?? 0} />
+          <Channel key={c.id} c={c} level={levels[c.id] ?? 0} real={!!realLevels} />
         ))}
       </ul>
     </section>
   );
 }
 
-function Channel({ c, level }: { c: AudioChannel; level: number }) {
-  const on = c.muted ? 0 : Math.round(level * (c.volume / 100) * SEGMENTS);
+/** real: 실제 소리 크기(볼륨이 이미 적용됨). 아니면 흉내 값에 볼륨을 곱한다 */
+function Channel({ c, level, real }: { c: AudioChannel; level: number; real: boolean }) {
+  const on = c.muted ? 0 : Math.round(level * (real ? 1 : c.volume / 100) * SEGMENTS);
   const Icon = c.kind === 'mic' ? (c.muted ? MicOff : Mic) : c.muted ? VolumeX : Volume2;
   return (
     <li className="flex items-center gap-2.5 rounded-[8px] bg-surface-raised px-2 py-2">

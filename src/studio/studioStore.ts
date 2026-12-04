@@ -47,7 +47,10 @@ export interface StreamSettings {
   resolution: '1920x1080' | '1280x720';
   fps: 30 | 60;
   bitrate: number;
-  encoder: 'nvenc' | 'x264' | 'qsv' | 'amf';
+  /** auto = 이 PC에서 되는 하드웨어 인코더를 자동으로 (인텔 QuickSync → NVIDIA → AMD → 소프트웨어) */
+  encoder: 'auto' | 'nvenc' | 'x264' | 'qsv' | 'amf';
+  /** 설치형: 스트림 키가 이 PC에 암호화 저장돼 있음 (키 자체는 화면 상태에 두지 않는다) */
+  keySaved?: boolean;
   title: string;
   privacy: 'public' | 'unlisted' | 'private';
 }
@@ -120,7 +123,12 @@ export interface StudioState {
   /** 소스 추가 메뉴 열림 */
   addMenuOpen: boolean;
   live: LiveState;
-  stats: { fps: number; kbps: number; cpu: number; dropped: number };
+  /** 송출 상태 수치. encoder·speed는 실제 송출(설치형)일 때 */
+  stats: { fps: number; kbps: number; cpu: number; dropped: number; encoder?: string; speed?: number };
+  /** 실제 송출 오류 (상단에 안내) */
+  engineError: string | null;
+  /** 실제 송출 중 채널별 소리 크기 0~1 (오디오 미터) */
+  levels: Record<string, number> | null;
   mixer: AudioChannel[];
   stream: StreamSettings;
   panel: 'sources' | 'agent';
@@ -218,10 +226,11 @@ export const studioStore = createStore<StudioState>({
     method: 'key',
     channel: '',
     server: 'rtmp://a.rtmp.youtube.com/live2',
-    resolution: '1920x1080',
-    fps: 60,
-    bitrate: 9000,
-    encoder: 'nvenc',
+    // 노트북 기준 기본값: 720p 30fps (유튜브 권장 1,500~4,000kbps), 인코더 자동
+    resolution: '1280x720',
+    fps: 30,
+    bitrate: 4000,
+    encoder: 'auto',
     title: '',
     privacy: 'public',
     ...saved.stream,
@@ -240,6 +249,8 @@ export const studioStore = createStore<StudioState>({
   highlight: null,
   notice: null,
   checksRun: false,
+  engineError: null,
+  levels: null,
 });
 
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
@@ -362,7 +373,7 @@ export const canAddChannel = (s: StudioState) => EXTRA_CHANNELS.some((c) => !s.m
 
 export const micChannel = (s = studioStore.get()) => s.mixer.find((c) => c.kind === 'mic') ?? s.mixer[0];
 
-export const streamReady = (s = studioStore.get().stream) => (s.method === 'account' ? !!s.channel : s.key.trim().length >= 8);
+export const streamReady = (s = studioStore.get().stream) => (s.method === 'account' ? !!s.channel : s.key.trim().length >= 8 || !!s.keySaved);
 
 /** 유튜브 권장 비트레이트 범위 (kbps) */
 export function bitrateRange(s: Pick<StreamSettings, 'resolution' | 'fps'>): [number, number] {

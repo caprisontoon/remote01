@@ -6,6 +6,7 @@ import { Popover } from '../components/ui';
 import { Toggle } from '../components/primitives';
 import { openUrl } from '../platform';
 import { dismissNotice, focusAgent, noticeToPlan } from './agent';
+import { capsStore, engine } from './engineClient';
 import { Group, RangeField, SBtn, Seg, SrcIcon, Tag, inputCls } from './parts';
 import {
   KIND_META,
@@ -294,6 +295,7 @@ const EFFECTS: [string, string][] = [['bounce', '통통'], ['fade', '페이드']
 const THEMES: [string, string][] = [['basic', '기본'], ['bubble', '말풍선'], ['neon', '네온'], ['minimal', '미니멀']];
 
 function SourceSettings({ src }: { src: StudioSource }) {
+  const screens = useStore(capsStore, (x) => x.caps?.screens);
   const scene = useStore(studioStore, (s) => activeScene(s));
   const o = src.options ?? {};
   const set = (k: string, v: string | number | boolean) => updateSource(src.id, { options: { ...o, [k]: v } });
@@ -409,12 +411,32 @@ function SourceSettings({ src }: { src: StudioSource }) {
         {(['game', 'display', 'window', 'webcam', 'image'] as SourceKind[]).includes(src.kind) && (
           <Group title={src.kind === 'image' ? '파일' : '장치'} summary={KIND_META[src.kind].desc}>
             <Field label={src.kind === 'webcam' ? '카메라' : src.kind === 'image' ? '이미지 파일' : '캡처 대상'}>
-              <select aria-label="대상" className={inputCls} defaultValue={KIND_META[src.kind].desc}>
-                <option>{KIND_META[src.kind].desc}</option>
-                <option>{src.kind === 'webcam' ? 'OBS Virtual Camera' : src.kind === 'image' ? '파일 선택…' : '모니터 2 · 1920×1080'}</option>
-              </select>
+              {screens?.length && (src.kind === 'display' || src.kind === 'game' || src.kind === 'window') ? (
+                <select aria-label="대상" className={inputCls} value={String(o.screenId ?? screens[0].id)} onChange={(e) => set('screenId', e.target.value)}>
+                  {screens.map((x) => (
+                    <option key={x.id} value={x.id}>
+                      {x.name}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <select aria-label="대상" className={inputCls} defaultValue={KIND_META[src.kind].desc}>
+                  <option>{src.kind === 'webcam' && engine ? '기본 카메라' : KIND_META[src.kind].desc}</option>
+                  {!engine && <option>{src.kind === 'webcam' ? 'OBS Virtual Camera' : src.kind === 'image' ? '파일 선택…' : '모니터 2 · 1920×1080'}</option>}
+                </select>
+              )}
             </Field>
-            <p className="text-micro text-text-tertiary">목업: 실제 장치 목록은 송출 엔진을 붙일 때 연결돼요.</p>
+            <p className="text-micro text-text-tertiary">
+              {!engine
+                ? '목업: 실제 장치 목록은 송출 엔진을 붙일 때 연결돼요.'
+                : src.kind === 'game' || src.kind === 'window'
+                  ? '1단계에서는 게임·창 캡처도 고른 모니터 화면 전체를 보내요. (게임만 따로 잡는 기능은 다음 단계)'
+                  : src.kind === 'image'
+                    ? '이미지 파일 고르기는 다음 단계예요.'
+                    : src.kind === 'webcam'
+                      ? '방송에는 기본 카메라가 나가요. 미리보기에는 카메라를 띄우지 않아요.'
+                      : '방송에 이 모니터 화면이 나가요.'}
+            </p>
           </Group>
         )}
 

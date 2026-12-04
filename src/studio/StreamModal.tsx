@@ -6,6 +6,7 @@ import { DROPPED_WARN, stopStream } from './agent';
 import { SBtn, Seg, Tag, inputCls } from './parts';
 import { bitrateRange, resLabel, studioStore, type StreamSettings } from './studioStore';
 import { desktop } from '../platform';
+import { capsStore, engine } from './engineClient';
 import { useNow } from '../lib/hooks';
 
 const SERVERS: [string, string][] = [
@@ -14,10 +15,11 @@ const SERVERS: [string, string][] = [
   ['rtmps://a.rtmps.youtube.com:443/live2', '보안 RTMPS'],
 ];
 const ENCODERS: [StreamSettings['encoder'], string][] = [
+  ['auto', '자동 (추천)'],
   ['nvenc', 'NVIDIA NVENC (하드웨어)'],
   ['qsv', 'Intel QuickSync (하드웨어)'],
   ['amf', 'AMD AMF (하드웨어)'],
-  ['x264', 'x264 (CPU)'],
+  ['x264', '소프트웨어 (CPU)'],
 ];
 /** 목업: 계정 연결 시 보여 줄 채널 */
 const MOCK_CHANNEL = { name: '피곤한고양이 TV', handle: '@tired_cat' };
@@ -46,9 +48,25 @@ export function StreamSettingsModal({ onClose }: { onClose: () => void }) {
   const inRange = f.bitrate >= lo && f.bitrate <= hi;
   const server = SERVERS.find((x) => x[0] === f.server) ?? SERVERS[0];
   const label = 'block text-caption font-semibold text-text-secondary mb-1.5';
-  const save = () => {
-    studioStore.set({ stream: f });
+  const caps = useStore(capsStore, (x) => x.caps);
+  const loading = useStore(capsStore, (x) => x.loading);
+  const real = !!engine;
+  const [keyError, setKeyError] = useState<string | null>(null);
+  const save = async () => {
+    let next = f;
+    // 설치형: 스트림 키는 이 PC에 암호화해 저장하고 화면 상태에는 두지 않는다
+    if (real && f.method === 'key' && f.key.trim()) {
+      if (f.key.trim().length < 8) return setKeyError('스트림 키가 너무 짧습니다.');
+      await engine!.saveKey(f.key.trim());
+      next = { ...f, key: '', keySaved: true };
+    }
+    studioStore.set({ stream: next });
     onClose();
+  };
+  const clearKey = async () => {
+    await engine?.clearKey();
+    setF((x) => ({ ...x, key: '', keySaved: false }));
+    studioStore.set((s) => ({ stream: { ...s.stream, key: '', keySaved: false } }));
   };
   return (
     <Shell width="max-w-[760px]" onClose={onClose} label="송출 설정">
@@ -90,11 +108,13 @@ export function StreamSettingsModal({ onClose }: { onClose: () => void }) {
                   key={m}
                   role="radio"
                   aria-checked={f.method === m}
+                  // 설치형 1단계는 스트림 키로만 송출한다 (계정 연결은 다음 단계)
+                  disabled={real && m === 'account'}
                   onClick={() => set('method', m)}
-                  className={`text-left rounded-[8px] border px-3 py-2.5 ${f.method === m ? 'bg-brand-tint border-live' : 'bg-surface-raised border-line hover:border-line-control'}`}
+                  className={`text-left rounded-[8px] border px-3 py-2.5 disabled:opacity-50 disabled:cursor-not-allowed ${f.method === m ? 'bg-brand-tint border-live' : 'bg-surface-raised border-line hover:border-line-control'}`}
                 >
                   <span className="flex items-center gap-1.5 text-body font-bold text-text">
-                    {icon} {t} {rec && <Tag tone="success">추천</Tag>}
+                    {icon} {t} {real && m === 'account' ? <Tag tone="muted">다음 단계</Tag> : rec && <Tag tone="success">추천</Tag>}
                   </span>
                   <span className="block mt-0.5 text-micro text-text-secondary">{d}</span>
                 </button>
@@ -124,11 +144,28 @@ export function StreamSettingsModal({ onClose }: { onClose: () => void }) {
               <div>
                 <span className={label}>스트림 키</span>
                 <div className="flex gap-2">
-                  <input aria-label="스트림 키" className={`${inputCls} flex-1 font-num`} type={showKey ? 'text' : 'password'} autoComplete="off" value={f.key} onChange={(e) => set('key', e.target.value)} placeholder="xxxx-xxxx-xxxx-xxxx-xxxx" />
+                  <input
+                    aria-label="스트림 키"
+                    className={`${inputCls} flex-1 font-num`}
+                    type={showKey ? 'text' : 'password'}
+                    autoComplete="off"
+                    value={f.key}
+                    onChange={(e) => {
+                      setKeyError(null);
+                      set('key', e.target.value);
+                    }}
+                    placeholder={f.keySaved ? '저장된 키 사용 중 · 바꾸려면 새 키를 넣으세요' : 'xxxx-xxxx-xxxx-xxxx-xxxx'}
+                  />
                   <SBtn variant="secondary" className="!h-9" onClick={() => setShowKey((v) => !v)}>
                     {showKey ? '가리기' : '보기'}
                   </SBtn>
+                  {real && f.keySaved && (
+                    <SBtn variant="outline" className="!h-9" onClick={() => void clearKey()}>
+                      키 지우기
+                    </SBtn>
+                  )}
                 </div>
+                {keyError && <p className="mt-1.5 text-micro text-danger-text">{keyError}</p>}
                 <p className="mt-1.5 text-micro text-text-tertiary">유튜브 스튜디오 › 라이브 스트리밍 › 스트림 키를 복사해 넣으세요. 키는 이 PC에만 저장해요.</p>
               </div>
             </>
@@ -175,6 +212,15 @@ export function StreamSettingsModal({ onClose }: { onClose: () => void }) {
 
           <div className="pt-4 border-t border-line space-y-3">
             <div className="text-body font-bold">출력</div>
+            {real && (
+              <p className={`rounded-control px-3 py-2 text-caption ${caps && !caps.available ? 'bg-danger-tint text-danger-text' : 'bg-surface-raised text-text-secondary'}`}>
+                {loading
+                  ? '이 PC의 송출 엔진·인코더를 확인하는 중…'
+                  : caps && !caps.available
+                    ? `이 PC에서는 실제 송출을 할 수 없어요: ${caps.reason ?? ''}`
+                    : `실제 송출 · 인코더 ${caps?.autoEncoder ?? '확인 중'} 사용 가능 · 1단계 송출은 30fps까지예요`}
+              </p>
+            )}
             <div className="grid grid-cols-2 gap-x-3 gap-y-3">
               <div>
                 <span className={label}>해상도</span>
@@ -193,6 +239,7 @@ export function StreamSettingsModal({ onClose }: { onClose: () => void }) {
                 <Seg
                   label="프레임"
                   value={f.fps}
+                  disabled={real && (caps?.maxFps ?? 30) < 60 ? [60] : []}
                   options={[
                     [60, '60fps'],
                     [30, '30fps'],
@@ -205,7 +252,7 @@ export function StreamSettingsModal({ onClose }: { onClose: () => void }) {
                 <select aria-label="인코더" className={inputCls} value={f.encoder} onChange={(e) => set('encoder', e.target.value as StreamSettings['encoder'])}>
                   {ENCODERS.map(([v, l]) => (
                     <option key={v} value={v}>
-                      {l}
+                      {v === 'auto' && caps?.autoEncoder ? `자동 (추천) · 이 PC: ${caps.autoEncoder}` : l}
                     </option>
                   ))}
                 </select>
@@ -237,7 +284,7 @@ export function StreamSettingsModal({ onClose }: { onClose: () => void }) {
         <SBtn variant="outline" size="lg" className="ml-auto" onClick={onClose}>
           취소
         </SBtn>
-        <SBtn variant="primary" size="lg" onClick={save}>
+        <SBtn variant="primary" size="lg" onClick={() => void save()}>
           저장
         </SBtn>
       </footer>
