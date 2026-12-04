@@ -1,8 +1,6 @@
 // 설치형(Electron) 리모컨에서만 있는 기능의 브리지. 웹 리모컨에서는 window.toona가 없다.
 import type { Donation, Shortcut, WidgetId } from './types';
 import type { LiveStatus } from './api/toonation';
-import type { EncoderChoice, EngineStats } from './studio/engineArgs';
-import type { AudioChannel, StudioSource } from './studio/studioStore';
 import type { HttpResult, LoginResult, ServerCall, ServerCommand, ServerEvent, ServerFetch, ServerInfo } from './api/toonaServer';
 
 export type UpdateStatus =
@@ -29,37 +27,6 @@ export interface DragPoint {
   clientY: number;
 }
 
-export interface StreamCapabilities {
-  available: boolean;
-  reason?: string;
-  /** 자동으로 고른 인코더 이름 (예: Intel QuickSync) */
-  autoEncoder: string | null;
-  maxFps: number;
-  keySaved: boolean;
-  screens: { id: string; name: string }[];
-}
-export interface StreamStartOptions {
-  server: string;
-  key?: string;
-  width: number;
-  height: number;
-  fps: number;
-  bitrate: number;
-  encoder: EncoderChoice;
-  scene: ProgramScene;
-}
-export type EngineState = { state: 'off' | 'starting' | 'live' | 'stopping'; encoder?: string; error?: string };
-/** 방송 화면 창이 그릴 장면 (스튜디오 → 메인 → 방송 화면 창) */
-export interface ProgramScene {
-  sources: StudioSource[];
-  mixer: AudioChannel[];
-  /** 화면 캡처에 쓸 화면 id (desktopCapturer) */
-  screenId: string | null;
-}
-
-/** 방송 스튜디오 송출 상태 (창 사이에 공유) */
-export type StudioLive = { state: 'off' | 'starting' | 'live' | 'stopping'; since?: number };
-
 export interface DesktopBridge {
   platform: string;
   window: {
@@ -85,43 +52,6 @@ export interface DesktopBridge {
     /** 메인 창: 독립창이 메인 창 위를 지나가는 중 (null = 벗어남) */
     onDragOver(cb: (p: DragPoint | null) => void): () => void;
     onDrop(cb: (p: DragPoint) => void): () => void;
-  };
-  /** 방송 스튜디오 창 (electron/main.ts) */
-  studio?: {
-    /** 스튜디오 창 열기 (이미 있으면 앞으로) */
-    open(): void;
-    /** 리모컨 창을 앞으로 (widget: 그 위젯을 강조) */
-    showRemote(widget?: string): void;
-    /** 스튜디오 창 → 메인 프로세스: 송출 상태 */
-    setLive(live: StudioLive): void;
-    getLive(): Promise<StudioLive>;
-    /** 리모컨 창: 스튜디오 송출 상태가 바뀜 */
-    onLive(cb: (live: StudioLive) => void): () => void;
-    /** 스튜디오 창: 방송 중에 창을 닫으려 함 → 확인 모달 */
-    onConfirmClose(cb: () => void): () => void;
-    /** 확인 뒤 스튜디오 창 닫기 */
-    closeNow(): void;
-    onFocusWidget(cb: (id: string) => void): () => void;
-  };
-  /** 방송 송출 엔진 (electron/stream.ts) — 스튜디오 창에서 쓴다 */
-  stream?: {
-    capabilities(): Promise<StreamCapabilities>;
-    start(o: StreamStartOptions): Promise<{ ok: true } | { ok: false; error: string }>;
-    stop(): void;
-    getState(): Promise<EngineState>;
-    scene(scene: ProgramScene): void;
-    saveKey(key: string): Promise<void>;
-    clearKey(): Promise<void>;
-    onState(cb: (s: EngineState) => void): () => void;
-    onStats(cb: (s: EngineStats) => void): () => void;
-    onLevels(cb: (l: Record<string, number>) => void): () => void;
-  };
-  /** 숨은 방송 화면 창(#/program) 전용 */
-  program?: {
-    onScene(cb: (p: { scene: ProgramScene; width: number; height: number }) => void): () => void;
-    audio(buf: ArrayBuffer): void;
-    levels(l: Record<string, number>): void;
-    log(text: string): void;
   };
   sync: {
     post(msg: unknown): void;

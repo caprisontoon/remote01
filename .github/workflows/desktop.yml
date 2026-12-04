@@ -38,8 +38,6 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      # 방송 스튜디오 송출 엔진(ffmpeg, LGPL)을 설치 파일에 넣는다
-      - run: npm run fetch:ffmpeg
       - run: npm run dist:win
       - uses: actions/upload-artifact@v5
         with:

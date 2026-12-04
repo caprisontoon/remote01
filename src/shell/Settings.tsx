@@ -255,7 +255,7 @@ export function UpdateSettings() {
         </div>
       )}
       <p className="mt-4 rounded-card border border-line bg-surface-raised px-3 py-2.5 text-caption text-text-secondary">
-        {desktop ? '방송 스튜디오에서 방송 중에는 업데이트를 설치하지 않아요. ' : ''}새 버전은{' '}
+        새 버전은{' '}
         <button className="text-link font-semibold inline-flex items-center gap-0.5 hover:underline" onClick={() => openUrl(RELEASES_URL)}>
           GitHub 릴리스 <ExternalLink size={11} />
         </button>

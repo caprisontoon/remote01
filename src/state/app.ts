@@ -23,11 +23,7 @@ export const detachedWidgetId = (() => {
   const m = /^#\/widget\/(\w+)/.exec(location.hash);
   return m ? m[1] : null;
 })();
-/** 방송 스튜디오 창 (#/studio): 위젯 독립창처럼 리모컨 창에서 데이터를 받는다 */
-export const isStudioWindow = typeof location !== 'undefined' && location.hash.startsWith('#/studio');
-/** 숨은 방송 화면 창 (#/program, 송출 엔진이 띄움): 데이터만 받아 방송 화면을 그린다 */
-export const isProgramWindow = typeof location !== 'undefined' && location.hash.startsWith('#/program');
-export const role: 'leader' | 'follower' = detachedWidgetId || isStudioWindow || isProgramWindow ? 'follower' : 'leader';
+export const role: 'leader' | 'follower' = detachedWidgetId ? 'follower' : 'leader';
 
 function load<T>(key: string, fallback: T): T {
   try {

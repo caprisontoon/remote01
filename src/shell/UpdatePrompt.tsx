@@ -58,8 +58,8 @@ export function UpdatePrompt() {
         {s.state === 'error' && (
           <>
             <p className="text-[0.9375rem] font-semibold">업데이트하지 못했습니다.</p>
-            <p className="mt-1.5 text-body text-text-secondary break-all">{s.message.includes('방송') ? s.message : '인터넷 연결을 확인하고 다시 시도해 주세요.'}</p>
-            {!s.message.includes('방송') && <p className="mt-1 text-caption text-text-tertiary break-all">{s.message}</p>}
+            <p className="mt-1.5 text-body text-text-secondary">인터넷 연결을 확인하고 다시 시도해 주세요.</p>
+            <p className="mt-1 text-caption text-text-tertiary break-all">{s.message}</p>
             <div className="mt-5 flex justify-end gap-2">
               <Button variant="secondary" onClick={() => void desktop!.updates.dismiss()}>닫기</Button>
               <Button onClick={() => void desktop!.updates.download()}>다시 시도</Button>

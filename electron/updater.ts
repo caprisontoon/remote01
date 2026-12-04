@@ -1,7 +1,7 @@
 // 자동 업데이트: GitHub 릴리스(caprisontoon/remote01)의 latest.yml을 보고 새 버전이 있으면 화면에 알린다.
 // 사용자가 [업데이트]를 누르면 받아서 조용히 설치하고 다시 실행한다. 설치 파일·latest.yml은 .github/workflows/release.yml이 올린다.
 // 설치된 앱(app.isPackaged)에서만 확인한다. 개발 실행(npm run dev:desktop)에서는 확인하지 않는다.
-// 설정 > 업데이트: 지금 확인, 자동으로 확인(켤 때) 켜기/끄기. 방송 스튜디오가 방송 중이면 설치하지 않는다.
+// 설정 > 업데이트: 지금 확인, 자동으로 확인(켤 때) 켜기/끄기.
 import { BrowserWindow, app, ipcMain } from 'electron';
 import { autoUpdater } from 'electron-updater';
 import fs from 'node:fs';
@@ -46,7 +46,7 @@ const friendly = (e: unknown) => {
   return m.slice(0, 200);
 };
 
-/** busy: 지금 업데이트를 설치하면 안 되는 이유 (예: 방송 스튜디오가 방송 중). 없으면 null */
+/** busy: 지금 업데이트를 설치하면 안 되는 이유가 있으면 그 문구 (없으면 null) */
 export function setupUpdater(busy: () => string | null = () => null) {
   // 받을지는 사용자가 정한다 (알림창·설정에서 [업데이트])
   autoUpdater.autoDownload = false;
