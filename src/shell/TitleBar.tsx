@@ -1,4 +1,4 @@
-import { Bell, Copy, Minus, Pin, Settings, Square, X } from 'lucide-react';
+import { Bell, Copy, Megaphone, Minus, Pin, Settings, Square, X } from 'lucide-react';
 import { useCallback, useState } from 'react';
 import { api } from '../state/app';
 import { uiStore } from '../state/ui';
@@ -115,18 +115,31 @@ export function AlarmButton({ align = 'right' }: { align?: 'right' | 'left' }) {
             <span className="text-title-widget">{t('알림')}</span>
             <button onClick={() => api.readAllAlarms()} className="text-body font-semibold text-link disabled:text-text-tertiary" disabled={unread === 0}>{t('모두 읽음')}</button>
           </div>
+          {/* 알림 목록 (p13 ②): 누르면 읽음 + 고객센터의 해당 글을 새 창으로 */}
           <ul className="max-h-80 overflow-auto">
-            {alarms.map((a) => (
-              <li key={a.id} className="border-b border-line-subtle last:border-b-0">
-                <button
-                  onClick={() => { api.readAlarm(a.id); openUrl(a.url); }}
-                  className={`w-full flex flex-col gap-0.5 px-4 py-2.5 text-left ${a.read ? 'bg-surface hover:bg-surface-sunken' : 'bg-brand-tint hover:brightness-110'}`}
-                >
-                  <span className={`text-body ${a.read ? 'text-text-secondary' : 'font-bold text-text'}`}>{a.title}</span>
-                  <span className="text-caption text-text-tertiary">{relativeTime(a.createdAt, now)}</span>
-                </button>
-              </li>
-            ))}
+            {alarms.length === 0 && <li className="px-4 py-8 text-center text-caption text-text-tertiary">{t('알림이 없습니다.')}</li>}
+            {alarms.map((a) => {
+              const settle = /^\s*\[정산\]/.test(a.title);
+              return (
+                <li key={a.id} className="border-b border-line-subtle last:border-b-0">
+                  <button
+                    onClick={() => {
+                      api.readAlarm(a.id);
+                      if (a.url) openUrl(a.url);
+                    }}
+                    className={`w-full flex items-start gap-3 px-4 py-2.5 text-left ${a.read ? 'bg-surface hover:bg-surface-sunken' : 'bg-brand-tint hover:brightness-110'}`}
+                  >
+                    <span aria-hidden className={`mt-0.5 shrink-0 w-7 h-7 rounded-full flex items-center justify-center text-white ${settle ? 'bg-danger' : 'bg-brand'}`}>
+                      {settle ? <span className="text-[0.8125rem] font-extrabold leading-none">C</span> : <Megaphone size={14} />}
+                    </span>
+                    <span className="min-w-0 flex flex-col gap-0.5">
+                      <span className={`text-body line-clamp-2 ${a.read ? 'text-text-secondary' : 'font-bold text-text'}`}>{a.title}</span>
+                      <span className="text-caption text-text-tertiary tabular-nums" title={relativeTime(a.createdAt, now)}>{a.createdAt ? ymd(a.createdAt) : ''}</span>
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
           </ul>
         </div>
       )}
@@ -148,3 +161,10 @@ function LiveBadge() {
   );
 }
 
+
+/** 2024-02-08 (p13 알림 목록 날짜) */
+function ymd(ms: number) {
+  const d = new Date(ms);
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}

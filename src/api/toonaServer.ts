@@ -550,3 +550,45 @@ export interface ServerCall {
 
 export type LoginResult = { ok: true } | { ok: false; error: string };
 
+
+// ------------------------------------------------------------------ 공지 (GET /service/notice, 기존 앱 RequestNotice)
+
+export interface ServerNotice {
+  id: string;
+  title: string;
+  url: string;
+  createdAt: number;
+}
+
+/**
+ * GET /service/notice → 공지 목록. 기존 앱은 응답(배열)의 첫 항목 {time, date, title, link}을 상단(하단 바) 공지로 보여 주고
+ * 누르면 link를 열었다. 리모컨은 첫 항목을 상단 공지로, 전체를 알림(종) 목록으로 쓴다.
+ */
+export function noticesFrom(body: unknown, host: string): ServerNotice[] {
+  const b = body as { list?: unknown; data?: unknown; notice?: unknown } | null;
+  const list = Array.isArray(body) ? body : Array.isArray(b?.list) ? b.list : Array.isArray(b?.data) ? b.data : Array.isArray(b?.notice) ? b.notice : [];
+  const base = host.replace(/\/$/, '');
+  return (list as unknown[])
+    .filter((x): x is Record<string, unknown> => !!x && typeof x === 'object')
+    .map((n) => {
+      const title = decodeText(n.title ?? n.text ?? n.subject).trim();
+      const raw = str(n.link) ?? str(n.url) ?? '';
+      const url = raw.startsWith('/') ? `${base}${raw}` : raw;
+      const createdAt = noticeTime(n.time, n.date);
+      return { id: `${str(n.idx) ?? str(n.id) ?? ''}|${createdAt}|${title}`, title, url, createdAt };
+    })
+    .filter((n) => n.title);
+}
+
+/** time: 틱·밀리초·초 중 하나, 없으면 date('YYYY-MM-DD') */
+function noticeTime(time: unknown, date: unknown): number {
+  const t = typeof time === 'string' && /^\d+$/.test(time) ? Number(time) : typeof time === 'number' ? time : NaN;
+  if (Number.isFinite(t) && t > 0) {
+    if (t > 1e16) return tickToMs(String(time));
+    if (t > 1e11) return t;
+    return t * 1000;
+  }
+  const d = str(date) ?? (typeof time === 'string' ? time : undefined);
+  const ms = d ? Date.parse(/^\d{4}-\d{2}-\d{2}$/.test(d) ? `${d}T00:00:00` : d.replace(' ', 'T')) : NaN;
+  return Number.isFinite(ms) ? ms : 0;
+}

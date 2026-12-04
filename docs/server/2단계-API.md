@@ -104,6 +104,13 @@
   - 리모컨 설정의 `advertise_autoplay`, 웹소켓 remote 473
 - **웹소켓:** 475 `content.toonad` 추가, 474 `content.{hash,state}` 제거, 463 `content.toonad` 재생 기록
 
+## 공지 · 알림(종) (2.12.0)
+- `GET /service/notice` (로그인 없이도 됨) → 배열 `[{time, date, title, link}]` (기존 앱 RequestNotice, 응답 그대로 noticeData)
+  - 기존 앱: 첫 항목 제목을 하단 바 공지로, 누르면 link를 연다
+  - 리모컨: 첫 항목 = 상단 공지 바, 전체 = 알림(종) 목록(누르면 link, 고객센터). 읽음은 이 PC에 저장(`toona.readNotices`), 10분마다 다시 받는다
+  - time은 틱·밀리초·초 어느 것이든 읽고, 없으면 date를 쓴다 (실제 형식 미확인)
+- 관리자 배너: `GET /dapi/service/banner/get/list?area_name=streamer_controller(_eng)` → `{code, data:{그룹:[{image_path, banner_link}]}}` — 기존 앱은 시작할 때 배너 이미지 팝업에 썼다 (리모컨 미연동)
+
 ## 벽지 (2.11.0부터 연동 — 자세한 내용은 `docs/server/벽지.md`)
 - 보드: `GET /dapi/streamer/get/wallpapers/{hash}` → `{code, message:"<JSON>"}`
 - 저장: `POST /dapi/streamer/wallpaper/update/{hash}` 폼 `data=<JSON {board_idx, disabled, wallpapers, add_wallpapers}>`

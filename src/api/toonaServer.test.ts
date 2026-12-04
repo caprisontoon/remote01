@@ -18,6 +18,7 @@ import {
   socketToDonation,
   socketUrl,
   tickToMs,
+  noticesFrom,
   wallImageOf,
 } from './toonaServer';
 
@@ -156,5 +157,23 @@ describe('벽지 카드 이미지 (wallImageOf)', () => {
   it('이미지 정보가 없으면 없음', () => {
     expect(wallImageOf({ code: 1, image: null }, 100)?.extraImage).toBeUndefined();
     expect(wallImageOf(null, 100)).toBeUndefined();
+  });
+});
+
+describe('공지 (GET /service/notice)', () => {
+  it('배열 [{time, date, title, link}] → 공지 목록', () => {
+    const list = noticesFrom([
+      { time: 1767225600, date: '2026-01-01', title: '[점검] 1월 2일 임시 점검 안내', link: 'https://help.toon.at/hc/ko/articles/1' },
+      { date: '2025-12-30', title: '[정산] 정산 신청 마감 3일전 입니다.', link: '/notice/2' },
+      { title: '' },
+    ], 'https://dev.toon.at');
+    expect(list).toHaveLength(2);
+    expect(list[0]).toMatchObject({ title: '[점검] 1월 2일 임시 점검 안내', url: 'https://help.toon.at/hc/ko/articles/1', createdAt: 1767225600000 });
+    expect(list[1].url).toBe('https://dev.toon.at/notice/2');
+    expect(list[1].createdAt).toBe(new Date('2025-12-30T00:00:00').getTime());
+  });
+  it('{list:[…]} 모양도 읽는다, 아니면 빈 목록', () => {
+    expect(noticesFrom({ list: [{ title: 'a', link: 'x' }] }, 'https://toon.at')).toHaveLength(1);
+    expect(noticesFrom(null, 'https://toon.at')).toEqual([]);
   });
 });

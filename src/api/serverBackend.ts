@@ -2,7 +2,7 @@
 // 1단계: 로그인, 후원 리스트(알림 목록 + 실시간), 퀵 제어, 다시 재생, 차단, 볼륨, 후원 사용, 알림 설정, 영상 설정,
 //        다른 기기·크리에이터 페이지에서 바뀐 설정 받기.
 // 2단계: 대기 중인 후원(퀘스트·럭키박스·플레이·영상 수락), 투표, 크루 후원, 뽑기(기록·완료·검색·잔여), 투네애드.
-// 채팅·알림(종) 목록은 아직 목업 동작을 쓴다.
+// 공지·알림(종) 목록은 기존 앱과 같이 /service/notice로 받는다.
 import { MockBackend } from './mock';
 import type { DesktopBridge } from '../platform';
 import type { RemoteData } from '../state/data';
@@ -55,6 +55,7 @@ import {
   decodeReplayData,
   configToState,
   isProductionHost,
+  noticesFrom,
   remotePacketToState,
   socketToDonation,
   type ServerCall,
@@ -146,6 +147,7 @@ export class ServerBackend extends MockBackend {
   private leave(message?: string) {
     void this.srv.chatStop();
     closeWallpaperWindow();
+    clearInterval(this.noticeTimer);
     this.stop();
     clearInterval(this.crewTimer);
     clearTimeout(this.voteSync);
@@ -164,7 +166,7 @@ export class ServerBackend extends MockBackend {
       session: { ...s.session, phase: 'ready', user: { nickname: this.info?.linktag || '투네이션 계정', loginMethod: `${host} · ${how}` }, showAd: false },
       notice: prod
         ? { text: `[운영 서버] ${host}에 연결되었습니다. 일시정지·볼륨·후원 사용 등 조작이 실제 방송에 바로 반영됩니다.` }
-        : { text: `투네이션 서버(${host})에 연결되었습니다. 채팅·알림 목록을 뺀 위젯이 실제 데이터로 동작합니다.` },
+        : { text: `투네이션 서버(${host})에 연결되었습니다. 공지를 받는 중입니다.` },
       // 가상 데이터는 비우고 서버에서 받는다
       donations: [],
       pending: [],
@@ -215,6 +217,7 @@ export class ServerBackend extends MockBackend {
       if (data && 'painting_autoplay' in data) this.set({ drawingAutoplay: !!data.painting_autoplay });
     }
     else this.toast(`리모컨 설정을 받지 못했습니다: ${errText(conf.reason)}`, 'error', 5000);
+    void this.loadNotices();
     void this.loadVote();
     void this.loadPending();
     void this.loadDraw();
@@ -457,6 +460,42 @@ export class ServerBackend extends MockBackend {
   }
   private fail(what: string, e: unknown) {
     this.toast(`${what}: ${errText(e)}`, 'error', 4000);
+  }
+
+  // ------------------------------------------------------------------ 공지 · 알림(종)
+
+  /** 읽은 공지 (이 PC에 저장해 다시 켜도 유지) */
+  private readNotices = loadReadNotices();
+  private noticeTimer?: ReturnType<typeof setInterval>;
+
+  /** 기존 앱과 같이 GET /service/notice. 첫 공지 = 상단 공지, 전체 = 알림 목록. 10분마다 다시 받는다 */
+  private async loadNotices() {
+    clearInterval(this.noticeTimer);
+    this.noticeTimer = setInterval(() => void this.loadNotices(), 10 * 60_000);
+    try {
+      const r = await this.srv.fetch('notice');
+      if (r.status >= 400) return;
+      const list = noticesFrom(r.body, this.info?.host ?? 'https://toon.at');
+      if (!list.length) return;
+      const top = list[0];
+      this.set({
+        notice: { text: top.title, url: top.url || undefined },
+        alarms: list.map((n) => ({ id: n.id, title: n.title, url: n.url, createdAt: n.createdAt, read: this.readNotices.has(n.id) })),
+      });
+    } catch {
+      /* 공지가 없어도 리모컨은 쓴다 (연결 안내를 그대로 둔다) */
+    }
+  }
+
+  readAlarm(id: string) {
+    this.readNotices.add(id);
+    saveReadNotices(this.readNotices);
+    super.readAlarm(id);
+  }
+  readAllAlarms() {
+    for (const a of this.d.alarms) this.readNotices.add(a.id);
+    saveReadNotices(this.readNotices);
+    super.readAllAlarms();
   }
 
   // ------------------------------------------------------------------ 벽지 (기존 앱 벽지 관리창과 같은 요청)
@@ -1130,3 +1169,21 @@ const serverText = (b: unknown) => {
   if (o && typeof o === 'object') return `${o.code !== undefined ? `code ${String(o.code)} ` : ''}${typeof o.message === 'string' ? o.message.slice(0, 80) : ''}`.trim() || '알 수 없는 응답';
   return typeof b === 'string' ? b.slice(0, 80) : '응답 없음';
 };
+
+const READ_NOTICES_KEY = 'toona.readNotices';
+function loadReadNotices(): Set<string> {
+  try {
+    const v = JSON.parse(localStorage.getItem(READ_NOTICES_KEY) ?? '[]');
+    return new Set(Array.isArray(v) ? v.map(String) : []);
+  } catch {
+    return new Set();
+  }
+}
+function saveReadNotices(s: Set<string>) {
+  try {
+    // 오래된 것부터 버려 크기를 제한한다
+    localStorage.setItem(READ_NOTICES_KEY, JSON.stringify([...s].slice(-300)));
+  } catch {
+    /* 저장 실패는 무시 */
+  }
+}
