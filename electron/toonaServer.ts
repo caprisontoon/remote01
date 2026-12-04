@@ -1,7 +1,7 @@
 // 투네이션 서버(기본: 개발 서버 https://dev.toon.at) 연동 — 설치형 메인 프로세스.
 // 기존 설치형 리모컨과 같은 방식으로 통신한다 (브라우저 CORS 제약이 없는 메인 프로세스에서 호출).
 //  - 로그인: 투네이션 웹 로그인 창(캡차·SNS는 웹페이지가 처리) → 쿠키로 /service/login/session → 알림창 해시
-//           또는 API 키 로그인(/dapi/fetch/streamingapp/v3/{key})
+//           또는 웹 리모컨 주소(/widget/controller/{hash})
 //  - 요청: 알림 목록·리모컨 설정 받기, 일시정지·건너뛰기·볼륨·켜기/끄기 명령 보내기
 //  - 실시간: wss://…/base64({auth: 해시, service:"alertcontroller"}), 12초마다 #ping
 //  - 연동 기록: 요청·응답·웹소켓 메시지를 최근 400개까지 보관하고, 비밀값을 가려 파일로 내보낸다
@@ -18,7 +18,6 @@ import {
   findSocketBase,
   maskSecrets,
   channelsFrom,
-  parseApiKeyLogin,
   parseControllerUrl,
   parseLoginSession,
   socketUrl,
@@ -33,6 +32,22 @@ import {
 } from '../src/api/toonaServer';
 
 const PARTITION = 'persist:toona-server';
+/** 로그인 직후 세션 확인: 바로 한 번, 그 뒤 잠깐씩 기다리며 다시 (모두 약 11초) */
+/** 기록용: 응답 모양만 (값은 남기지 않는다) */
+function describeBody(b: unknown): string {
+  if (b === null || b === undefined) return '빈 응답';
+  if (typeof b === 'string') return `페이지 ${b.length}자`;
+  if (typeof b === 'object') return `JSON 키: ${Object.keys(b as object).slice(0, 12).join(', ') || '(없음)'}`;
+  return typeof b;
+}
+/** 서버가 보낸 안내 문구가 있으면 꺼낸다 */
+function serverMessage(b: unknown): string {
+  if (!b || typeof b !== 'object') return '';
+  const r = b as Record<string, unknown>;
+  const m = [r.message, r.msg, r.error, r.reason].find((x) => typeof x === 'string' && x.trim());
+  return typeof m === 'string' ? m.trim().slice(0, 120) : '';
+}
+const SESSION_RETRY_MS = [0, 400, 700, 1200, 2000, 3000, 4000];
 const PING_MS = 12_000;
 const RECONNECT_MS = 10_000;
 const LOG_MAX = 400;
@@ -185,7 +200,7 @@ export class ToonaServer {
 
   request(
     url: string,
-    o: { method?: 'GET' | 'POST' | 'PUT' | 'DELETE'; form?: Record<string, unknown>; json?: unknown; headers?: Record<string, string>; binary?: boolean } = {},
+    o: { method?: 'GET' | 'POST' | 'PUT' | 'DELETE'; form?: Record<string, unknown>; json?: unknown; headers?: Record<string, string>; binary?: boolean; noAuth?: boolean } = {},
   ): Promise<HttpResult & { buffer?: Buffer; fileName?: string }> {
     // 설정한 서버·통합 API 주소로만 보낸다
     if (!url.startsWith(`${this.saved.host}/`) && !url.startsWith(`${this.apiBase()}/`)) return Promise.reject(new Error(`허용되지 않은 주소: ${url}`));
@@ -195,7 +210,7 @@ export class ToonaServer {
       const req = net.request({ url, method, session: this.ses, useSessionCookies: true });
       req.setHeader('Content-Type', o.json !== undefined ? 'application/json; charset=UTF-8' : 'application/x-www-form-urlencoded; charset=UTF-8');
       req.setHeader('Accept', o.binary ? '*/*' : 'application/json, text/plain, */*');
-      if (this.sess?.jwt) req.setHeader('Authorization', `Bearer ${this.sess.jwt}`);
+      if (this.sess?.jwt && !o.noAuth) req.setHeader('Authorization', `Bearer ${this.sess.jwt}`);
       for (const [k, v] of Object.entries(o.headers ?? {})) req.setHeader(k, v);
       const timer = setTimeout(() => req.abort(), 15_000);
       req.on('response', (res) => {
@@ -351,19 +366,39 @@ export class ToonaServer {
         if (u.pathname.startsWith('/streamer/login') && u.searchParams.get('error') === '10') {
           return finish({ ok: false, error: '탈퇴 신청한 계정입니다. 투네이션 웹사이트에서 계정을 복구한 뒤 다시 로그인해 주세요.' });
         }
-        // 로그인이 끝나면 /streamer/… (대시보드 등)로 넘어간다
-        if (!u.pathname.startsWith('/streamer') || u.pathname.startsWith('/streamer/login') || checking) return;
+        // 로그인이 끝나면 /streamer/… (대시보드 등)로 넘어간다. SNS 로그인이 돌아오는 /streamer/redirect는 세션을 만드는 중이라 다음 페이지를 기다린다
+        if (!u.pathname.startsWith('/streamer') || u.pathname.startsWith('/streamer/login') || u.pathname.startsWith('/streamer/redirect') || checking) return;
         checking = true;
         this.record('info', `로그인 창 이동: ${u.origin}${u.pathname}`);
         try {
-          const r = await this.request(`${this.saved.host}${PATHS.loginSession}`);
-          const s = parseLoginSession(r.body);
-          if (s) {
-            this.saveSession(s);
-            this.record('info', `로그인 성공 (웹, linktag=${s.linktag ?? '-'})`);
-            return finish({ ok: true });
+          // 로그인 직후에는 서버가 세션을 만드는 중이라 첫 요청에 세션이 없을 수 있다 → 잠깐씩 기다리며 다시 묻는다
+          let last: HttpResult | null = null;
+          for (const wait of SESSION_RETRY_MS) {
+            if (done) return;
+            if (wait) await new Promise((r) => setTimeout(r, wait));
+            if (done) return;
+            // 새 로그인이므로 이전 세션의 토큰은 보내지 않는다 (쿠키로만 확인)
+            last = await this.request(`${this.saved.host}${PATHS.loginSession}`, { noAuth: true });
+            const s = parseLoginSession(last.body);
+            if (s) {
+              this.saveSession(s);
+              this.record('info', `로그인 성공 (웹, linktag=${s.linktag ?? '-'}, ${SESSION_RETRY_MS.indexOf(wait) + 1}번째 확인)`);
+              return finish({ ok: true });
+            }
+            // 해시가 없는 JSON이 와도 서버가 세션을 만드는 중일 수 있어 끝까지 다시 확인한다 (실제 개발 서버에서 간헐적으로 발생)
+            this.record('info', `세션 확인 ${SESSION_RETRY_MS.indexOf(wait) + 1}/${SESSION_RETRY_MS.length}: 해시 없음 (HTTP ${last.status}, ${describeBody(last.body)})`);
           }
-          finish({ ok: false, error: '로그인은 되었지만 크리에이터(알림창) 정보를 받지 못했습니다. 크리에이터 계정인지 확인해 주세요.' });
+          const isObject = !!last?.body && typeof last.body === 'object';
+          this.record('info', `세션 없음 (${u.pathname}, HTTP ${last?.status}, ${isObject ? 'JSON' : '페이지'})`);
+          if (isObject) {
+            const msg = serverMessage(last!.body);
+            return finish({ ok: false, error: `로그인은 되었지만 크리에이터(알림창) 정보를 받지 못했습니다. 크리에이터 계정인지 확인해 주세요.${msg ? ` (서버: ${msg})` : ''} 크리에이터 계정이 맞다면 다시 로그인해 주시고, 계속되면 로그인 화면 아래 [연동 기록 저장]으로 기록을 보내 주세요.` });
+          }
+          // 세션 대신 페이지가 온다 = 아직 로그인되지 않음
+          if (u.pathname.startsWith('/streamer/dashboard')) {
+            return finish({ ok: false, error: '로그인 상태를 확인하지 못했습니다. 잠시 뒤 다시 로그인해 주세요. 계속되면 로그인 화면 아래 [연동 기록 저장]으로 기록을 보내 주세요.' });
+          }
+          // 대시보드가 아닌 중간 페이지면 창을 닫지 않고 다음 이동을 기다린다
         } catch (e) {
           finish({ ok: false, error: `세션을 받지 못했습니다: ${(e as Error).message}` });
         } finally {
@@ -376,27 +411,18 @@ export class ToonaServer {
       win.webContents.on('did-fail-load', (_e, code, desc, url, isMain) => {
         if (isMain && code !== -3) {
           this.record('info', `로그인 창 불러오기 실패: ${desc} (${url})`);
-          finish({ ok: false, error: `${host.host}에 접속할 수 없습니다 (${desc}). 사내망에 연결되어 있는지 확인해 주세요.` });
+          let failed = host.host;
+          try {
+            failed = new URL(url).host || host.host;
+          } catch {
+            /* 주소를 못 읽으면 서버 주소로 안내 */
+          }
+          finish({ ok: false, error: `${failed}에 접속할 수 없습니다 (${desc}). ${failed === host.host ? '사내망에 연결되어 있는지 확인해 주세요.' : '인터넷 연결을 확인해 주세요.'}` });
         }
       });
       win.on('closed', () => finish({ ok: false, error: '로그인 창을 닫았습니다.' }));
       void win.loadURL(`${this.saved.host}${PATHS.loginPage}`);
     });
-  }
-
-  async loginWithKey(key: string): Promise<LoginResult> {
-    const k = key.trim();
-    if (!/^[A-Za-z0-9_-]{8,}$/.test(k)) return { ok: false, error: 'API 키 형식이 올바르지 않습니다.' };
-    try {
-      const r = await this.request(this.saved.host + fillPath(PATHS.apiKeyLogin, { key: k }));
-      const s = parseApiKeyLogin(r.body);
-      if (!s) return { ok: false, error: 'API 키로 로그인하지 못했습니다. 키를 확인해 주세요.' };
-      this.saveSession(s);
-      this.record('info', `로그인 성공 (API 키, linktag=${s.linktag ?? '-'})`);
-      return { ok: true };
-    } catch (e) {
-      return { ok: false, error: `${new URL(this.saved.host).host}에 접속할 수 없습니다: ${(e as Error).message}` };
-    }
   }
 
   /** 웹 리모컨 주소로 연결: 주소의 서버로 바꾸고 해시를 세션으로 쓴다. 알림 목록을 받아 보고 맞는지 확인한다 */

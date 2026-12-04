@@ -35,7 +35,7 @@
 
 ## 앱 안 로그인 (아이디·비밀번호) — 참고용, 구현하지 않음
 
-로그인은 투네이션 로그인 창(웹)·웹 리모컨 주소·API 키로 한다. 아래는 기존 앱의 흐름 기록이다.
+로그인은 투네이션 로그인 창(웹)·웹 리모컨 주소로 한다. 아래는 기존 앱의 흐름 기록이다.
 
 1. **캡차 창:** `/login/captcha?service=controller&action=login`
    - 콘솔 메시지 `[CAPTCHA_POPUP] CAPTCHA_DONE {"statusCode":200,"result":{"token":…}}`로 결과를 받는다.
@@ -56,6 +56,24 @@
 6. **탈퇴 복구:** `withdrawState === "PENDING"` → `/login/restore_account?popup=1&service=controller` 창
    - `RESTORE_INIT` / `RESTORE_REQUEST` 메시지를 주고받는다
    - 복구 요청: `POST /dapi/streamer/withdraw/revoke` JSON `{itoken, socialType}` (응답 `code === 200`)
+
+## SNS 로그인 — 참고용 (2.6.0에 넣었다가 2.7.0에서 삭제)
+
+SNS 로그인은 투네이션 로그인 창 안에서 한다. 아래는 2.6.0의 [유튜브] [치지직] [트위치] 버튼이 쓰던 기존 앱의 흐름 기록이다.
+
+1. **state 받기:** `GET /service/login/payload` → `{payload_twitch, payload_google, payload_mixer, payload_naver}` (로그인 창과 같은 쿠키 세션으로 요청)
+2. **플랫폼 로그인 페이지를 로그인 창에 연다** (리모컨 앱의 작은 창, 웹 로그인 창과 같은 세션)
+   - 트위치: `https://id.twitch.tv/oauth2/authorize?state=…&response_type=code&client_id=…&redirect_uri=…&scope=user_read+chat:read+channel_subscriptions+channel_read+moderator:read:followers`
+   - 구글(유튜브): `https://accounts.google.com/o/oauth2/v2/auth?access_type=offline&prompt=consent&response_type=code&state=…&client_id=…&redirect_uri=…&scope=email+profile+https://www.googleapis.com/auth/youtube.readonly`
+   - 네이버(치지직): `https://nid.naver.com/oauth2.0/authorize?state=…&response_type=code&client_id=…&redirect_uri=…&scope=email+profile_image`
+   - `redirect_uri` = `<서버>/streamer/redirect`
+   - 클라이언트 ID는 기존 앱에 들어 있는 공개 값을 쓴다. 운영(toon.at)과 개발 서버 값이 다르다 (2.6.0 커밋 `0b1731f`의 `snsLoginUrl`).
+3. **돌아오기:** 서버 `/streamer/redirect`가 세션을 만들고 `/streamer/…`로 넘긴다. 그다음 페이지에서 `/service/login/session` → 알림창 해시. 웹 로그인과 같다.
+   - 세션 대신 페이지(문자열)가 오면 투네이션 ID와 연결되지 않은 SNS 계정이다. "SNS 로그인은 투네이션 ID와 연결해야 로그인할 수 있습니다" 안내를 띄운다.
+   - `/streamer/login?error=10`이면 탈퇴 신청 계정이다.
+- **카카오:** 기존 앱에도 바로 가기가 없다. 그래서 투네이션 로그인 창을 연다.
+- 확인 필요: 기존 앱 문구에 "네이버는 현재 준비중입니다"가 남아 있다. 치지직(네이버) 로그인이 서버에서 열려 있는지 사내망에서 확인해야 한다.
+- 구글은 앱 안 창(임베디드 브라우저)의 로그인을 막을 수 있다. 막히면 개발팀이 정식 앱 로그인(시스템 브라우저 → 앱으로 돌아오기)을 열어 줘야 한다.
 
 ## 채팅
 - **기존 앱은 채팅을 받지 않는다.** 웹소켓 코드 131~133은 정의만 있고 쓰는 곳이 없다.

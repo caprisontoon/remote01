@@ -27,9 +27,13 @@ export default {
       link: v('link'),
       brand: { DEFAULT: v('brand'), hover: v('brand-hover'), tint: v('brand-tint'), 'tint-line': v('brand-tint-line'), bi: v('brand-bi') },
       live: v('live'),
-      warning: { DEFAULT: v('warning'), text: v('warning-text') },
+      warning: { DEFAULT: v('warning'), text: v('warning-text'), tint: v('warning-tint'), line: v('warning-line') },
       scrim: 'var(--scrim)',
-      danger: v('danger'),
+      danger: { DEFAULT: v('danger'), strong: v('danger-strong'), text: v('danger-text'), tint: v('danger-tint'), line: v('danger-line') },
+      // 방송 스튜디오 토큰 (docs/studio/방송스튜디오-디자인-20261203-1530.md)
+      stage: v('stage'),
+      success: { DEFAULT: v('success'), tint: v('success-tint') },
+      meter: { ok: v('meter-ok'), off: v('meter-off') },
     },
     extend: {
       borderRadius: {

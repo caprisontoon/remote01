@@ -11,7 +11,6 @@ import {
   kindOf,
   maskSecrets,
   isProductionHost,
-  parseApiKeyLogin,
   parseControllerUrl,
   parseLoginSession,
   remotePacketToState,
@@ -122,10 +121,6 @@ describe('로그인·접속', () => {
     expect(parseLoginSession({ hash: 'h', linktag: 'l', toonnation_api_jwt: 'j' })).toEqual({ hash: 'h', linktag: 'l', jwt: 'j', method: 'web' });
     expect(parseLoginSession('<html>')).toBeNull();
   });
-  it('API 키 로그인 응답', () => {
-    expect(parseApiKeyLogin({ widget: { alert_controller: 'https://dev.toon.at/widget/controller/abc123' }, donation_link: 'https://dev.toon.at/donate/tag1' })).toEqual({ hash: 'abc123', linktag: 'tag1', method: 'apikey' });
-    expect(parseApiKeyLogin({ error: 'x' })).toBeNull();
-  });
   it('웹 리모컨 주소', () => {
     expect(parseControllerUrl('https://dev.toon.at/widget/controller/abcDEF123456')).toEqual({ host: 'https://dev.toon.at', hash: 'abcDEF123456' });
     expect(parseControllerUrl(' toon.at/widget/controller/abcDEF123456/ ')).toEqual({ host: 'https://toon.at', hash: 'abcDEF123456' });
@@ -143,3 +138,4 @@ describe('로그인·접속', () => {
     expect(maskSecrets('/x/ABCDEFGH/y', ['ABCDEFGH'])).toBe('/x/ABC…(가림)/y');
   });
 });
+

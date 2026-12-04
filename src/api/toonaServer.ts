@@ -10,7 +10,6 @@ export const DEFAULT_SERVER_HOST = 'https://dev.toon.at';
 export const PATHS = {
   loginPage: '/streamer/login',
   loginSession: '/service/login/session',
-  apiKeyLogin: '/dapi/fetch/streamingapp/v3/{key}',
   controllerPage: '/widget/controller/{hash}',
   alertList: '/service/alertlist/{hash}',
   alertConf: '/service/alertconf/{hash}',
@@ -396,11 +395,12 @@ export function findSocketBase(html: string): string | null {
   return ok[0] ?? null;
 }
 
-/** 로그인 세션 응답(/service/login/session, API 키 로그인)을 정리한다 */
+/** 로그인 세션 응답(/service/login/session)을 정리한다 */
 export interface ServerSession {
   hash: string;
   linktag?: string;
   jwt?: string;
+  /** apikey: 2.6.x까지의 API 키 로그인 (이전에 저장된 세션 호환용) */
   method: 'web' | 'apikey' | 'controller';
   /** 연결된 방송 채널 (채팅 연결에 쓴다): 트위치 로그인 이름, 치지직 채널 ID, 유튜브 채널 ID */
   channels?: { twitch?: string; chzzk?: string; youtube?: string };
@@ -448,15 +448,6 @@ export function parseControllerUrl(input: string): { host: string; hash: string 
 /** 운영 서버면 true (조작이 실제 방송에 반영된다) */
 export const isProductionHost = (host: string) => /^https:\/\/(www\.)?toon\.at$/.test(host);
 
-export function parseApiKeyLogin(res: unknown): ServerSession | null {
-  if (!res || typeof res !== 'object' || 'error' in (res as object)) return null;
-  const r = res as { widget?: { alert_controller?: string }; donation_link?: string };
-  const hash = /\/widget\/controller\/([^/?#]+)/.exec(r.widget?.alert_controller ?? '')?.[1];
-  if (!hash) return null;
-  const linktag = /\/donate\/([^/?#]+)/.exec(r.donation_link ?? '')?.[1];
-  return { hash, linktag, method: 'apikey' };
-}
-
 /** 로그 기록에 남기기 전에 해시·토큰을 가린다 */
 export function maskSecrets(text: string, secrets: (string | undefined)[]): string {
   let out = text;
@@ -479,7 +470,7 @@ export interface ServerInfo {
   /** 통합 API 주소 (직접 지정한 값, 비면 apiDefault 사용) */
   apiHost: string;
   apiDefault: string;
-  /** 로그인 토큰(JWT)이 있는지. 웹 리모컨 주소·API 키 연결에는 없다 */
+  /** 로그인 토큰(JWT)이 있는지. 웹 리모컨 주소 연결에는 없다 */
   hasToken: boolean;
   /** 연결된 방송 채널 (채팅 연결용) */
   channels: NonNullable<ServerSession['channels']>;
@@ -518,3 +509,4 @@ export interface ServerCall {
 }
 
 export type LoginResult = { ok: true } | { ok: false; error: string };
+

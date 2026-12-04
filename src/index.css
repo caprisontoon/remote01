@@ -51,6 +51,19 @@
   /* 슬라이더 손잡이 그림자 = shadow-float의 1/3 세기 */
   --shadow-knob: 0 4px 11px rgba(16, 24, 40, 0.05);
   --slider-track: var(--line-strong);
+
+  /* 방송 스튜디오 (docs/studio/방송스튜디오-디자인-20261203-1530.md §1) */
+  --stage: 221 225 231; /* #DDE1E7 */
+  --danger-strong: 217 45 32; /* #D92D20 */
+  --danger-text: 180 35 24; /* #B42318 */
+  --danger-tint: 254 228 226; /* #FEE4E2 */
+  --danger-line: 254 205 202; /* #FECDCA */
+  --warning-tint: 255 250 235; /* #FFFAEB */
+  --warning-line: 254 223 137; /* #FEDF89 */
+  --success: 2 122 72; /* #027A48 */
+  --success-tint: 236 253 243; /* #ECFDF3 */
+  --meter-ok: 18 183 106; /* #12B76A */
+  --meter-off: 228 231 236; /* #E4E7EC */
   color-scheme: light;
 }
 
@@ -92,6 +105,19 @@
   --scrim: rgba(0, 0, 0, 0.5);
   --shadow-knob: 0 4px 11px rgba(0, 0, 0, 0.17);
   --slider-track: var(--line-control);
+
+  /* 방송 스튜디오 */
+  --stage: 8 9 11; /* #08090B */
+  --danger-strong: 217 45 32; /* #D92D20 */
+  --danger-text: 255 122 112; /* #FF7A70 */
+  --danger-tint: 59 28 28; /* #3B1C1C */
+  --danger-line: 107 42 39; /* #6B2A27 */
+  --warning-tint: 46 36 20; /* #2E2414 */
+  --warning-line: 92 69 32; /* #5C4520 */
+  --success: 61 214 140; /* #3DD68C */
+  --success-tint: 22 48 31; /* #16301F */
+  --meter-ok: 61 214 140; /* #3DD68C */
+  --meter-off: 38 42 49; /* #262A31 */
   color-scheme: dark;
 }
 

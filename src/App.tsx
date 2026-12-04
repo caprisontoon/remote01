@@ -1,6 +1,6 @@
 import { dataSource } from './lib/dataSource';
 import { useEffect, useState } from 'react';
-import { api, dataStore, detachedWidgetId, settingsStore } from './state/app';
+import { api, dataStore, detachedWidgetId, isStudioWindow, settingsStore } from './state/app';
 import { uiStore } from './state/ui';
 import { useStore } from './state/store';
 import { useData } from './lib/hooks';
@@ -19,6 +19,8 @@ import { MobileApp } from './mobile/MobileApp';
 import { UpdatePrompt } from './shell/UpdatePrompt';
 import { listenWebWindows } from './shell/webWindows';
 import { WIDGETS } from './widgets/meta';
+import { StudioPage } from './studio/StudioPage';
+import { listenStudio } from './studio/studioWindow';
 
 const MOBILE_MAX = 768;
 
@@ -64,7 +66,7 @@ export default function App() {
 
   // 설치형: 독립창 목록 동기화 + 전역 단축키 실행
   useEffect(() => {
-    if (!desktop || detachedWidgetId) return;
+    if (!desktop || detachedWidgetId || isStudioWindow) return;
     desktop.widgets.list().then((list) => uiStore.set({ detached: list }));
     const offChanged = desktop.widgets.onChanged((list) => uiStore.set({ detached: list }));
     const offShortcut = desktop.onShortcut((action) => SHORTCUT_RUN[action as ShortcutAction]?.());
@@ -80,21 +82,38 @@ export default function App() {
     };
   }, []);
 
+  // 리모컨 창: 방송 스튜디오 창의 송출 상태·[리모컨에서 보기] 요청을 받는다
+  useEffect(() => {
+    if (detachedWidgetId || isStudioWindow) return;
+    return listenStudio();
+  }, []);
+
   // 웹: 분리한 위젯 창에서 [메인 창으로 되돌리기]를 받는다
   useEffect(() => {
-    if (desktop || detachedWidgetId) return;
+    if (desktop || detachedWidgetId || isStudioWindow) return;
     return listenWebWindows();
   }, []);
 
   // 저장된 알림창 키가 있으면 로그인 후 자동 연결
   useEffect(() => {
-    if (!desktop || detachedWidgetId || phase !== 'ready' || dataSource === 'server') return;
+    if (!desktop || detachedWidgetId || isStudioWindow || phase !== 'ready' || dataSource === 'server') return;
     const key = settingsStore.get().liveAlertbox;
     if (key) void desktop.toonation.connect(key);
     return () => void desktop?.toonation.disconnect();
   }, [phase]);
 
   if (detachedWidgetId && detachedWidgetId in WIDGETS) return <DetachedWidget id={detachedWidgetId as WidgetId} />;
+  // 방송 스튜디오 창: 리모컨 창에서 데이터를 받으면 보인다
+  if (isStudioWindow) {
+    return phase === 'ready' ? (
+      <>
+        <StudioPage mode="window" />
+        <Toasts />
+      </>
+    ) : (
+      <div className="h-full flex items-center justify-center bg-canvas text-caption text-text-tertiary">리모컨 창과 연결 중… (리모컨에 로그인돼 있어야 해요)</div>
+    );
+  }
 
   if (phase !== 'ready') {
     return (
@@ -125,7 +144,7 @@ export default function App() {
 /** PC 리모컨 (설치형 + PC 웹 공용). 웹은 창 분리·압정·단축키만 빠진다 (p6, p86). */
 function PcRemote() {
   const pinned = useStore(settingsStore, (s) => s.dockPinned);
-  const { settingsOpen, presetsOpen, wallpaperOpen } = useStore(uiStore, (s) => s);
+  const { settingsOpen, presetsOpen, wallpaperOpen, studioOpen } = useStore(uiStore, (s) => s);
   return (
     // 리모컨 전체 최소 크기: 그 이하로 줄이면 스크롤 (p9). 설치형 창 최소 너비(400px, 모바일 화면 정도)와 맞춘다.
     <div className="h-full w-full overflow-auto">
@@ -140,6 +159,7 @@ function PcRemote() {
       {presetsOpen && <PresetsPanel />}
       {settingsOpen && <SettingsModal onClose={() => uiStore.set({ settingsOpen: false })} />}
       {wallpaperOpen && <WallpaperModal onClose={() => uiStore.set({ wallpaperOpen: false })} />}
+      {studioOpen && <StudioPage mode="overlay" />}
     </div>
   );
 }

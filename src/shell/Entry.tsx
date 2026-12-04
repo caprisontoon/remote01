@@ -46,21 +46,26 @@ export function Login() {
 
 /**
  * 투네이션 서버(개발 서버) 로그인. 아이디·비밀번호·캡차·SNS는 투네이션 웹 로그인 창이 처리하고,
- * 로그인이 끝나면 리모컨이 세션(알림창 해시)을 받아 온다. API 키로도 로그인할 수 있다.
+ * 로그인이 끝나면 리모컨이 세션(알림창 해시)을 받아 온다. 웹 리모컨 주소로도 연결할 수 있다.
  */
 function ServerLogin() {
   const [host, setHost] = useState('');
-  const [key, setKey] = useState('');
   const [url, setUrl] = useState('');
-  const [busy, setBusy] = useState<'web' | 'key' | 'controller' | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState<string | null>(null);
+  // 로그인이 안 될 때 원인 확인용: 서버와 주고받은 기록(비밀값은 가림)을 파일로 저장
+  const exportLog = async () => {
+    const r = await desktop?.server.exportLog();
+    if (r?.ok) setSaved(r.path ?? '');
+  };
   useEffect(() => {
     void desktop?.server.info().then((i) => setHost(new URL(i.host).host));
   }, []);
-  const run = async (kind: 'web' | 'key' | 'controller') => {
+  const run = async (kind: 'web' | 'controller') => {
     setBusy(kind);
     setError(null);
-    const r = await api.serverLogin(kind, kind === 'controller' ? url : key);
+    const r = await api.serverLogin(kind, kind === 'controller' ? url : undefined);
     setBusy(null);
     if (!r.ok && r.error !== '로그인 창을 닫았습니다.') setError(r.error);
   };
@@ -81,12 +86,11 @@ function ServerLogin() {
           <ControllerUrlHint url={url} />
           <Button variant="secondary" className="w-full" disabled={!parseControllerUrl(url) || !!busy} onClick={() => void run('controller')}>{busy === 'controller' ? '연결 중…' : '웹 리모컨 주소로 연결'}</Button>
         </div>
-        <div className="mt-6 pt-4 border-t border-line space-y-2">
-          <div className="text-caption font-semibold text-text-secondary">API 키로 로그인</div>
-          <input aria-label="API 키" type="password" autoComplete="off" className={field} placeholder="크리에이터 페이지의 API 키" value={key} onChange={(e) => setKey(e.target.value)} />
-          <Button variant="secondary" className="w-full" disabled={!key.trim() || !!busy} onClick={() => void run('key')}>{busy === 'key' ? '확인 중…' : 'API 키로 로그인'}</Button>
+        <div className="mt-5 flex justify-center gap-4 text-caption text-text-tertiary">
+          <button className="hover:underline" onClick={() => void exportLog()}>연동 기록 저장</button>
+          <button className="hover:underline" onClick={() => switchDataSource('mock')}>체험용 목업 데이터로 돌아가기</button>
         </div>
-        <button className="mt-5 block mx-auto text-caption text-text-tertiary hover:underline" onClick={() => switchDataSource('mock')}>체험용 목업 데이터로 돌아가기</button>
+        {saved && <p className="mt-2 text-micro text-text-secondary text-center break-all">저장했습니다: {saved}</p>}
       </div>
       {error && <Alert title="로그인 실패" message={error} onClose={() => setError(null)} />}
     </Screen>

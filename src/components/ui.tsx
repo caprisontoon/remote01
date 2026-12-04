@@ -127,15 +127,17 @@ export function SectionTitle({ children, right }: { children: ReactNode; right?:
  * 버튼 아래에 뜨는 팝오버. 문서 맨 위(body)에 그려서 위젯 틀에 잘리지 않고, Dock보다 위에 온다.
  * 바깥을 누르면 닫힌다 (anchor를 누른 경우는 anchor의 onClick이 처리).
  */
-export function Popover({ anchor, open, onClose, align = 'left', className = '', children }: { anchor: HTMLElement | null; open: boolean; onClose: () => void; align?: 'left' | 'right'; className?: string; children: ReactNode }) {
+export function Popover({ anchor, open, onClose, align = 'left', side = 'bottom', className = '', children }: { anchor: HTMLElement | null; open: boolean; onClose: () => void; align?: 'left' | 'right'; side?: 'bottom' | 'top'; className?: string; children: ReactNode }) {
   const panel = useRef<HTMLDivElement>(null);
-  const [pos, setPos] = useState<{ top: number; left?: number; right?: number } | null>(null);
+  const [pos, setPos] = useState<{ top?: number; bottom?: number; left?: number; right?: number } | null>(null);
   useLayoutEffect(() => {
     if (!open || !anchor) return;
     const place = () => {
       const r = anchor.getBoundingClientRect();
       // 좁은 창에서도 화면 밖으로 나가지 않게 가장자리 8px 안쪽으로 제한한다
-      setPos(align === 'left' ? { top: r.bottom + 6, left: Math.max(8, r.left) } : { top: r.bottom + 6, right: Math.max(8, window.innerWidth - r.right) });
+      // side='top': 아래 공간이 없는 곳(화면 아래쪽 줄)에서는 위로 연다
+      const v = side === 'top' ? { bottom: window.innerHeight - r.top + 6 } : { top: r.bottom + 6 };
+      setPos(align === 'left' ? { ...v, left: Math.max(8, r.left) } : { ...v, right: Math.max(8, window.innerWidth - r.right) });
     };
     place();
     window.addEventListener('resize', place);
@@ -144,7 +146,7 @@ export function Popover({ anchor, open, onClose, align = 'left', className = '',
       window.removeEventListener('resize', place);
       window.removeEventListener('scroll', place, true);
     };
-  }, [open, anchor, align]);
+  }, [open, anchor, align, side]);
   useEffect(() => {
     if (!open) return;
     const h = (e: PointerEvent) => {
@@ -157,7 +159,7 @@ export function Popover({ anchor, open, onClose, align = 'left', className = '',
   }, [open, anchor, onClose]);
   if (!open || !pos) return null;
   return createPortal(
-    <div ref={panel} style={{ position: 'fixed', ...pos, maxHeight: `calc(100vh - ${pos.top + 8}px)`, maxWidth: 'calc(100vw - 16px)' }} className={`pop z-popover flex flex-col overflow-hidden rounded-card bg-surface border border-line shadow-float text-text ${className}`}>
+    <div ref={panel} style={{ position: 'fixed', ...pos, maxHeight: `calc(100vh - ${(pos.top ?? pos.bottom ?? 0) + 8}px)`, maxWidth: 'calc(100vw - 16px)' }} className={`pop z-popover flex flex-col overflow-hidden rounded-card bg-surface border border-line shadow-float text-text ${className}`}>
       {children}
     </div>,
     document.body,

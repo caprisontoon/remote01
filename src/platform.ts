@@ -24,6 +24,9 @@ export interface DragPoint {
   clientY: number;
 }
 
+/** 방송 스튜디오 송출 상태 (창 사이에 공유) */
+export type StudioLive = { state: 'off' | 'starting' | 'live' | 'stopping'; since?: number };
+
 export interface DesktopBridge {
   platform: string;
   window: {
@@ -50,6 +53,23 @@ export interface DesktopBridge {
     onDragOver(cb: (p: DragPoint | null) => void): () => void;
     onDrop(cb: (p: DragPoint) => void): () => void;
   };
+  /** 방송 스튜디오 창 (electron/main.ts) */
+  studio?: {
+    /** 스튜디오 창 열기 (이미 있으면 앞으로) */
+    open(): void;
+    /** 리모컨 창을 앞으로 (widget: 그 위젯을 강조) */
+    showRemote(widget?: string): void;
+    /** 스튜디오 창 → 메인 프로세스: 송출 상태 */
+    setLive(live: StudioLive): void;
+    getLive(): Promise<StudioLive>;
+    /** 리모컨 창: 스튜디오 송출 상태가 바뀜 */
+    onLive(cb: (live: StudioLive) => void): () => void;
+    /** 스튜디오 창: 방송 중에 창을 닫으려 함 → 확인 모달 */
+    onConfirmClose(cb: () => void): () => void;
+    /** 확인 뒤 스튜디오 창 닫기 */
+    closeNow(): void;
+    onFocusWidget(cb: (id: string) => void): () => void;
+  };
   sync: {
     post(msg: unknown): void;
     on(cb: (msg: unknown) => void): () => void;
@@ -72,7 +92,6 @@ export interface DesktopBridge {
     fetchText(url: string): Promise<string | null>;
     /** 투네이션 웹 로그인 창 (캡차·SNS는 웹페이지가 처리) */
     loginWeb(): Promise<LoginResult>;
-    loginKey(key: string): Promise<LoginResult>;
     /** 연결된 방송 채널(채팅용)을 다시 받는다 */
     refreshChannels(): Promise<void>;
     /** 웹 리모컨 주소(…/widget/controller/<해시>)로 연결 */

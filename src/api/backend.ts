@@ -26,8 +26,8 @@ export interface RemoteBackend {
   login(id: string, password: string, keep: boolean): Promise<{ ok: true } | { ok: false; reason: 'mismatch' | 'failed' }>;
   loginWithSns(provider: string): Promise<{ ok: true } | { ok: false; reason: 'failed' }>;
   selectAccount(accountId: string): void;
-  /** 투네이션 서버(개발 서버) 로그인: web = 투네이션 웹 로그인 창, key = API 키 */
-  serverLogin(kind: 'web' | 'key' | 'controller', value?: string): Promise<{ ok: true } | { ok: false; error: string }>;
+  /** 투네이션 서버(개발 서버) 로그인: web = 투네이션 웹 로그인 창, controller = 웹 리모컨 주소 */
+  serverLogin(kind: 'web' | 'controller', value?: string): Promise<{ ok: true } | { ok: false; error: string }>;
   logout(): void;
   /** 서버 모드: 알림 목록·리모컨 설정을 다시 받는다 */
   serverReload(): Promise<void>;
