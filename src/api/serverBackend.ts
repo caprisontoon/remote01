@@ -307,7 +307,8 @@ export class ServerBackend extends MockBackend {
       // 크루 후원: [멤버] 메시지, UP 유형은 리스트에 넣지 않는다. 점수는 웹소켓으로 오지 않아 방송 정보를 다시 받는다
       if (Number(m.code_ex) === 1600) {
         const crew = (content?.crew ?? {}) as Record<string, unknown>;
-        if (this.crewLive) void this.loadCrewManage();
+        // 크루 후원이 오면 점수가 바뀌었고, 다른 곳에서 시작한 방송일 수도 있다
+        void this.syncCrew();
         if (crew.crew_donation_type === 'UP') return;
         if (crew.memberName) d0.text = `[${String(crew.memberName)}] ${d0.text ?? ''}`.trim();
       }
@@ -903,10 +904,47 @@ export class ServerBackend extends MockBackend {
     }
   }
 
-  /** 점수는 웹소켓으로 오지 않으므로 방송 중에는 15초마다 다시 받는다 */
+  /**
+   * 크루 방송 시작·종료와 점수는 웹소켓으로 오지 않는다. 크리에이터 페이지에서 방송을 시작·종료해도 리모컨이 알 수 있도록
+   * 방송 중이 아니어도 10초마다 방송 여부와 방송 정보를 다시 받는다 (기존 앱은 크루 창을 열 때마다 다시 받았다)
+   */
   private watchCrew() {
     clearInterval(this.crewTimer);
-    if (this.crewLive) this.crewTimer = setInterval(() => void this.loadCrewManage(), 15_000);
+    this.crewTimer = setInterval(() => void this.syncCrew(), 10_000);
+  }
+
+  refreshCrew() {
+    void this.syncCrew();
+  }
+
+  private crewSyncing = false;
+  /** 이 리모컨에서 방송을 시작·종료할 때마다 올린다. 그 사이에 받은 확인 결과는 버린다 */
+  private crewOps = 0;
+  private async syncCrew() {
+    if (!this.info?.hasToken || this.crewSyncing) return;
+    this.crewSyncing = true;
+    const op = this.crewOps;
+    try {
+      const live = await this.crewCall({ method: 'GET', path: '/crewdonation/creator/stream/broadcast' });
+      if (op !== this.crewOps) return;
+      const isLive = !!(live as { isLive?: unknown } | null)?.isLive;
+      const was = this.crewLive;
+      this.crewLive = isLive;
+      if (was !== isLive) {
+        if (isLive) {
+          this.set((s) => ({ crew: { ...s.crew, result: undefined } }));
+          this.toast('크루 방송이 시작되었습니다. (크리에이터 페이지 등 다른 곳에서 시작)');
+        } else {
+          this.set((s) => ({ crew: { ...s.crew, liveSince: undefined } }));
+          this.toast('크루 방송이 종료되었습니다. (크리에이터 페이지 등 다른 곳에서 종료)');
+        }
+      }
+      await this.loadCrewManage();
+    } catch {
+      /* 다음 확인 때 다시 받는다 */
+    } finally {
+      this.crewSyncing = false;
+    }
   }
 
   private async loadCrewManage() {
@@ -930,6 +968,7 @@ export class ServerBackend extends MockBackend {
     if (blocks.length) return this.toast(START_BLOCK_MESSAGE[blocks[0]], 'error');
     if (!this.crewStream) return this.toast('크리에이터 페이지 > 위젯 > 크루 후원에서 방송 정보를 먼저 설정해 주세요.', 'error', 5000);
     const members = this.d.crew.members.filter((m) => m.joined).map((m) => m.id);
+    this.crewOps++;
     void (async () => {
       try {
         await this.crewCall({ method: 'POST', path: '/crewdonation/creator/stream/broadcast', json: crewStartBody(this.crewStream!, members) });
@@ -949,6 +988,7 @@ export class ServerBackend extends MockBackend {
   }
 
   private async finishCrew() {
+    this.crewOps++;
     try {
       const result = await this.crewCall({ method: 'DELETE', path: '/crewdonation/creator/stream/broadcast' });
       this.crewLive = false;

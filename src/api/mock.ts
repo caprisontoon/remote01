@@ -685,6 +685,9 @@ export class MockBackend implements RemoteBackend {
   closeCrewResult() {
     this.set((s) => ({ crew: { ...s.crew, result: undefined } }));
   }
+  refreshCrew() {
+    /* 목업은 이 기기에서만 방송을 시작·종료한다 */
+  }
 
   // ------------------------------------------------------------------ 투네애드
 

@@ -1,5 +1,5 @@
 import { Download, ExternalLink, Flame, History, Minus, Plus, Target } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { api } from '../state/app';
 import { useData, useNow, mmss } from '../lib/hooks';
 import { desktop, openUrl } from '../platform';
@@ -54,6 +54,13 @@ function useGate(): CrewGate {
  */
 export default function Crew() {
   const gate = useGate();
+  // 크리에이터 페이지에서 시작·종료한 방송을 바로 반영: 위젯을 열 때와 창으로 돌아올 때 다시 받는다
+  useEffect(() => {
+    api.refreshCrew();
+    const onFocus = () => api.refreshCrew();
+    window.addEventListener('focus', onFocus);
+    return () => window.removeEventListener('focus', onFocus);
+  }, []);
   const { crew } = gate;
   if (crew.result) return <Result result={crew.result} />;
   return isCrewLive(crew) ? <Live gate={gate} /> : <Ready gate={gate} />;

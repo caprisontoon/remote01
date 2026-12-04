@@ -62,6 +62,7 @@
 ## 크루 후원 (통합 API, JWT)
 - 응답 봉투: `{statusCode, result}`. `statusCode` 401이면 로그아웃.
 - **방송 중 여부:** `GET /crewdonation/creator/stream/broadcast` → `result.isLive`
+  - 방송 시작·종료는 웹소켓으로 오지 않는다. 기존 앱은 크루 창을 열 때마다 다시 받았고, 리모컨(2.10.1)은 10초마다 · 크루 위젯을 열 때 · 창으로 돌아올 때 · 크루 후원이 올 때 다시 받는다 (크리에이터 페이지에서 시작·종료한 방송 반영)
 - **방송 시작:** `POST /crewdonation/creator/stream/broadcast` JSON
   - 본문: `{streamTitle, seasonId, cashUnit, eventContributionMultiply, eventScoreMultiply, isScoreEvent, isTargetScore, pointUnit, targetScore, streamMembers:[memberId]}`
 - **방송 종료:** `DELETE /crewdonation/creator/stream/broadcast`
