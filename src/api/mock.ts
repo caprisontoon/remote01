@@ -4,7 +4,8 @@ import type { CrewLog, Donation, PendingItem, QuickKind } from '../types';
 import type { RemoteData } from '../state/data';
 import { APP_VERSION } from '../state/data';
 import type { Store } from '../state/store';
-import { isDesktop } from '../platform';
+import { isDesktop, openWallpaperWindow } from '../platform';
+import { DEFAULT_WALLPAPER_CONF, entryFromDonation, sortByUpdate, wallpaperAssets, type WallpaperBoard, type WallpaperItem, type WallpaperSave } from '../lib/wallpaper';
 import {
   DEMO_MEMBER_ID,
   activeMaintenance,
@@ -75,7 +76,8 @@ export function initialData(now = Date.now()): RemoteData {
     },
     ads: initialAds(),
     adAutoPlay: false,
-    wallpaper: [],
+    wallpaperInbox: [],
+    wallpaperConf: null,
     toasts: [],
     version: APP_VERSION,
     live: { state: 'off' },
@@ -435,14 +437,46 @@ export class MockBackend implements RemoteBackend {
     this.set((s) => ({ blockedDonors: s.blockedDonors.filter((d) => d !== donorId) }));
   }
 
+  // ------------------------------------------------------------------ 벽지
+
+  /** 후원 리스트 [벽지]: 벽지 창을 열고 후원을 보낸다 (저장은 벽지 창의 [저장]) */
   registerWallpaper(id: string) {
-    if (this.d.wallpaper.includes(id)) return this.toast('이미 벽지에 등록된 후원입니다.');
-    this.set((s) => ({ wallpaper: [id, ...s.wallpaper] }));
-    this.toast('벽지에 등록했습니다.');
+    const d = this.d.donations.find((x) => x.id === id);
+    const entry = d && entryFromDonation(d);
+    if (!entry) return this.toast('이 후원은 벽지에 추가할 수 없습니다.', 'error');
+    this.set((s) => ({ wallpaperInbox: [...s.wallpaperInbox, entry] }));
+    openWallpaperWindow();
   }
 
-  removeWallpaper(id: string) {
-    this.set((s) => ({ wallpaper: s.wallpaper.filter((w) => w !== id) }));
+  takeWallpaperInbox(keys: string[]) {
+    this.set((s) => ({ wallpaperInbox: s.wallpaperInbox.filter((e) => !keys.includes(e.key)) }));
+  }
+
+  /** 목업 벽지 보드 (이 기기 안에서만 저장) */
+  protected mockBoard: { board_idx: number; disabled: boolean; items: WallpaperItem[] } = { board_idx: 1, disabled: false, items: [] };
+
+  async loadWallpaper(): Promise<WallpaperBoard | { error: string }> {
+    return {
+      ...this.mockBoard,
+      items: sortByUpdate(this.mockBoard.items),
+      conf: { ...DEFAULT_WALLPAPER_CONF },
+      assets: wallpaperAssets('https://toon.at'),
+      settingsUrl: 'https://toon.at/streamer/widget_wallpaper',
+    };
+  }
+
+  async saveWallpaper(p: WallpaperSave): Promise<WallpaperItem[] | null> {
+    let idx = Math.max(0, ...this.mockBoard.items.map((i) => i.wall_paper_idx));
+    const kept = p.wallpapers.filter((i) => !i.is_deleted);
+    const added = p.add_wallpapers.map((i) => ({ ...i, wall_paper_idx: ++idx }));
+    const clean = ({ is_changed: _c, is_deleted: _d, origin_idx: _o, offset: _f, ...i }: WallpaperItem) => i as WallpaperItem;
+    this.mockBoard = { ...this.mockBoard, disabled: !!p.disabled, items: [...kept, ...added].map(clean) };
+    return sortByUpdate(this.mockBoard.items);
+  }
+
+  async setWallpaperHidden(hidden: boolean) {
+    this.mockBoard = { ...this.mockBoard, disabled: hidden };
+    return true;
   }
 
   markSeen(tab: 'all' | 'game' | 'draw') {

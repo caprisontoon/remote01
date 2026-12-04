@@ -17,6 +17,10 @@ contextBridge.exposeInMainWorld('toona', {
     close: () => ipcRenderer.send('window:close'),
     setPinned: (on: boolean) => ipcRenderer.send('window:setPinned', on),
   },
+  wallpaper: {
+    open: () => ipcRenderer.send('wallpaper:open'),
+    close: () => ipcRenderer.send('wallpaper:close'),
+  },
   widgets: {
     detach: (id: string, opts: unknown) => ipcRenderer.send('widgets:detach', id, opts),
     close: (id: string) => ipcRenderer.send('widgets:close', id),

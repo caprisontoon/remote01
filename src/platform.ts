@@ -53,6 +53,11 @@ export interface DesktopBridge {
     onDragOver(cb: (p: DragPoint | null) => void): () => void;
     onDrop(cb: (p: DragPoint) => void): () => void;
   };
+  /** 벽지 관리창 (기존 앱과 같이 별도 창 하나) */
+  wallpaper?: {
+    open(): void;
+    close(): void;
+  };
   sync: {
     post(msg: unknown): void;
     on(cb: (msg: unknown) => void): () => void;
@@ -119,6 +124,18 @@ declare global {
 
 export const desktop: DesktopBridge | undefined = typeof window === 'undefined' ? undefined : window.toona;
 export const isDesktop = !!desktop;
+
+/** 벽지 관리창 열기 (설치형: 별도 창, 웹: 새 창). 이미 열려 있으면 앞으로 */
+export function openWallpaperWindow() {
+  if (desktop?.wallpaper) return desktop.wallpaper.open();
+  if (typeof window === 'undefined') return;
+  const w = window.open(`${location.pathname}${location.search}#/wallpaper`, 'toona-wallpaper', 'popup=yes,width=1280,height=750');
+  w?.focus();
+}
+
+export function closeWallpaperWindow() {
+  if (desktop?.wallpaper) desktop.wallpaper.close();
+}
 
 /** 새 창 링크. 설치형에서는 기본 브라우저로 연다. */
 export function openUrl(url: string) {

@@ -6,7 +6,7 @@ import { useStore } from '../state/store';
 import { removeTile } from '../layout/grid';
 import { mmss, useData, useNow, useViewportWidth } from '../lib/hooks';
 import { useT } from '../lib/i18n';
-import { desktop } from '../platform';
+import { desktop, openWallpaperWindow } from '../platform';
 import { closeWidgetWindow } from './webWindows';
 import type { WidgetId } from '../types';
 import { DOCK_ORDER, WIDGETS } from '../widgets/meta';
@@ -84,7 +84,7 @@ export function Dock() {
             </button>
           </Tooltip>
           <Tooltip label={t('벽지')}>
-            <button aria-label={t('벽지')} title={scroll ? t('벽지') : undefined} onClick={() => uiStore.set({ wallpaperOpen: true })} className="shrink-0 w-[44px] h-[44px] rounded-dock-item flex items-center justify-center text-text-tertiary hover:text-text hover:bg-surface-raised">
+            <button aria-label={t('벽지')} title={scroll ? t('벽지') : undefined} onClick={() => openWallpaperWindow()} className="shrink-0 w-[44px] h-[44px] rounded-dock-item flex items-center justify-center text-text-tertiary hover:text-text hover:bg-surface-raised">
               <Image size={18} />
             </button>
           </Tooltip>

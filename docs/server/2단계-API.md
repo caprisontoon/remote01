@@ -104,7 +104,8 @@
   - 리모컨 설정의 `advertise_autoplay`, 웹소켓 remote 473
 - **웹소켓:** 475 `content.toonad` 추가, 474 `content.{hash,state}` 제거, 463 `content.toonad` 재생 기록
 
-## 벽지 (참고, 2단계에서 제외)
-- 설정: `GET /dapi/streamer/get/wallpapers/{hash}` → `{code, message:"<JSON>"}`
-- 저장: `POST /dapi/streamer/wallpaper/update/{hash}` 폼 `data=<JSON>`
-- 별도 편집 창이 있어 범위가 커서 이번에는 목업으로 둔다
+## 벽지 (2.11.0부터 연동 — 자세한 내용은 `docs/server/벽지.md`)
+- 보드: `GET /dapi/streamer/get/wallpapers/{hash}` → `{code, message:"<JSON>"}`
+- 저장: `POST /dapi/streamer/wallpaper/update/{hash}` 폼 `data=<JSON {board_idx, disabled, wallpapers, add_wallpapers}>`
+- 숨김: `POST /dapi/streamer/wallpaper/update/visible/{hash}` 폼 `disabled=1|0`
+- 웹소켓 480: `wall_paper_board_information`(JSON 문자열)의 `conf`로 디자인 갱신

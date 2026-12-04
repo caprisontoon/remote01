@@ -161,7 +161,7 @@ function build(o: {
     cash: num(o.cash),
     createdAt: o.time,
     text: text || undefined,
-    server: { time: o.timeRaw, replay: replayTypeOf(o.replay ?? { code_ex: o.codeEx, code: o.code }), code: num(o.codeEx || o.code), acc },
+    server: { time: o.timeRaw, replay: replayTypeOf(o.replay ?? { code_ex: o.codeEx, code: o.code }), code: num(o.codeEx || o.code), acc, rawName: str(o.name) },
   };
   if (kind === 'video') Object.assign(d, videoExtra(o.replay, o.content));
   if (kind === 'vote') {
@@ -172,6 +172,11 @@ function build(o: {
     const p = o.replay?.painting as Record<string, unknown> | undefined;
     if (p) d.title = str(p.painting_title);
   }
+  // 벽지 카드 이미지 (기존 앱 imagePath·extraPathType이 보는 값)
+  const extraImage = str(o.replay?.extra_image);
+  const sigs = (o.replay?.signature as { Signatures?: { Thumbnail?: unknown }[] } | undefined)?.Signatures;
+  const crewType = (o.replay?.crew as { crew_donation_type?: unknown } | undefined)?.crew_donation_type;
+  if (extraImage || sigs || crewType) d.server.wall = { extraImage: extraImage || undefined, signatureNoThumb: d.server.code === 1400 && !str(sigs?.[0]?.Thumbnail), crewSignature: crewType === 'SIGNATURE' };
   return d;
 }
 

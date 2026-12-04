@@ -394,8 +394,8 @@ function ServerSettings() {
       </div>
       {msg && <p className={`text-caption break-all ${msg.tone === 'error' ? 'text-danger' : 'text-text-secondary'}`}>{msg.text}</p>}
       <ul className="text-caption text-text-tertiary space-y-1 list-disc pl-4">
-        <li>실제 데이터로 동작: 후원 리스트, 퀵 제어, 다시 재생, 차단, 볼륨, 후원 사용, 알림 설정, 영상 설정, 대기 중인 후원, 투표, 크루 후원, 뽑기, 투네애드.</li>
-        <li>아직 목업으로 동작: 채팅, 알림(종) 목록, 벽지.</li>
+        <li>실제 데이터로 동작: 후원 리스트, 퀵 제어, 다시 재생, 차단, 볼륨, 후원 사용, 알림 설정, 영상 설정, 대기 중인 후원, 투표, 크루 후원, 뽑기, 투네애드, 벽지.</li>
+        <li>아직 목업으로 동작: 채팅, 알림(종) 목록.</li>
         <li>크루 후원은 [투네이션 로그인]으로 연결했을 때만 됩니다 (로그인 토큰 필요).</li>
         <li>화면이 이상하면 [연동 기록 저장]으로 만든 파일을 전달해 주세요. 알림창 해시·토큰은 가려서 저장됩니다.</li>
       </ul>

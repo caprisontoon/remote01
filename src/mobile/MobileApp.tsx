@@ -3,14 +3,13 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { api } from '../state/app';
 import { useData } from '../lib/hooks';
 import { useT } from '../lib/i18n';
-import { desktop, openUrl } from '../platform';
+import { desktop, openUrl, openWallpaperWindow } from '../platform';
 import type { WidgetId } from '../types';
 import { Badge, Confirm, IconButton } from '../components/ui';
 import { WidgetErrorBoundary } from '../components/ErrorBoundary';
 import { AlarmButton, WindowControls } from '../shell/TitleBar';
 import { Logo } from '../components/Brand';
 import { BasicSettings, InfoSettings, LiveSettings, ShortcutSettings, UpdateSettings } from '../shell/Settings';
-import { WallpaperModal } from '../shell/Wallpaper';
 import DonationList from '../widgets/donations/DonationList';
 import QuickControl from '../widgets/QuickControl';
 import { MOBILE_ORDER, WIDGETS } from '../widgets/meta';
@@ -154,7 +153,6 @@ function WidgetPage({ id, onBack }: { id: WidgetId; onBack: () => void }) {
 /** 모바일 메뉴 > 설정 (p104): 기본 / 단축키 / 정보 / 벽지 / 로그아웃 */
 function SettingsPage({ onBack, onOpen }: { onBack: () => void; onOpen: (tab: SettingTab) => void }) {
   const t = useT();
-  const [wallpaper, setWallpaper] = useState(false);
   const [logout, setLogout] = useState(false);
   const item = 'w-full flex items-center justify-between px-4 h-12 text-body font-semibold border-b border-line-subtle hover:bg-surface-sunken';
   return (
@@ -164,9 +162,8 @@ function SettingsPage({ onBack, onOpen }: { onBack: () => void; onOpen: (tab: Se
       {desktop && <button className={item} onClick={() => onOpen('live')}>{t('투네이션 연동')} <ChevronRight size={16} className="text-text-tertiary" /></button>}
       {desktop && <button className={item} onClick={() => onOpen('update')}>{t('업데이트')} <ChevronRight size={16} className="text-text-tertiary" /></button>}
       <button className={item} onClick={() => onOpen('info')}>{t('정보')} <ChevronRight size={16} className="text-text-tertiary" /></button>
-      <button className={item} onClick={() => setWallpaper(true)}><span className="flex items-center gap-2"><Image size={16} /> {t('벽지')}</span> <ChevronRight size={16} className="text-text-tertiary" /></button>
+      <button className={item} onClick={() => openWallpaperWindow()}><span className="flex items-center gap-2"><Image size={16} /> {t('벽지')}</span> <ChevronRight size={16} className="text-text-tertiary" /></button>
       <button className={`${item} text-danger`} onClick={() => setLogout(true)}>{t('로그아웃')}</button>
-      {wallpaper && <WallpaperModal onClose={() => setWallpaper(false)} />}
       {logout && <Confirm danger confirmLabel={t('로그아웃')} message={t('로그아웃 하시겠습니까?')} onConfirm={() => { setLogout(false); api.logout(); }} onCancel={() => setLogout(false)} />}
     </FullPage>
   );

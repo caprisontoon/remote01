@@ -2,7 +2,7 @@
 // 1단계: 로그인, 후원 리스트(알림 목록 + 실시간), 퀵 제어, 다시 재생, 차단, 볼륨, 후원 사용, 알림 설정, 영상 설정,
 //        다른 기기·크리에이터 페이지에서 바뀐 설정 받기.
 // 2단계: 대기 중인 후원(퀘스트·럭키박스·플레이·영상 수락), 투표, 크루 후원, 뽑기(기록·완료·검색·잔여), 투네애드.
-// 채팅·알림(종) 목록·벽지는 아직 목업 동작을 쓴다.
+// 채팅·알림(종) 목록은 아직 목업 동작을 쓴다.
 import { MockBackend } from './mock';
 import type { DesktopBridge } from '../platform';
 import type { RemoteData } from '../state/data';
@@ -38,6 +38,8 @@ import {
   withVoteChoice,
   type VoteTable,
 } from './serverWidgets';
+import { boardFrom, confFromPacket, savedItemsFrom, type WallpaperBoard, type WallpaperItem, type WallpaperSave } from '../lib/wallpaper';
+import { closeWallpaperWindow } from '../platform';
 import { START_BLOCK_MESSAGE, isCrewLive, startBlockers, validateManual } from '../lib/crew';
 import { decompressFromBase64 } from 'lz-string';
 import type { DrawingPoint } from '../types';
@@ -143,6 +145,7 @@ export class ServerBackend extends MockBackend {
 
   private leave(message?: string) {
     void this.srv.chatStop();
+    closeWallpaperWindow();
     this.stop();
     clearInterval(this.crewTimer);
     clearTimeout(this.voteSync);
@@ -161,7 +164,7 @@ export class ServerBackend extends MockBackend {
       session: { ...s.session, phase: 'ready', user: { nickname: this.info?.linktag || '투네이션 계정', loginMethod: `${host} · ${how}` }, showAd: false },
       notice: prod
         ? { text: `[운영 서버] ${host}에 연결되었습니다. 일시정지·볼륨·후원 사용 등 조작이 실제 방송에 바로 반영됩니다.` }
-        : { text: `투네이션 서버(${host})에 연결되었습니다. 채팅·알림 목록·벽지를 뺀 위젯이 실제 데이터로 동작합니다.` },
+        : { text: `투네이션 서버(${host})에 연결되었습니다. 채팅·알림 목록을 뺀 위젯이 실제 데이터로 동작합니다.` },
       // 가상 데이터는 비우고 서버에서 받는다
       donations: [],
       pending: [],
@@ -289,6 +292,12 @@ export class ServerBackend extends MockBackend {
     }
     const code0 = Number(m.code);
     if (code0 === 403) return void this.loadDraw();
+    // 크리에이터 페이지에서 벽지 디자인을 바꿈 → 벽지 창에 반영 (기존 앱과 같이 conf만)
+    if (code0 === 480) {
+      const conf = confFromPacket(m);
+      if (conf) this.set((s) => ({ wallpaperConf: { seq: (s.wallpaperConf?.seq ?? 0) + 1, conf } }));
+      return;
+    }
     if (code0 === 475 && content?.toonad) return this.onAd(content.toonad as Record<string, unknown>, false);
     if (code0 === 463 && content?.toonad) return this.onAd(content.toonad as Record<string, unknown>, true);
     if (code0 === 474 && content?.hash) return void this.set((s) => ({ ads: s.ads.filter((a) => a.id !== String(content.hash)) }));
@@ -448,6 +457,38 @@ export class ServerBackend extends MockBackend {
   }
   private fail(what: string, e: unknown) {
     this.toast(`${what}: ${errText(e)}`, 'error', 4000);
+  }
+
+  // ------------------------------------------------------------------ 벽지 (기존 앱 벽지 관리창과 같은 요청)
+
+  async loadWallpaper(): Promise<WallpaperBoard | { error: string }> {
+    try {
+      const r = await this.srv.call({ method: 'GET', path: '/dapi/streamer/get/wallpapers/{hash}' });
+      const board = r.status < 400 ? boardFrom(r.body, this.info?.host ?? 'https://toon.at') : null;
+      if (!board) return { error: `벽지 정보를 받지 못했습니다. (${r.status < 400 ? serverText(r.body) : `HTTP ${r.status}`})` };
+      return board;
+    } catch (e) {
+      return { error: `벽지 정보를 받지 못했습니다. (${errText(e)})` };
+    }
+  }
+
+  async saveWallpaper(p: WallpaperSave): Promise<WallpaperItem[] | null> {
+    try {
+      const r = await this.srv.call({ method: 'POST', path: '/dapi/streamer/wallpaper/update/{hash}', form: { data: JSON.stringify(p) } });
+      return r.status < 400 ? savedItemsFrom(r.body) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  async setWallpaperHidden(hidden: boolean) {
+    try {
+      const r = await this.srv.call({ method: 'POST', path: '/dapi/streamer/wallpaper/update/visible/{hash}', form: { disabled: hidden ? 1 : 0 } });
+      // 기존 앱은 응답이 있으면 성공으로 본다
+      return r.status < 400 && !!r.body;
+    } catch {
+      return false;
+    }
   }
 
   // ------------------------------------------------------------------ 투표
@@ -1067,3 +1108,9 @@ function keepPerTab(items: Donation[]): Donation[] {
 
 const accOf = (donorId: string) => (donorId.startsWith('acc:') ? donorId.slice(4) : '');
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
+/** 서버 응답에서 사람이 읽을 문구 (없으면 응답 모양) */
+const serverText = (b: unknown) => {
+  const o = b as { message?: unknown; code?: unknown } | null;
+  if (o && typeof o === 'object') return `${o.code !== undefined ? `code ${String(o.code)} ` : ''}${typeof o.message === 'string' ? o.message.slice(0, 80) : ''}`.trim() || '알 수 없는 응답';
+  return typeof b === 'string' ? b.slice(0, 80) : '응답 없음';
+};

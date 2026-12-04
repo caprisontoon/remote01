@@ -122,6 +122,7 @@ function createMain() {
       d.keepInState = true;
       d.win.close();
     }
+    wallpaperWin?.close();
   });
   main.on('closed', () => {
     main = null;
@@ -209,6 +210,24 @@ ipcMain.on('widgets:detach', (_e, id: string, o: { screenX: number; screenY: num
   });
 });
 ipcMain.on('widgets:close', (_e, id: string) => detached.get(id)?.win.close());
+
+// 벽지 관리창 (기존 앱과 같이 창 하나: 1280×750, 최소 400×400, 프레임 없음). 이미 열려 있으면 앞으로
+let wallpaperWin: BrowserWindow | null = null;
+ipcMain.on('wallpaper:open', () => {
+  if (wallpaperWin && !wallpaperWin.isDestroyed()) {
+    if (wallpaperWin.isMinimized()) wallpaperWin.restore();
+    wallpaperWin.focus();
+    return;
+  }
+  const win = new BrowserWindow({ width: 1280, height: 750, minWidth: 400, minHeight: 400, frame: false, title: '벽지 관리창', backgroundColor: '#1a1e29', webPreferences });
+  wallpaperWin = win;
+  guardNavigation(win);
+  load(win, '/wallpaper');
+  win.on('closed', () => {
+    if (wallpaperWin === win) wallpaperWin = null;
+  });
+});
+ipcMain.on('wallpaper:close', () => wallpaperWin?.close());
 ipcMain.on('widgets:reattach', (_e, id: string) => {
   detached.get(id)?.win.close();
 });

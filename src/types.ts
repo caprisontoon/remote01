@@ -117,6 +117,10 @@ export interface ServerRef {
   acc: string;
   /** 투표 후원: 투표 해시와 고른 항목 번호 */
   vote?: { hash: string; value: number };
+  /** 서버가 준 이름 원문 (벽지 저장에 그대로 보낸다 — 기존 앱과 같이) */
+  rawName?: string;
+  /** 벽지 카드 이미지 정보 (replay_data) */
+  wall?: { extraImage?: string; signatureNoThumb?: boolean; crewSignature?: boolean };
 }
 
 export type ListTab = 'all' | 'game' | 'draw';
