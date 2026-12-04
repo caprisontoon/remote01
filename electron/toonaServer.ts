@@ -347,6 +347,7 @@ export class ToonaServer {
       const finish = (r: LoginResult) => {
         if (done) return;
         done = true;
+        this.ses.webRequest.onCompleted(null);
         if (this.loginWin && !this.loginWin.isDestroyed()) this.loginWin.close();
         this.loginWin = null;
         resolve(r);
@@ -357,9 +358,46 @@ export class ToonaServer {
         parent: parent ?? undefined,
         title: `투네이션 로그인 (${host.host})`,
         autoHideMenuBar: true,
+        // 로그인 페이지를 한 번 더 불러온 뒤 보인다 (아래 '미리 한 번 열기')
+        show: false,
         webPreferences: { partition: PARTITION, contextIsolation: true, nodeIntegration: false, sandbox: true },
       });
       this.loginWin = win;
+      const reveal = () => !win.isDestroyed() && !win.isVisible() && win.show();
+      setTimeout(reveal, 6000);
+      // 로그인 정보를 지운 뒤 첫 로그인이 로그인 화면으로 되돌아가는 일이 있어(첫 방문에 페이지가 만드는 쿠키가 필요한 것으로 보임),
+      // 로그인 페이지를 한 번 불러 쿠키를 받은 뒤 다시 불러서 보인다
+      let warmed = false;
+      win.webContents.on('did-finish-load', () => {
+        if (win.isDestroyed()) return;
+        const path = (() => {
+          try {
+            return new URL(win.webContents.getURL()).pathname;
+          } catch {
+            return '';
+          }
+        })();
+        if (!warmed && path.startsWith(PATHS.loginPage)) {
+          warmed = true;
+          this.record('info', '로그인 창: 로그인 페이지를 한 번 더 불러옵니다');
+          win.webContents.reload();
+          return;
+        }
+        reveal();
+      });
+      // 진단용 기록: 로그인 창이 지나가는 페이지와 요청 결과 (주소는 호스트·경로만, 쿼리는 남기지 않는다)
+      const wcId = win.webContents.id;
+      this.ses.webRequest.onCompleted({ urls: ['*://*/*'] }, (d) => {
+        if (d.webContentsId !== wcId || !['mainFrame', 'subFrame', 'xhr'].includes(d.resourceType)) return;
+        let where = d.url;
+        try {
+          const x = new URL(d.url);
+          where = `${x.host}${x.pathname}`;
+        } catch {
+          /* 그대로 */
+        }
+        this.record('info', `로그인 창 ${d.resourceType === 'mainFrame' ? '페이지' : '요청'}: ${d.method} ${where} → ${d.statusCode}`);
+      });
       // SNS 로그인 팝업은 같은 세션의 새 창으로 연다
       win.webContents.setWindowOpenHandler(() => ({
         action: 'allow',
