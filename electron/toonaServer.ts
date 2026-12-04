@@ -333,6 +333,17 @@ export class ToonaServer {
 
   // ------------------------------------------------------------------ 로그인
 
+  /** 진단용: 서버 주소에 붙는 쿠키 이름만 기록한다 (값은 남기지 않는다) */
+  private async recordCookies(when: string) {
+    try {
+      const list = await this.ses.cookies.get({ url: this.saved.host });
+      const names = [...new Set(list.map((c) => c.name))].sort();
+      this.record('info', `쿠키(${when}): ${names.length ? names.join(', ') : '없음'}`);
+    } catch {
+      /* 기록 실패는 무시 */
+    }
+  }
+
   /** 투네이션 웹 로그인 창. 로그인이 끝나 크리에이터 페이지로 넘어가면 세션을 받아 창을 닫는다 */
   async loginWithWeb(parent: BrowserWindow | null): Promise<LoginResult> {
     if (this.loginWin && !this.loginWin.isDestroyed()) {
@@ -344,8 +355,24 @@ export class ToonaServer {
       await this.clearing;
     }
     const host = new URL(this.saved.host);
+    // 로그아웃으로 쿠키를 지운 뒤 첫 로그인은 서버 세션이 만들어지지 않는 일이 있었다 (2026-12-04 연동 기록:
+    // 대시보드는 로그인된 채로 /service/login/session이 계속 {} → 같은 창에서 한 번 더 로그인하면 성공).
+    // 서버 세션 쿠키가 없을 때 로그인하면 로그인 정보가 서버 세션에 묶이지 않는 것으로 보여, 로그인 전에 세션 쿠키를 먼저 받아 둔다
+    await this.recordCookies('로그인 창 열기 전');
+    try {
+      // 서버에 닿지 않으면 로그인 창이 늦게 뜨지 않도록 3초까지만 기다린다 (접속 오류 안내는 로그인 창이 한다)
+      await Promise.race([
+        this.request(`${this.saved.host}${PATHS.loginSession}`, { noAuth: true }),
+        new Promise((_, rej) => setTimeout(() => rej(new Error('3초 안에 응답 없음')), 3000)),
+      ]);
+    } catch (e) {
+      this.record('info', `로그인 전 세션 준비 실패: ${(e as Error).message}`);
+    }
+    await this.recordCookies('세션 준비 뒤');
     return new Promise((resolve) => {
       let done = false;
+      // 세션 없이 대시보드까지 간 경우, 창을 닫지 않고 로그인 화면으로 한 번 되돌려 다시 로그인하게 한다
+      let relogged = false;
       const finish = (r: LoginResult) => {
         if (done) return;
         done = true;
@@ -397,6 +424,7 @@ export class ToonaServer {
         if (!u.pathname.startsWith('/streamer') || u.pathname.startsWith('/streamer/login') || u.pathname.startsWith('/streamer/redirect') || checking) return;
         checking = true;
         this.record('info', `로그인 창 이동: ${u.origin}${u.pathname}`);
+        void this.recordCookies('로그인 뒤');
         try {
           // 페이지가 스스로 로그인 마무리(쿠키 정리·로그인 확인)를 끝낼 때까지 기다렸다가 묻는다.
           // 너무 일찍 /service/login/session을 부르면 개발 서버에서 막 만든 로그인이 풀리는 일이 있었다 (2026-12-04 연동 기록:
@@ -441,6 +469,24 @@ export class ToonaServer {
           }
           const isObject = !!last?.body && typeof last.body === 'object';
           this.record('info', `세션 없음 (${u.pathname}, HTTP ${last?.status}, ${isObject ? 'JSON' : '페이지'})`);
+          await this.recordCookies('세션 없음');
+          // 빈 세션({})이면 이번 로그인이 서버 세션에 묶이지 않은 것. 이제는 세션 쿠키가 생겼으니 같은 창에서 한 번 더 로그인하게 한다
+          const empty = isObject && !Array.isArray(last!.body) && Object.keys(last!.body as object).length === 0;
+          if (empty && !relogged && !win.isDestroyed()) {
+            relogged = true;
+            this.record('info', '빈 세션 → 로그인 화면으로 되돌려 한 번 더 로그인 요청');
+            win.webContents.once('did-finish-load', () => {
+              if (win.isDestroyed()) return;
+              void win.webContents
+                .executeJavaScript(
+                  `(() => { const d = document.createElement('div'); d.textContent = ${JSON.stringify('로그인 확인이 끝나지 않았어요. 한 번만 더 로그인해 주세요.')}; d.style.cssText = 'position:fixed;left:0;right:0;top:0;z-index:2147483647;padding:12px 16px;background:#3b82f6;color:#fff;font:600 14px/1.4 sans-serif;text-align:center;pointer-events:none'; document.body.appendChild(d); })()`,
+                  true,
+                )
+                .catch(() => undefined);
+            });
+            void win.loadURL(`${this.saved.host}${PATHS.loginPage}`);
+            return;
+          }
           if (isObject) {
             const msg = serverMessage(last!.body);
             return finish({ ok: false, error: `로그인은 되었지만 크리에이터(알림창) 정보를 받지 못했습니다. 크리에이터 계정인지 확인해 주세요.${msg ? ` (서버: ${msg})` : ''} 크리에이터 계정이 맞다면 다시 로그인해 주시고, 계속되면 로그인 화면 아래 [연동 기록 저장]으로 기록을 보내 주세요.` });
