@@ -462,7 +462,9 @@ export type ServerEvent =
   | { type: 'chatStatus'; status: { platform: 'twitch' | 'chzzk'; state: 'connecting' | 'open' | 'error'; message?: string } }
   | { type: 'socket'; state: 'connecting' | 'open' | 'closed'; message?: string; url?: string }
   | { type: 'message'; data: unknown }
-  | { type: 'forceLogout'; message: string };
+  | { type: 'forceLogout'; message: string }
+  /** 웹 로그인 창: 로그인을 마치고 창을 숨긴 채 로그인 정보를 확인하는 중(checking) / 다시 로그인 창을 쓰는 중(waiting) */
+  | { type: 'loginCheck'; state: 'checking' | 'waiting' };
 
 export interface ServerInfo {
   host: string;
