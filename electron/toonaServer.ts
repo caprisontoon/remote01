@@ -192,7 +192,7 @@ export class ToonaServer {
     return this.saved.host + fillPath(p, { hash: this.sess?.hash ?? '', ...vars });
   }
 
-  /** 통합 API 주소: 직접 지정한 값 → 운영 api.toon.at, 개발 liveapi.toon.at, 스테이징 stgapi.toon.at (기존 앱 규칙) */
+  /** 통합 API 주소: 직접 지정한 값 → 운영 api.toon.at, 개발 devapi.toon.at(확인됨), 스테이징 stgapi.toon.at */
   apiBase(): string {
     if (this.saved.apiHost) return this.saved.apiHost;
     return defaultApiHost(this.saved.host);
@@ -605,7 +605,8 @@ export function defaultApiHost(host: string): string {
   const h = new URL(host).host;
   if (h === 'toon.at' || h === 'www.toon.at') return 'https://api.toon.at';
   if (/^stg\.toon\.at$/.test(h)) return 'https://stgapi.toon.at';
-  if (/^dev\d*\.toon\.at$/.test(h)) return 'https://liveapi.toon.at';
+  // 개발 서버: 크리에이터 페이지(dev.toon.at)의 크루 후원 요청에서 확인 (2026-12-04)
+  if (/^dev\d*\.toon\.at$/.test(h)) return 'https://devapi.toon.at';
   return host;
 }
 
