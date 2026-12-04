@@ -185,7 +185,9 @@ export function imageUrls(item: Pick<WallpaperItem, 'path' | 'extra_path'>, conf
   const basic = assets.hosts.map((h) => `${h}/assets/images/toonation/wallpaper/default_${conf.basic_image || 1}.gif`);
   if (!item.path) return basic;
   const dir = item.extra_path === 1 ? '__special_extra_alert_img__' : item.extra_path === 3 ? '__signature__' : '__streamer_wall_paper__';
-  return [...assets.cdns.map((c) => `${c}/${dir}/${item.path}.img`), ...basic];
+  // 시그니처는 웹 벽지창처럼 미리보기 이미지({hash}_thumb.img)를 먼저 쓴다 (원본은 영상일 수 있다)
+  const names = dir === '__signature__' ? [`${item.path}_thumb.img`, `${item.path}.img`] : [`${item.path}.img`];
+  return [...assets.cdns.flatMap((c) => names.map((n) => `${c}/${dir}/${n}`)), ...basic];
 }
 
 /** 업로드 이미지 썸네일 (이미지 바꾸기 창) */
@@ -198,8 +200,9 @@ export function wallpaperAssets(host: string): WallpaperAssets {
   const h = host.replace(/\/$/, '');
   const prodCdn = 'https://cache.cdn.toona.xyz/prod/uploaded';
   if (/\/\/(www\.)?toon\.at$/.test(h)) return { hosts: [h], cdns: [prodCdn] };
+  // 개발 서버 업로드 이미지: dev.cdn.toona.xyz/dev/uploaded (2026-12-04 웹 벽지창의 이미지 주소로 확인). 스테이징은 같은 규칙으로 추정
   const env = /\/\/dev\./.test(h) ? 'dev' : /\/\/stg\./.test(h) ? 'stg' : null;
-  return { hosts: [h, 'https://toon.at'], cdns: env ? [`https://cache.cdn.toona.xyz/${env}/uploaded`, prodCdn] : [prodCdn] };
+  return { hosts: [h, 'https://toon.at'], cdns: env ? [`https://${env}.cdn.toona.xyz/${env}/uploaded`, prodCdn] : [prodCdn] };
 }
 
 /** 서버 응답 {code, message:"<JSON>"} → 보드. 실패면 null */

@@ -65,6 +65,8 @@ describe('새 카드 이미지', () => {
     expect(imageUrls({ path: '', extra_path: 2 }, DEFAULT_WALLPAPER_CONF, a)).toEqual(['https://toon.at/assets/images/toonation/wallpaper/default_1.gif']);
     expect(imageUrls({ path: 'h', extra_path: 1 }, DEFAULT_WALLPAPER_CONF, a)[0]).toBe('https://cache.cdn.toona.xyz/prod/uploaded/__special_extra_alert_img__/h.img');
     expect(wallpaperAssets('https://dev.toon.at').hosts).toEqual(['https://dev.toon.at', 'https://toon.at']);
+    // 개발 서버 시그니처: 웹 벽지창과 같은 주소 (dev.cdn.toona.xyz/dev/uploaded/__signature__/{hash}_thumb.img)
+    expect(imageUrls({ path: 'O91', extra_path: 3 }, DEFAULT_WALLPAPER_CONF, wallpaperAssets('https://dev.toon.at'))[0]).toBe('https://dev.cdn.toona.xyz/dev/uploaded/__signature__/O91_thumb.img');
   });
 });
 
