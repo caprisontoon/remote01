@@ -30,16 +30,6 @@ contextBridge.exposeInMainWorld('toona', {
     onDragOver: (cb: (p: unknown) => void) => on('widgets:dragOver', cb),
     onDrop: (cb: (p: unknown) => void) => on('widgets:drop', cb),
   },
-  studio: {
-    open: () => ipcRenderer.send('studio:open'),
-    showRemote: (widget?: string) => ipcRenderer.send('studio:showRemote', widget),
-    setLive: (live: unknown) => ipcRenderer.send('studio:setLive', live),
-    getLive: () => ipcRenderer.invoke('studio:getLive'),
-    onLive: (cb: (live: unknown) => void) => on('studio:live', cb),
-    onConfirmClose: (cb: () => void) => on('studio:confirmClose', cb),
-    closeNow: () => ipcRenderer.send('studio:closeNow'),
-    onFocusWidget: (cb: (id: string) => void) => on('studio:focusWidget', cb),
-  },
   sync: {
     post: (msg: unknown) => ipcRenderer.send('sync:post', msg),
     on: (cb: (msg: unknown) => void) => on('sync:msg', cb),

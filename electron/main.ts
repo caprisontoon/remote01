@@ -1,7 +1,7 @@
 // 설치형 리모컨(Electron) 메인 프로세스.
 // 웹 리모컨과 같은 화면(dist)을 띄우고, 설치형 전용 기능을 맡는다:
 // 위젯 독립창 분리/복귀, 자석 기능, 압정(항상 위), 전역 단축키, 창 상태 저장.
-import { BrowserWindow, app, globalShortcut, ipcMain, screen, session, shell, type IpcMainEvent, type Rectangle } from 'electron';
+import { BrowserWindow, app, globalShortcut, ipcMain, session, shell, type IpcMainEvent, type Rectangle } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
 import { attachedGroup, snap, type Box } from './magnet';
@@ -16,9 +16,6 @@ const DEV_URL = process.env.VITE_DEV_SERVER_URL;
 const MAIN_MIN = { width: 400, height: 600 };
 /** 위젯 독립창 최소 크기 (Ground Control 플로팅 위젯과 같은 150×150) */
 const WIDGET_MIN = { width: 150, height: 150 };
-/** 방송 스튜디오 창: 처음 1440×860, 최소 1200×720 */
-const STUDIO_SIZE = { width: 1440, height: 860 };
-const STUDIO_MIN = { width: 1200, height: 720 };
 
 interface DetachedInfo {
   bounds: Rectangle;
@@ -29,8 +26,6 @@ interface SavedState {
   main?: Rectangle;
   maximized?: boolean;
   detached: Record<string, DetachedInfo>;
-  /** 방송 스튜디오 창 위치·크기·최대화 (닫을 때 저장, 다음에 같은 자리) */
-  studio?: { bounds?: Rectangle; maximized?: boolean };
 }
 
 const statePath = () => path.join(app.getPath('userData'), 'window-state.json');
@@ -120,14 +115,8 @@ function createMain() {
     rememberMain();
   });
   main.on('resize', rememberMain);
-  main.on('close', (e) => {
+  main.on('close', () => {
     rememberMain();
-    // 스튜디오가 방송 중이면 리모컨 창만 숨기고 앱(송출)은 계속 돈다. [리모컨 창 보기]로 다시 보인다
-    if (studio && studioLive.state !== 'off') {
-      e.preventDefault();
-      main?.hide();
-      return;
-    }
     // 메인을 닫으면 독립창도 닫되, 다음 실행에서 복원할 수 있게 상태는 남긴다
     for (const d of detached.values()) {
       d.keepInState = true;
@@ -184,84 +173,11 @@ function createDetached(id: string, info: DetachedInfo) {
   notifyWidgets();
 }
 
-// ---------------------------------------------------------------- 방송 스튜디오 창
-// 리모컨과 따로 띄우는 창 하나. 데이터는 위젯 독립창처럼 리모컨 창(leader)에서 받는다 (sync:*).
-// 송출 상태(studioLive)는 메인 프로세스가 들고 있어, 리모컨 창의 [방송 스튜디오] 버튼과 창 닫기 판단에 쓴다.
-// 목업 단계라 실제 송출은 없고, 다음 단계에서 송출 엔진(OBS)을 메인 프로세스 쪽에 붙인다.
-
-type StudioLive = { state: 'off' | 'starting' | 'live' | 'stopping'; since?: number };
-let studio: BrowserWindow | null = null;
-let studioLive: StudioLive = { state: 'off' };
-/** 방송 중 닫기 확인에서 [방송 종료하고 닫기]를 누른 뒤 */
-let studioForceClose = false;
-
-/** 저장한 위치가 지금 연결된 모니터 안에 있을 때만 쓴다 (모니터를 뺐으면 기본 위치) */
-function visibleOnSomeDisplay(b: Rectangle) {
-  return screen.getAllDisplays().some(({ workArea: a }) => b.x < a.x + a.width - 40 && b.x + b.width > a.x + 40 && b.y >= a.y - 8 && b.y < a.y + a.height - 40);
-}
-
-function rememberStudio() {
-  if (!studio) return;
-  const maximized = studio.isMaximized();
-  state.studio = { ...state.studio, maximized, ...(!maximized && !studio.isMinimized() ? { bounds: studio.getBounds() } : {}) };
-  saveState();
-}
-
-function sendStudioLive() {
-  for (const w of BrowserWindow.getAllWindows()) if (w !== studio) w.webContents.send('studio:live', studioLive);
-}
-
-function openStudio() {
-  if (studio) {
-    if (studio.isMinimized()) studio.restore();
-    studio.show();
-    studio.focus();
-    return;
-  }
-  const saved = state.studio?.bounds;
-  const bounds = saved && visibleOnSomeDisplay(saved) ? saved : STUDIO_SIZE;
-  studio = new BrowserWindow({
-    ...bounds,
-    minWidth: STUDIO_MIN.width,
-    minHeight: STUDIO_MIN.height,
-    frame: false,
-    show: false,
-    title: '방송 스튜디오 · TOONA',
-    backgroundColor: '#0e0f12',
-    webPreferences,
-  });
-  if (state.studio?.maximized) studio.maximize();
-  studioForceClose = false;
-  guardNavigation(studio);
-  load(studio, '/studio');
-  studio.once('ready-to-show', () => studio?.show());
-  studio.on('moved', rememberStudio);
-  studio.on('resized', rememberStudio);
-  studio.on('maximize', rememberStudio);
-  studio.on('unmaximize', rememberStudio);
-  studio.on('close', (e) => {
-    rememberStudio();
-    // 방송 중이면 바로 닫지 않고 스튜디오 화면에 확인 모달을 띄운다
-    if (studioLive.state !== 'off' && !studioForceClose) {
-      e.preventDefault();
-      studio?.webContents.send('studio:confirmClose');
-    }
-  });
-  studio.on('closed', () => {
-    studio = null;
-    studioLive = { state: 'off' };
-    sendStudioLive();
-    // 방송 중에 리모컨 창을 닫아 숨겨 둔 상태였다면 이제 앱을 끝낸다
-    if (main && !main.isVisible()) main.close();
-  });
-}
-
-function showRemote(widget?: string) {
+function showMain() {
   if (!main) return;
   if (main.isMinimized()) main.restore();
   main.show();
   main.focus();
-  if (widget) main.webContents.send('studio:focusWidget', widget);
 }
 
 function restoreDetached() {
@@ -353,19 +269,6 @@ ipcMain.on('widgets:dragEnd', (e, sx: number, sy: number) => {
   drag = null;
 });
 
-// 방송 스튜디오 창
-ipcMain.on('studio:open', () => openStudio());
-ipcMain.on('studio:showRemote', (_e, widget?: string) => showRemote(widget));
-ipcMain.on('studio:setLive', (_e, live: StudioLive) => {
-  studioLive = live;
-  sendStudioLive();
-});
-ipcMain.handle('studio:getLive', () => (studio ? studioLive : { state: 'off' }));
-ipcMain.on('studio:closeNow', () => {
-  studioForceClose = true;
-  studio?.close();
-});
-
 // 창 간 상태 동기화: 받은 메시지를 다른 모든 창에 전달
 ipcMain.on('sync:post', (e, msg: unknown) => {
   for (const w of BrowserWindow.getAllWindows()) if (w.webContents !== e.sender) w.webContents.send('sync:msg', msg);
@@ -434,7 +337,7 @@ ipcMain.on('app:quit', () => app.quit());
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
-  app.on('second-instance', () => showRemote());
+  app.on('second-instance', () => showMain());
   app.whenReady().then(() => {
     // 영상 후원 미리보기: 유튜브 embed는 Referer가 없으면(file:// 페이지) 재생을 막으므로 embed 요청에만 붙인다
     session.defaultSession.webRequest.onBeforeSendHeaders({ urls: ['https://www.youtube.com/embed/*', 'https://www.youtube-nocookie.com/embed/*'] }, (d, cb) => {
@@ -445,6 +348,8 @@ if (!app.requestSingleInstanceLock()) {
     createMain();
     setupUpdater();
   });
-  app.on('will-quit', () => globalShortcut.unregisterAll());
+  app.on('will-quit', () => {
+    globalShortcut.unregisterAll();
+  });
   app.on('window-all-closed', () => app.quit());
 }

@@ -5,7 +5,7 @@ name: pages
 # 결과는 gh-pages 브랜치에 들어가고 https://caprisontoon.github.io/remote01/ 에서 열린다.
 on:
   push:
-    branches: [main, 'claude/trusting-wozniak-ghvzg2']
+    branches: [main, 'claude/vigilant-euler-3wydak']
   workflow_dispatch:
 
 permissions:

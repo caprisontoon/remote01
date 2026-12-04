@@ -8,7 +8,7 @@ name: release
 #   버전별     https://github.com/caprisontoon/remote01/releases/download/v<버전>/TOONA-Setup-<버전>.exe
 on:
   push:
-    branches: [main, 'claude/trusting-wozniak-ghvzg2']
+    branches: [main, 'claude/vigilant-euler-3wydak']
     tags: ['v*']
 
 permissions:
