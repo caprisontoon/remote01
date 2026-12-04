@@ -59,8 +59,6 @@ contextBridge.exposeInMainWorld('toona', {
     call: (c: unknown) => ipcRenderer.invoke('server:call', c),
     fetchText: (url: string) => ipcRenderer.invoke('server:fetchText', url),
     loginWeb: () => ipcRenderer.invoke('server:loginWeb'),
-    loginSns: (platform: string) => ipcRenderer.invoke('server:loginSns', platform),
-    loginKey: (key: string) => ipcRenderer.invoke('server:loginKey', key),
     refreshChannels: () => ipcRenderer.invoke('server:refreshChannels'),
     loginController: (url: string) => ipcRenderer.invoke('server:loginController', url),
     logout: () => ipcRenderer.invoke('server:logout'),

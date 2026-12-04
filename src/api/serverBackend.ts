@@ -110,13 +110,8 @@ export class ServerBackend extends MockBackend {
     })();
   }
 
-  /** sns: value = 'twitch' | 'google' | 'naver' (플랫폼 로그인 페이지를 로그인 창에 바로 연다) */
-  async serverLogin(kind: 'web' | 'key' | 'controller' | 'sns', value?: string) {
-    const r =
-      kind === 'web' ? await this.srv.loginWeb()
-      : kind === 'sns' ? await this.srv.loginSns(value as 'twitch' | 'google' | 'naver')
-      : kind === 'key' ? await this.srv.loginKey(value ?? '')
-      : await this.srv.loginController(value ?? '');
+  async serverLogin(kind: 'web' | 'controller', value?: string) {
+    const r = kind === 'web' ? await this.srv.loginWeb() : await this.srv.loginController(value ?? '');
     if (r.ok) await this.enterServer();
     return r;
   }
@@ -880,7 +875,7 @@ export class ServerBackend extends MockBackend {
     if (this.info?.hasToken) return true;
     if (action || !this.crewNoTokenShown) {
       this.crewNoTokenShown = true;
-      this.toast('크루 후원은 [투네이션 로그인]으로 연결해야 사용할 수 있습니다. (웹 리모컨 주소·API 키 연결에는 로그인 토큰이 없습니다)', 'error', 6000);
+      this.toast('크루 후원은 [투네이션 로그인]으로 연결해야 사용할 수 있습니다. (웹 리모컨 주소 연결에는 로그인 토큰이 없습니다)', 'error', 6000);
     }
     return false;
   }

@@ -92,9 +92,6 @@ export interface DesktopBridge {
     fetchText(url: string): Promise<string | null>;
     /** 투네이션 웹 로그인 창 (캡차·SNS는 웹페이지가 처리) */
     loginWeb(): Promise<LoginResult>;
-    /** SNS 로그인: 플랫폼 로그인 페이지를 로그인 창에 바로 연다 */
-    loginSns(platform: 'twitch' | 'google' | 'naver'): Promise<LoginResult>;
-    loginKey(key: string): Promise<LoginResult>;
     /** 연결된 방송 채널(채팅용)을 다시 받는다 */
     refreshChannels(): Promise<void>;
     /** 웹 리모컨 주소(…/widget/controller/<해시>)로 연결 */

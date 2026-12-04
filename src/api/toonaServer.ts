@@ -10,11 +10,6 @@ export const DEFAULT_SERVER_HOST = 'https://dev.toon.at';
 export const PATHS = {
   loginPage: '/streamer/login',
   loginSession: '/service/login/session',
-  /** SNS 로그인용 state 값 (플랫폼별 payload) */
-  loginPayload: '/service/login/payload',
-  /** SNS 로그인 뒤 돌아오는 주소 (redirect_uri) */
-  snsRedirect: '/streamer/redirect',
-  apiKeyLogin: '/dapi/fetch/streamingapp/v3/{key}',
   controllerPage: '/widget/controller/{hash}',
   alertList: '/service/alertlist/{hash}',
   alertConf: '/service/alertconf/{hash}',
@@ -400,11 +395,12 @@ export function findSocketBase(html: string): string | null {
   return ok[0] ?? null;
 }
 
-/** 로그인 세션 응답(/service/login/session, API 키 로그인)을 정리한다 */
+/** 로그인 세션 응답(/service/login/session)을 정리한다 */
 export interface ServerSession {
   hash: string;
   linktag?: string;
   jwt?: string;
+  /** apikey: 2.6.x까지의 API 키 로그인 (이전에 저장된 세션 호환용) */
   method: 'web' | 'apikey' | 'controller';
   /** 연결된 방송 채널 (채팅 연결에 쓴다): 트위치 로그인 이름, 치지직 채널 ID, 유튜브 채널 ID */
   channels?: { twitch?: string; chzzk?: string; youtube?: string };
@@ -452,15 +448,6 @@ export function parseControllerUrl(input: string): { host: string; hash: string 
 /** 운영 서버면 true (조작이 실제 방송에 반영된다) */
 export const isProductionHost = (host: string) => /^https:\/\/(www\.)?toon\.at$/.test(host);
 
-export function parseApiKeyLogin(res: unknown): ServerSession | null {
-  if (!res || typeof res !== 'object' || 'error' in (res as object)) return null;
-  const r = res as { widget?: { alert_controller?: string }; donation_link?: string };
-  const hash = /\/widget\/controller\/([^/?#]+)/.exec(r.widget?.alert_controller ?? '')?.[1];
-  if (!hash) return null;
-  const linktag = /\/donate\/([^/?#]+)/.exec(r.donation_link ?? '')?.[1];
-  return { hash, linktag, method: 'apikey' };
-}
-
 /** 로그 기록에 남기기 전에 해시·토큰을 가린다 */
 export function maskSecrets(text: string, secrets: (string | undefined)[]): string {
   let out = text;
@@ -483,7 +470,7 @@ export interface ServerInfo {
   /** 통합 API 주소 (직접 지정한 값, 비면 apiDefault 사용) */
   apiHost: string;
   apiDefault: string;
-  /** 로그인 토큰(JWT)이 있는지. 웹 리모컨 주소·API 키 연결에는 없다 */
+  /** 로그인 토큰(JWT)이 있는지. 웹 리모컨 주소 연결에는 없다 */
   hasToken: boolean;
   /** 연결된 방송 채널 (채팅 연결용) */
   channels: NonNullable<ServerSession['channels']>;
@@ -523,48 +510,3 @@ export interface ServerCall {
 
 export type LoginResult = { ok: true } | { ok: false; error: string };
 
-// ---------------------------------------------------------------- SNS 로그인
-// 기존 설치형 리모컨과 같은 흐름 (docs/server/3차-API.md 'SNS 로그인'):
-// 1) GET /service/login/payload → 플랫폼별 state  2) 플랫폼 로그인 페이지(OAuth)를 로그인 창에 연다
-// 3) 로그인이 끝나 서버(/streamer/redirect → /streamer/…)로 돌아오면 /service/login/session으로 세션을 받는다.
-// 클라이언트 ID는 투네이션 앱 공개 식별자(기존 앱에 들어 있는 값)이고, 운영/개발 서버에 따라 다르다.
-
-export type SnsPlatform = 'twitch' | 'google' | 'naver';
-
-const SNS_CLIENT_ID: Record<'prod' | 'dev', Record<SnsPlatform, string>> = {
-  prod: { twitch: 'ojjuypaoxhpwzunfdbasove4n223msx', google: '198301264316-b6rkiea2uuf0r2cosuclpcbf62dd3sae.apps.googleusercontent.com', naver: '4rwelCCC1TAsIp7sZVzV' },
-  dev: { twitch: 'kkxqn1ovirw9yg5uedusgf0s3luzhp', google: '74114274996-hqcsnsipmiccgd1q31upmcoia59nts2e.apps.googleusercontent.com', naver: '4rwelCCC1TAsIp7sZVzV' },
-};
-
-const SNS_AUTH: Record<SnsPlatform, { url: string; scope: string; extra?: string }> = {
-  twitch: { url: 'https://id.twitch.tv/oauth2/authorize', scope: 'user_read+chat:read+channel_subscriptions+channel_read+moderator:read:followers' },
-  google: { url: 'https://accounts.google.com/o/oauth2/v2/auth', scope: 'email+profile+https://www.googleapis.com/auth/youtube.readonly', extra: 'access_type=offline&prompt=consent&' },
-  naver: { url: 'https://nid.naver.com/oauth2.0/authorize', scope: 'email+profile_image' },
-};
-
-/** /service/login/payload 응답 → 플랫폼별 state */
-export function parseLoginPayload(body: unknown): Partial<Record<SnsPlatform, string>> | null {
-  const o = typeof body === 'string' ? safeJson(body) : body;
-  if (!o || typeof o !== 'object') return null;
-  const r = o as Record<string, unknown>;
-  const pick = (k: string) => (typeof r[k] === 'string' && r[k] ? (r[k] as string) : undefined);
-  const out = { twitch: pick('payload_twitch'), google: pick('payload_google'), naver: pick('payload_naver') };
-  return out.twitch || out.google || out.naver ? out : null;
-}
-
-function safeJson(s: string): unknown {
-  try {
-    return JSON.parse(s);
-  } catch {
-    return null;
-  }
-}
-
-/** 플랫폼 로그인 페이지 주소 (state = payload, redirect_uri = 서버/streamer/redirect) */
-export function snsLoginUrl(platform: SnsPlatform, host: string, state: string): string {
-  const a = SNS_AUTH[platform];
-  const base = host.replace(/\/+$/, '');
-  const clientId = SNS_CLIENT_ID[isProductionHost(base) ? 'prod' : 'dev'][platform];
-  const redirect = encodeURIComponent(`${base}${PATHS.snsRedirect}`);
-  return `${a.url}?${a.extra ?? ''}state=${encodeURIComponent(state)}&response_type=code&client_id=${clientId}&redirect_uri=${redirect}&scope=${a.scope}`;
-}

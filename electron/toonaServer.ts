@@ -1,7 +1,7 @@
 // 투네이션 서버(기본: 개발 서버 https://dev.toon.at) 연동 — 설치형 메인 프로세스.
 // 기존 설치형 리모컨과 같은 방식으로 통신한다 (브라우저 CORS 제약이 없는 메인 프로세스에서 호출).
 //  - 로그인: 투네이션 웹 로그인 창(캡차·SNS는 웹페이지가 처리) → 쿠키로 /service/login/session → 알림창 해시
-//           또는 API 키 로그인(/dapi/fetch/streamingapp/v3/{key})
+//           또는 웹 리모컨 주소(/widget/controller/{hash})
 //  - 요청: 알림 목록·리모컨 설정 받기, 일시정지·건너뛰기·볼륨·켜기/끄기 명령 보내기
 //  - 실시간: wss://…/base64({auth: 해시, service:"alertcontroller"}), 12초마다 #ping
 //  - 연동 기록: 요청·응답·웹소켓 메시지를 최근 400개까지 보관하고, 비밀값을 가려 파일로 내보낸다
@@ -18,13 +18,9 @@ import {
   findSocketBase,
   maskSecrets,
   channelsFrom,
-  parseApiKeyLogin,
   parseControllerUrl,
   parseLoginSession,
-  parseLoginPayload,
-  snsLoginUrl,
   socketUrl,
-  type SnsPlatform,
   type HttpResult,
   type LoginResult,
   type ServerCommand,
@@ -38,7 +34,6 @@ import {
 const PARTITION = 'persist:toona-server';
 /** 로그인 직후 세션 확인: 바로 한 번, 그 뒤 잠깐씩 기다리며 다시 (모두 약 5초) */
 const SESSION_RETRY_MS = [0, 400, 700, 1200, 2500];
-const SNS_NAME: Record<SnsPlatform, string> = { google: '유튜브(구글)', naver: '치지직(네이버)', twitch: '트위치' };
 const PING_MS = 12_000;
 const RECONNECT_MS = 10_000;
 const LOG_MAX = 400;
@@ -315,25 +310,8 @@ export class ToonaServer {
 
   // ------------------------------------------------------------------ 로그인
 
-  /**
-   * SNS 로그인 (기존 설치형 리모컨과 같은 흐름): 서버에서 state(payload)를 받아 플랫폼 로그인 페이지를 로그인 창에 바로 연다.
-   * 플랫폼 로그인 뒤 서버(/streamer/redirect → /streamer/…)로 돌아오면 웹 로그인과 같이 세션을 받는다.
-   */
-  async loginWithSns(parent: BrowserWindow | null, platform: SnsPlatform): Promise<LoginResult> {
-    let state: string | undefined;
-    try {
-      const r = await this.request(this.url(PATHS.loginPayload));
-      state = parseLoginPayload(r.body)?.[platform];
-      this.record('info', `SNS 로그인 준비 (${platform}): ${state ? 'state 받음' : `state 없음 (HTTP ${r.status})`}`);
-    } catch (e) {
-      return { ok: false, error: `${new URL(this.saved.host).host}에 접속할 수 없습니다 (${(e as Error).message}). 사내망에 연결되어 있는지 확인해 주세요.` };
-    }
-    if (!state) return { ok: false, error: 'SNS 로그인 준비 정보를 받지 못했습니다. [투네이션 로그인]으로 로그인해 주세요.' };
-    return this.loginWithWeb(parent, { url: snsLoginUrl(platform, this.saved.host, state), sns: platform });
-  }
-
   /** 투네이션 웹 로그인 창. 로그인이 끝나 크리에이터 페이지로 넘어가면 세션을 받아 창을 닫는다 */
-  loginWithWeb(parent: BrowserWindow | null, start?: { url: string; sns: SnsPlatform }): Promise<LoginResult> {
+  loginWithWeb(parent: BrowserWindow | null): Promise<LoginResult> {
     if (this.loginWin && !this.loginWin.isDestroyed()) {
       this.loginWin.focus();
       return Promise.resolve({ ok: false, error: '로그인 창이 이미 열려 있습니다.' });
@@ -352,7 +330,7 @@ export class ToonaServer {
         width: 480,
         height: 780,
         parent: parent ?? undefined,
-        title: start ? `${SNS_NAME[start.sns]} 로그인 · 투네이션 (${host.host})` : `투네이션 로그인 (${host.host})`,
+        title: `투네이션 로그인 (${host.host})`,
         autoHideMenuBar: true,
         webPreferences: { partition: PARTITION, contextIsolation: true, nodeIntegration: false, sandbox: true },
       });
@@ -375,7 +353,7 @@ export class ToonaServer {
           return finish({ ok: false, error: '탈퇴 신청한 계정입니다. 투네이션 웹사이트에서 계정을 복구한 뒤 다시 로그인해 주세요.' });
         }
         // 로그인이 끝나면 /streamer/… (대시보드 등)로 넘어간다. SNS 로그인이 돌아오는 /streamer/redirect는 세션을 만드는 중이라 다음 페이지를 기다린다
-        if (!u.pathname.startsWith('/streamer') || u.pathname.startsWith('/streamer/login') || u.pathname.startsWith(PATHS.snsRedirect) || checking) return;
+        if (!u.pathname.startsWith('/streamer') || u.pathname.startsWith('/streamer/login') || u.pathname.startsWith('/streamer/redirect') || checking) return;
         checking = true;
         this.record('info', `로그인 창 이동: ${u.origin}${u.pathname}`);
         try {
@@ -389,7 +367,7 @@ export class ToonaServer {
             const s = parseLoginSession(last.body);
             if (s) {
               this.saveSession(s);
-              this.record('info', `로그인 성공 (${start ? `SNS ${start.sns}` : '웹'}, linktag=${s.linktag ?? '-'})`);
+              this.record('info', `로그인 성공 (웹, linktag=${s.linktag ?? '-'})`);
               return finish({ ok: true });
             }
             // 객체(JSON)인데 해시가 없으면 크리에이터 계정이 아니다 → 더 기다려도 같다
@@ -400,8 +378,6 @@ export class ToonaServer {
           if (isObject) return finish({ ok: false, error: '로그인은 되었지만 크리에이터(알림창) 정보를 받지 못했습니다. 크리에이터 계정인지 확인해 주세요.' });
           // 세션 대신 페이지가 온다 = 아직 로그인되지 않음
           if (u.pathname.startsWith('/streamer/dashboard')) {
-            // SNS 계정이 투네이션 ID와 연결되지 않았으면 대시보드로 오지만 세션이 없다 (기존 앱 안내 문구)
-            if (start) return finish({ ok: false, error: 'SNS 로그인은 투네이션 ID와 연결해야 로그인할 수 있습니다. 투네이션 ID를 먼저 만들고 SNS 계정을 연결한 뒤 다시 로그인해 주세요.' });
             return finish({ ok: false, error: '로그인 상태를 확인하지 못했습니다. 잠시 뒤 다시 로그인해 주세요. 계속되면 설정 > 투네이션 연동 > [연동 기록 저장]으로 기록을 보내 주세요.' });
           }
           // 대시보드가 아닌 중간 페이지면 창을 닫지 않고 다음 이동을 기다린다
@@ -427,23 +403,8 @@ export class ToonaServer {
         }
       });
       win.on('closed', () => finish({ ok: false, error: '로그인 창을 닫았습니다.' }));
-      void win.loadURL(start?.url ?? `${this.saved.host}${PATHS.loginPage}`);
+      void win.loadURL(`${this.saved.host}${PATHS.loginPage}`);
     });
-  }
-
-  async loginWithKey(key: string): Promise<LoginResult> {
-    const k = key.trim();
-    if (!/^[A-Za-z0-9_-]{8,}$/.test(k)) return { ok: false, error: 'API 키 형식이 올바르지 않습니다.' };
-    try {
-      const r = await this.request(this.saved.host + fillPath(PATHS.apiKeyLogin, { key: k }));
-      const s = parseApiKeyLogin(r.body);
-      if (!s) return { ok: false, error: 'API 키로 로그인하지 못했습니다. 키를 확인해 주세요.' };
-      this.saveSession(s);
-      this.record('info', `로그인 성공 (API 키, linktag=${s.linktag ?? '-'})`);
-      return { ok: true };
-    } catch (e) {
-      return { ok: false, error: `${new URL(this.saved.host).host}에 접속할 수 없습니다: ${(e as Error).message}` };
-    }
   }
 
   /** 웹 리모컨 주소로 연결: 주소의 서버로 바꾸고 해시를 세션으로 쓴다. 알림 목록을 받아 보고 맞는지 확인한다 */
