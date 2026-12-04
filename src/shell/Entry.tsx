@@ -53,6 +53,12 @@ function ServerLogin() {
   const [url, setUrl] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState<string | null>(null);
+  // 로그인이 안 될 때 원인 확인용: 서버와 주고받은 기록(비밀값은 가림)을 파일로 저장
+  const exportLog = async () => {
+    const r = await desktop?.server.exportLog();
+    if (r?.ok) setSaved(r.path ?? '');
+  };
   useEffect(() => {
     void desktop?.server.info().then((i) => setHost(new URL(i.host).host));
   }, []);
@@ -80,7 +86,11 @@ function ServerLogin() {
           <ControllerUrlHint url={url} />
           <Button variant="secondary" className="w-full" disabled={!parseControllerUrl(url) || !!busy} onClick={() => void run('controller')}>{busy === 'controller' ? '연결 중…' : '웹 리모컨 주소로 연결'}</Button>
         </div>
-        <button className="mt-5 block mx-auto text-caption text-text-tertiary hover:underline" onClick={() => switchDataSource('mock')}>체험용 목업 데이터로 돌아가기</button>
+        <div className="mt-5 flex justify-center gap-4 text-caption text-text-tertiary">
+          <button className="hover:underline" onClick={() => void exportLog()}>연동 기록 저장</button>
+          <button className="hover:underline" onClick={() => switchDataSource('mock')}>체험용 목업 데이터로 돌아가기</button>
+        </div>
+        {saved && <p className="mt-2 text-micro text-text-secondary text-center break-all">저장했습니다: {saved}</p>}
       </div>
       {error && <Alert title="로그인 실패" message={error} onClose={() => setError(null)} />}
     </Screen>
