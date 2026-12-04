@@ -256,6 +256,7 @@ export class ServerBackend extends MockBackend {
       else this.set({ live: { state: 'error', message: ev.message ?? '연결이 끊겼습니다.', retrying: true } });
       return;
     }
+    if (ev.type !== 'message') return;
     const msg = ev.data;
     if (!msg || typeof msg !== 'object') return;
     const m = msg as Record<string, unknown>;

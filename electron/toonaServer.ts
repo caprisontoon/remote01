@@ -425,6 +425,14 @@ export class ToonaServer {
         checking = true;
         this.record('info', `로그인 창 이동: ${u.origin}${u.pathname}`);
         void this.recordCookies('로그인 뒤');
+        // 로그인 정보를 확인하는 동안(1~2초) 크리에이터 페이지가 보이지 않게 창을 숨긴다. 확인에 실패해 창을 계속 쓸 때만 다시 보여 준다
+        if (!win.isDestroyed()) win.hide();
+        this.emit({ type: 'loginCheck', state: 'checking' });
+        const showAgain = () => {
+          if (done || win.isDestroyed()) return;
+          win.show();
+          this.emit({ type: 'loginCheck', state: 'waiting' });
+        };
         try {
           // 페이지가 스스로 로그인 마무리(쿠키 정리·로그인 확인)를 끝낼 때까지 기다렸다가 묻는다.
           // 너무 일찍 /service/login/session을 부르면 개발 서버에서 막 만든 로그인이 풀리는 일이 있었다 (2026-12-04 연동 기록:
@@ -485,6 +493,7 @@ export class ToonaServer {
                 .catch(() => undefined);
             });
             void win.loadURL(`${this.saved.host}${PATHS.loginPage}`);
+            showAgain();
             return;
           }
           if (isObject) {
@@ -496,6 +505,7 @@ export class ToonaServer {
             return finish({ ok: false, error: '로그인 상태를 확인하지 못했습니다. 잠시 뒤 다시 로그인해 주세요. 계속되면 로그인 화면 아래 [연동 기록 저장]으로 기록을 보내 주세요.' });
           }
           // 대시보드가 아닌 중간 페이지면 창을 닫지 않고 다음 이동을 기다린다
+          showAgain();
         } catch (e) {
           finish({ ok: false, error: `세션을 받지 못했습니다: ${(e as Error).message}` });
         } finally {

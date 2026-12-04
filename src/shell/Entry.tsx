@@ -62,11 +62,15 @@ function ServerLogin() {
   useEffect(() => {
     void desktop?.server.info().then((i) => setHost(new URL(i.host).host));
   }, []);
+  // 로그인 창에서 로그인을 마치면 창을 숨기고 로그인 정보를 확인한다. 그동안 버튼에 확인 중임을 보여 준다
+  const [checking, setChecking] = useState(false);
+  useEffect(() => desktop?.server.onEvent((ev) => ev.type === 'loginCheck' && setChecking(ev.state === 'checking')), []);
   const run = async (kind: 'web' | 'controller') => {
     setBusy(kind);
     setError(null);
     const r = await api.serverLogin(kind, kind === 'controller' ? url : undefined);
     setBusy(null);
+    setChecking(false);
     if (!r.ok && r.error !== '로그인 창을 닫았습니다.') setError(r.error);
   };
   const field = `${fieldClass} w-full !h-11 px-3`;
@@ -78,7 +82,7 @@ function ServerLogin() {
           <h1 className="mt-2 text-body font-semibold text-text-secondary">크리에이터 리모컨 로그인</h1>
           <p className="mt-1 text-caption text-text-tertiary">투네이션 서버 · <b className="text-text-secondary">{host || '…'}</b></p>
         </div>
-        <Button size="lg" className="w-full" disabled={!!busy} onClick={() => void run('web')}>{busy === 'web' ? '로그인 창에서 로그인해 주세요…' : '투네이션 로그인'}</Button>
+        <Button size="lg" className="w-full" disabled={!!busy} onClick={() => void run('web')}>{busy === 'web' ? (checking ? '로그인 확인 중…' : '로그인 창에서 로그인해 주세요…') : '투네이션 로그인'}</Button>
         <p className="mt-2 text-micro text-text-tertiary text-center">투네이션 로그인 창이 열립니다. 아이디·SNS 로그인 모두 그 창에서 하면 됩니다.</p>
         <div className="mt-6 pt-4 border-t border-line space-y-2">
           <div className="text-caption font-semibold text-text-secondary">웹 리모컨 주소로 연결</div>
