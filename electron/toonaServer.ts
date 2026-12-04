@@ -171,6 +171,11 @@ export class ToonaServer {
     if (this.log.length > LOG_MAX) this.log.length = LOG_MAX;
   }
 
+  /** 화면 쪽에서 남기는 진단 기록 */
+  note(text: string, body?: unknown) {
+    this.record('info', text, body);
+  }
+
   async exportLog(parent: BrowserWindow | null): Promise<{ ok: boolean; path?: string }> {
     const stamp = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '');
     const opts = { defaultPath: path.join(app.getPath('downloads'), `toona-연동기록-${stamp}.json`), filters: [{ name: 'JSON', extensions: ['json'] }] };

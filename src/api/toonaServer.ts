@@ -172,12 +172,45 @@ function build(o: {
     const p = o.replay?.painting as Record<string, unknown> | undefined;
     if (p) d.title = str(p.painting_title);
   }
-  // 벽지 카드 이미지 (기존 앱 imagePath·extraPathType이 보는 값)
-  const extraImage = str(o.replay?.extra_image);
-  const sigs = (o.replay?.signature as { Signatures?: { Thumbnail?: unknown }[] } | undefined)?.Signatures;
-  const crewType = (o.replay?.crew as { crew_donation_type?: unknown } | undefined)?.crew_donation_type;
-  if (extraImage || sigs || crewType) d.server.wall = { extraImage: extraImage || undefined, signatureNoThumb: d.server.code === 1400 && !str(sigs?.[0]?.Thumbnail), crewSignature: crewType === 'SIGNATURE' };
+  // 벽지 카드 이미지 (기존 앱 imagePath·extraPathType이 보는 값 + 시그니처 이미지)
+  const w = wallImageOf(o.replay, d.server.code);
+  if (w) d.server.wall = w;
   return d;
+}
+
+/**
+ * 벽지 카드 이미지 정보. 기존 앱은 replay_data.extra_image만 썼는데, 개발 서버의 시그니처 후원은 이 값 없이
+ * signature.Signatures[0]에 이미지가 있어 모든 카드가 기본 이미지로 보였다 → 시그니처 이미지도 찾는다.
+ * fields: 이미지 관련 원본 값 (벽지 등록할 때 연동 기록에 남겨 원인을 확인한다)
+ */
+export function wallImageOf(replay: Record<string, unknown> | null | undefined, code: number): ServerRef['wall'] | undefined {
+  if (!replay) return undefined;
+  const crew = replay.crew as { crew_donation_type?: unknown; signature?: { Signatures?: unknown } } | undefined;
+  const sigList = (replay.signature as { Signatures?: unknown } | undefined)?.Signatures ?? crew?.signature?.Signatures;
+  const sig0 = Array.isArray(sigList) ? (sigList[0] as Record<string, unknown> | undefined) : undefined;
+  const sigRaw = sig0 ? (['Thumbnail', 'thumbnail', 'Image', 'image', 'ImagePath', 'Path', 'Hash', 'hash'].map((k) => str(sig0[k])).find(Boolean) ?? '') : '';
+  const extraImage = str(replay.extra_image) || undefined;
+  const signatureImage = imageHash(sigRaw) || undefined;
+  const fields: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(replay)) if (/image|signature|thumb/i.test(k)) fields[k] = v;
+  if (crew?.signature) fields['crew.signature'] = crew.signature;
+  const hasFields = Object.keys(fields).length > 0;
+  if (!extraImage && !signatureImage && !crew && !sig0 && !hasFields) return undefined;
+  return {
+    extraImage,
+    signatureImage,
+    signatureNoThumb: code === 1400 && !sigRaw,
+    crewSignature: crew?.crew_donation_type === 'SIGNATURE',
+    fields: hasFields ? JSON.stringify(fields).slice(0, 1500) : undefined,
+  };
+}
+
+/** 이미지 값 → 업로드 hash (주소면 마지막 경로에서 확장자를 뺀 이름) */
+function imageHash(v: string): string {
+  if (!v) return '';
+  if (!/[/:]/.test(v)) return v.replace(/\.img$/, '');
+  const last = v.split('?')[0].split('/').filter(Boolean).pop() ?? '';
+  return last.replace(/\.[a-z0-9]+$/i, '');
 }
 
 /** GET /service/alertlist/{hash} 의 list 항목 하나 */

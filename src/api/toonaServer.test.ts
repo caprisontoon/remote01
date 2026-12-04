@@ -18,6 +18,7 @@ import {
   socketToDonation,
   socketUrl,
   tickToMs,
+  wallImageOf,
 } from './toonaServer';
 
 const b64url = (o: unknown) => Buffer.from(JSON.stringify(o)).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -139,3 +140,21 @@ describe('로그인·접속', () => {
   });
 });
 
+
+describe('벽지 카드 이미지 (wallImageOf)', () => {
+  it('extra_image가 있으면 그대로', () => {
+    expect(wallImageOf({ extra_image: 'EXTRA' }, 100)).toMatchObject({ extraImage: 'EXTRA' });
+  });
+  it('시그니처: extra_image가 없으면 Signatures[0] 이미지 (주소면 파일 이름만)', () => {
+    expect(wallImageOf({ signature_name: '하트', signature: { Signatures: [{ Name: '하트', Thumbnail: 'SIGHASH' }] } }, 1400)).toMatchObject({ signatureImage: 'SIGHASH', signatureNoThumb: false });
+    expect(wallImageOf({ signature: { Signatures: [{ Thumbnail: 'https://cache.cdn.toona.xyz/dev/uploaded/__signature__/ABC.img?v=1' }] } }, 1400)?.signatureImage).toBe('ABC');
+    expect(wallImageOf({ signature: { Signatures: [{ Name: 'x' }] } }, 1400)?.signatureNoThumb).toBe(true);
+  });
+  it('크루 시그니처', () => {
+    expect(wallImageOf({ crew: { crew_donation_type: 'SIGNATURE', signature: { Signatures: [{ Thumbnail: 'CREWSIG' }] } } }, 1600)).toMatchObject({ signatureImage: 'CREWSIG', crewSignature: true });
+  });
+  it('이미지 정보가 없으면 없음', () => {
+    expect(wallImageOf({ code: 1, image: null }, 100)?.extraImage).toBeUndefined();
+    expect(wallImageOf(null, 100)).toBeUndefined();
+  });
+});

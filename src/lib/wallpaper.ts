@@ -58,6 +58,8 @@ export interface WallpaperEntry {
   info: WallpaperDonationInfo;
   /** 후원에 붙은 이미지 (replay_data.extra_image) */
   extraImage?: string;
+  /** 시그니처 이미지 (signature.Signatures[0]) — extra_image가 없을 때 쓴다 */
+  signatureImage?: string;
   /** 시그니처 후원인데 썸네일이 없음 */
   signatureNoThumb?: boolean;
   /** 크루 후원의 시그니처 유형 */
@@ -151,15 +153,16 @@ export function donationInfo(o: { code: number; alertType?: string; timeRaw: str
  * 새 카드의 이미지 (path·extra_path). 기존 앱은 둘을 서로 다른 규칙으로 정해 폴더가 어긋나는 경우가 있어,
  * 여기서는 고른 이미지에 맞는 폴더를 함께 정한다.
  */
-export function entryImage(e: Pick<WallpaperEntry, 'extraImage' | 'signatureNoThumb' | 'crewSignature' | 'info'>, conf: WallpaperConf | null): { path: string; extra_path: number } {
+export function entryImage(e: Pick<WallpaperEntry, 'extraImage' | 'signatureImage' | 'signatureNoThumb' | 'crewSignature' | 'info'>, conf: WallpaperConf | null): { path: string; extra_path: number } {
   const code = Number(e.info.alert_type_raw);
   const signature = code === 1400 || (code === 1600 && !!e.crewSignature);
-  if (!conf) return e.extraImage ? { path: e.extraImage, extra_path: signature ? 3 : 1 } : { path: '', extra_path: 2 };
+  // 후원 이미지: extra_image, 없으면 시그니처 이미지
+  const own = e.extraImage ? { path: e.extraImage, extra_path: signature ? 3 : 1 } : signature && e.signatureImage ? { path: e.signatureImage, extra_path: 3 } : null;
+  if (!conf) return own ?? { path: '', extra_path: 2 };
   const custom = { path: conf.custom_image_path ?? '', extra_path: 2 };
   if (Number(conf.donation_image_first_type) === 0) return custom;
-  if (code === 1400 && e.signatureNoThumb) return { path: '', extra_path: 2 };
-  if (e.extraImage) return { path: e.extraImage, extra_path: signature ? 3 : 1 };
-  return custom;
+  if (code === 1400 && e.signatureNoThumb && !own) return { path: '', extra_path: 2 };
+  return own ?? custom;
 }
 
 export const NEW_POSITION = { x_coordinate: 0.375, y_coordinate: 0.375 };
@@ -330,9 +333,10 @@ export function entryFromDonation(d: Donation, now = Date.now()): WallpaperEntry
   const code = d.server?.code ?? (rv2 ? 701 : KIND_CODE[d.kind]);
   if (code === undefined || !canWallpaper(code, d.cash)) return null;
   const timeRaw = rv2 ?? d.server?.time ?? String(d.createdAt);
+  const { fields: _fields, ...wall } = d.server?.wall ?? {};
   return {
     key: `${d.id}@${now}`,
     info: donationInfo({ code, alertType: rv2 ? 'roulette_v2' : undefined, timeRaw, cash: d.cash, name: d.server?.rawName ?? d.nickname }),
-    ...(d.server?.wall ?? {}),
+    ...wall,
   };
 }

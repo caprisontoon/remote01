@@ -461,6 +461,22 @@ export class ServerBackend extends MockBackend {
 
   // ------------------------------------------------------------------ 벽지 (기존 앱 벽지 관리창과 같은 요청)
 
+  /** 벽지 등록: 그 후원의 이미지 관련 원본 값을 연동 기록에 남긴다 (후원별 이미지가 안 나올 때 원인 확인) */
+  registerWallpaper(id: string) {
+    const d = this.d.donations.find((x) => x.id === id);
+    if (d) {
+      const w = d.server?.wall;
+      let fields: unknown = null;
+      try {
+        fields = w?.fields ? JSON.parse(w.fields) : null;
+      } catch {
+        fields = w?.fields;
+      }
+      void this.srv.note?.(`벽지 등록: 알림 ${d.server?.code ?? d.kind}, extra_image=${w?.extraImage ?? '-'}, 시그니처 이미지=${w?.signatureImage ?? '-'}`, fields);
+    }
+    super.registerWallpaper(id);
+  }
+
   async loadWallpaper(): Promise<WallpaperBoard | { error: string }> {
     try {
       const r = await this.srv.call({ method: 'GET', path: '/dapi/streamer/get/wallpapers/{hash}' });

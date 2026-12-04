@@ -120,7 +120,7 @@ export interface ServerRef {
   /** 서버가 준 이름 원문 (벽지 저장에 그대로 보낸다 — 기존 앱과 같이) */
   rawName?: string;
   /** 벽지 카드 이미지 정보 (replay_data) */
-  wall?: { extraImage?: string; signatureNoThumb?: boolean; crewSignature?: boolean };
+  wall?: { extraImage?: string; signatureImage?: string; signatureNoThumb?: boolean; crewSignature?: boolean; fields?: string };
 }
 
 export type ListTab = 'all' | 'game' | 'draw';

@@ -46,6 +46,12 @@ describe('새 카드 이미지', () => {
   it('항상 설정 이미지(first_type 0)면 이미지와 폴더를 함께 벽지 폴더로 (기존 앱의 폴더 어긋남 방지)', () => {
     expect(entryImage({ info: { ...info, alert_type_raw: 300 }, extraImage: 'IMG' }, { ...DEFAULT_WALLPAPER_CONF, donation_image_first_type: 0, custom_image_path: 'C' })).toEqual({ path: 'C', extra_path: 2 });
   });
+  it('시그니처: extra_image가 없으면 시그니처 이미지를 시그니처 폴더로', () => {
+    expect(entryImage({ info: { ...info, alert_type_raw: 1400 }, signatureImage: 'SIG' }, DEFAULT_WALLPAPER_CONF)).toEqual({ path: 'SIG', extra_path: 3 });
+    expect(entryImage({ info: { ...info, alert_type_raw: 1600 }, crewSignature: true, signatureImage: 'CS' }, DEFAULT_WALLPAPER_CONF)).toEqual({ path: 'CS', extra_path: 3 });
+    // 일반 후원은 시그니처 이미지를 쓰지 않는다
+    expect(entryImage({ info, signatureImage: 'SIG' }, { ...DEFAULT_WALLPAPER_CONF, custom_image_path: 'C' })).toEqual({ path: 'C', extra_path: 2 });
+  });
   it('시그니처는 시그니처 폴더, 썸네일 없으면 기본 이미지', () => {
     expect(entryImage({ info: { ...info, alert_type_raw: 1400 }, extraImage: 'S' }, DEFAULT_WALLPAPER_CONF)).toEqual({ path: 'S', extra_path: 3 });
     expect(entryImage({ info: { ...info, alert_type_raw: 1400 }, signatureNoThumb: true }, DEFAULT_WALLPAPER_CONF)).toEqual({ path: '', extra_path: 2 });
