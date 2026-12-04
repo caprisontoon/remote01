@@ -317,8 +317,13 @@ export class ToonaServer {
         return this.request(this.url(c.path));
       case 'replay':
         return this.request(this.url(PATHS.replay, { hash: c.time, type: c.replayType }), { method: 'POST', form: {} });
-      case 'block':
-        return this.request(this.url(PATHS.blockDonator, { block: String(c.on), acc: c.acc }));
+      case 'block': {
+        // 개발 서버는 block 값을 숫자(1/0)로 읽는다 ('true'를 보내면 FormatException).
+        // 기존 앱은 true/false를 보냈으므로, 숫자가 거절되면 true/false로 한 번 더 보낸다
+        const r = await this.request(this.url(PATHS.blockDonator, { block: c.on ? '1' : '0', acc: c.acc }));
+        const bad = r.status >= 400 || (typeof r.body === 'string' && /Exception/.test(r.body));
+        return bad ? this.request(this.url(PATHS.blockDonator, { block: String(c.on), acc: c.acc })) : r;
+      }
     }
   }
 
