@@ -611,10 +611,15 @@ export class MockBackend implements RemoteBackend {
   endVote() {
     this.set({ vote: { status: 'idle' } });
   }
-  extendVote(seconds: number) {
+  setVoteTime(totalSeconds: number) {
     const v = this.d.vote;
-    if (v.status === 'running' && v.endsAt) this.set({ vote: { ...v, endsAt: Math.max(Date.now() + 1000, v.endsAt + seconds * 1000) } });
-    if (v.status === 'paused') this.set({ vote: { ...v, remainingMs: Math.max(1000, (v.remainingMs ?? 0) + seconds * 1000) } });
+    if (v.status === 'idle' || !v.form) return;
+    const delta = (totalSeconds - (voteDurationSeconds(v.form) ?? 0)) * 1000;
+    const form = { ...v.form, hours: String(Math.floor(totalSeconds / 3600)), minutes: String(Math.floor(totalSeconds / 60) % 60), seconds: String(totalSeconds % 60) };
+    if (v.status === 'running' && v.endsAt) this.set({ vote: { ...v, form, endsAt: Math.max(Date.now() + 1000, v.endsAt + delta) } });
+    if (v.status === 'paused') this.set({ vote: { ...v, form, remainingMs: Math.max(1000, (v.remainingMs ?? 0) + delta) } });
+    if (v.status === 'reserved') this.set({ vote: { ...v, form, remainingMs: totalSeconds * 1000 } });
+    this.toast('투표 시간을 수정했습니다.');
   }
 
   // ------------------------------------------------------------------ 크루 후원
@@ -679,6 +684,9 @@ export class MockBackend implements RemoteBackend {
   }
   closeCrewResult() {
     this.set((s) => ({ crew: { ...s.crew, result: undefined } }));
+  }
+  refreshCrew() {
+    /* 목업은 이 기기에서만 방송을 시작·종료한다 */
   }
 
   // ------------------------------------------------------------------ 투네애드

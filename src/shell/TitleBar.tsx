@@ -113,7 +113,7 @@ export function AlarmButton({ align = 'right' }: { align?: 'right' | 'left' }) {
         <div className={`pop absolute ${align === 'right' ? 'right-0' : 'left-0'} top-11 w-80 max-w-[90vw] rounded-card bg-surface border border-line shadow-float overflow-hidden text-text`}>
           <div className="flex items-center justify-between px-4 h-11 border-b border-line">
             <span className="text-title-widget">{t('알림')}</span>
-            <button onClick={api.readAllAlarms} className="text-body font-semibold text-link disabled:text-text-tertiary" disabled={unread === 0}>{t('모두 읽음')}</button>
+            <button onClick={() => api.readAllAlarms()} className="text-body font-semibold text-link disabled:text-text-tertiary" disabled={unread === 0}>{t('모두 읽음')}</button>
           </div>
           <ul className="max-h-80 overflow-auto">
             {alarms.map((a) => (

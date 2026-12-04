@@ -72,9 +72,8 @@ export default function Usage() {
       {confirm === 'crewOff' && (
         <Confirm
           danger
-          confirmLabel="방송 종료"
-          message="현재 방송중인 크루 후원이 있습니다."
-          note={'사용하지 않음으로 변경 시 종료 처리됩니다.\n사용하지 않음으로 변경 하시겠습니까?'}
+          message="방송 종료"
+          note="현재 방송을 종료 하시겠습니까?"
           onConfirm={() => {
             api.setUsage('crew', false);
             setConfirm(null);

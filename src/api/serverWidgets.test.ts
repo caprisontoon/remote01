@@ -49,7 +49,22 @@ describe('투표', () => {
     expect(run).toMatchObject({ status: 'running', endsAt: Date.UTC(2026, 0, 1, 0, 10, 0) });
     expect(run.form).toMatchObject({ name: 'T', minutes: '10', items: ['x', 'y'] });
     expect(voteFromStatus({ ...base, time_pause: '2026-01-01 00:04:00' }, now)).toMatchObject({ status: 'paused', remainingMs: 360_000 });
-    expect(voteFromStatus({ ...base, time_start: '2026-01-01 01:00:00' }, now).status).toBe('reserved');
+    expect(voteFromStatus({ ...base, info: { ...base.info, reserve: true }, time_start: '2026-01-01 01:00:00', time_finish: '2026-01-01 01:10:00' }, now).status).toBe('reserved');
+  });
+  it('웹소켓 패킷: hash가 없어도 투표 내용이 있으면 진행 중, data가 없으면 종료', () => {
+    const now = Date.UTC(2026, 0, 1, 0, 1, 0);
+    const pkt = { info: { title_text: 'T', duration: 600, price: 1000, freetickets: 0, items: ['x', 'y'] }, time_start: '2026-01-01 00:00:00', time_finish: '2026-01-01 00:10:00', time_pause: '2026-01-01 00:04:00' };
+    expect(voteFromStatus(pkt, now).status).toBe('paused');
+    expect(voteFromStatus(null, now).status).toBe('idle');
+  });
+  // 서버가 한국 시각(시간대 없음)을 주면 UTC로 읽은 시작이 미래가 되어 예약처럼 보이던 문제 (PC 시간대가 UTC가 아닐 때만 확인 가능)
+  it.runIf(new Date(2026, 0, 1).getTimezoneOffset() !== 0)('현지 시각으로 온 진행 중 투표를 예약으로 잘못 보지 않는다', () => {
+    const p = (n: number) => String(n).padStart(2, '0');
+    const local = (ms: number) => { const d = new Date(ms); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`; };
+    const now = Date.UTC(2026, 0, 1, 3, 0, 0);
+    const v = { hash: 'v1', info: { title_text: 'T', duration: 600, price: 1000, freetickets: 0, items: ['x', 'y'], reserve: false }, time_start: local(now - 60_000), time_finish: local(now + 540_000) };
+    expect(voteFromStatus(v, now)).toMatchObject({ status: 'running', endsAt: now + 540_000 });
+    expect(voteFromStatus({ ...v, time_pause: local(now - 30_000) }, now)).toMatchObject({ status: 'paused', remainingMs: 570_000 });
   });
   it('시작 요청은 data=JSON', () => {
     const body = voteCreateBody({ name: ' 투표 ', hours: '0', minutes: '1', seconds: '30', price: '1000', freeTickets: '2', items: ['a', ' ', 'b'], reserve: false, reserveAt: '' }, Date.UTC(2026, 0, 1));

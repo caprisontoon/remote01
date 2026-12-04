@@ -59,7 +59,7 @@ export function Dock() {
 
   const anyPaused = paused.alert || paused.drawing || paused.draw;
   const voteLabel =
-    vote.status === 'running' && vote.endsAt ? `진행 중 -${mmss(vote.endsAt - now)}` : vote.status === 'paused' ? '정지 중' : vote.status === 'reserved' ? '예약 중' : null;
+    vote.status === 'running' && vote.endsAt ? `진행 중 -${mmss(vote.endsAt - now)}` : vote.status === 'paused' ? '정지 중' : vote.status === 'reserved' ? `예약 대기 중${vote.reservedAt ? ` -${mmss(vote.reservedAt - now)}` : ''}` : null;
 
   // 크루 방송 중: 아이콘 아래 LIVE. 전체 후원이 꺼져 후원을 못 받는 동안은 주황 (위젯을 닫아도 상태가 보이게)
   const crewLabel = crewLiveSince ? `방송 중 ${mmss(now - crewLiveSince)}${usageMaster ? '' : ' · 후원 받기 중지됨'}` : null;

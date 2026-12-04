@@ -20,6 +20,10 @@ describe('validateVote (p78)', () => {
   });
   it('caps free tickets at 100,000', () => expect(validateVote({ ...ok, freeTickets: '100001' }, now)?.field).toBe('freeTickets'));
   it('needs two items', () => expect(validateVote({ ...ok, items: ['짜장', ' '] }, now)?.field).toBe('items'));
+  it('blocks characters the server rejects (old app)', () => {
+    expect(validateVote({ ...ok, name: '점심<b>' }, now)?.field).toBe('name');
+    expect(validateVote({ ...ok, items: ['짜장', "짬'뽕"] }, now)?.field).toBe('items');
+  });
   it('needs a future reservation time', () => {
     expect(validateVote({ ...ok, reserve: true, reserveAt: '2026-07-01T11:59:59' }, now)?.field).toBe('reserve');
     expect(validateVote({ ...ok, reserve: true, reserveAt: '2026-07-01T12:30:00' }, now)).toBeNull();

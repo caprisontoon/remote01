@@ -80,7 +80,8 @@ export interface RemoteBackend {
   pauseVote(): void;
   resumeVote(): void;
   endVote(): void;
-  extendVote(seconds: number): void;
+  /** 시간 수정: 투표 시간을 새 총 시간(초)으로 바꾼다 (기존 앱 changetime과 같은 의미) */
+  setVoteTime(totalSeconds: number): void;
 
   // 크루 후원
   startCrew(): void;
@@ -88,6 +89,8 @@ export interface RemoteBackend {
   /** 방송 중 크루 후원 점수·기여도 수동 수정 (1.5차 p5). delta는 부호 포함, 점수 이벤트 배수는 적용하지 않는다 */
   adjustCrew(memberId: string, field: 'score' | 'contribution', delta: number): void;
   closeCrewResult(): void;
+  /** 크루 방송 상태를 서버에서 다시 받는다 (크리에이터 페이지에서 시작·종료한 방송 반영) */
+  refreshCrew(): void;
 
   // 투네애드
   playAd(id: string): void;

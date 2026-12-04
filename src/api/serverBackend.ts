@@ -35,7 +35,6 @@ import {
   voteFromStatus,
   votePresetsFrom,
   voteTableFrom,
-  voteTotalSeconds,
   withVoteChoice,
   type VoteTable,
 } from './serverWidgets';
@@ -75,8 +74,8 @@ export class ServerBackend extends MockBackend {
   private volumeTimers = new Map<VolumeKey, ReturnType<typeof setTimeout>>();
   private offEvent?: () => void;
   private voteTable: VoteTable = {};
+  private voteSync?: ReturnType<typeof setTimeout>;
   /** 마지막으로 받은 투표 상태 원본 (시간 변경에 총 시간을 쓴다) */
-  private voteRaw: unknown = null;
   /** 뽑기 당첨 기록 (뽑기 탭). 알림 목록의 뽑기 행 대신 쓴다 */
   private drawRecords: Donation[] = [];
   /** 게임 후원 (게임 탭). 게임 후원 전용 목록을 쓴다 */
@@ -146,6 +145,7 @@ export class ServerBackend extends MockBackend {
     void this.srv.chatStop();
     this.stop();
     clearInterval(this.crewTimer);
+    clearTimeout(this.voteSync);
     this.set((s) => ({ session: { ...s.session, phase: 'login', user: undefined, showAd: false }, live: { state: 'off' }, donations: [], playingIds: [] }));
     if (message) this.toast(message, 'error', 4000);
   }
@@ -262,7 +262,13 @@ export class ServerBackend extends MockBackend {
     const m = msg as Record<string, unknown>;
     // 다른 기기가 영상·그림을 수락(1)·거절(2)함: payload = 그 후원의 시각
     if ('remote_sync' in m) return m.payload ? this.onRemoteDecision(String(m.payload)) : void this.reload();
-    if ('voting' in m) return this.applyVote(m.data);
+    if ('voting' in m) {
+      // 실시간 패킷을 먼저 보여 주고, 패킷에 빠진 값이 있을 수 있어 잠시 뒤 서버의 현재 투표로 맞춘다
+      this.applyVote(m.data);
+      clearTimeout(this.voteSync);
+      this.voteSync = setTimeout(() => void this.loadVote(), 800);
+      return;
+    }
     if (m.eventType === 'CREW_CONF' && m.payload && typeof m.payload === 'object') {
       const p = m.payload as Record<string, unknown>;
       this.crewConf = { ...(this.crewConf ?? {}), ...p };
@@ -301,7 +307,8 @@ export class ServerBackend extends MockBackend {
       // 크루 후원: [멤버] 메시지, UP 유형은 리스트에 넣지 않는다. 점수는 웹소켓으로 오지 않아 방송 정보를 다시 받는다
       if (Number(m.code_ex) === 1600) {
         const crew = (content?.crew ?? {}) as Record<string, unknown>;
-        if (this.crewLive) void this.loadCrewManage();
+        // 크루 후원이 오면 점수가 바뀌었고, 다른 곳에서 시작한 방송일 수도 있다
+        void this.syncCrew();
         if (crew.crew_donation_type === 'UP') return;
         if (crew.memberName) d0.text = `[${String(crew.memberName)}] ${d0.text ?? ''}`.trim();
       }
@@ -459,7 +466,6 @@ export class ServerBackend extends MockBackend {
   }
 
   private applyVote(cur: unknown) {
-    this.voteRaw = cur;
     this.set({ vote: voteFromStatus(cur) });
   }
 
@@ -500,11 +506,12 @@ export class ServerBackend extends MockBackend {
     })();
   }
 
-  private voteAction(path: string, label: string, vars?: Record<string, string | number>) {
+  private voteAction(path: string, label: string, vars?: Record<string, string | number>, done?: string) {
     void (async () => {
       try {
         await this.call({ method: 'GET', path, vars });
         await this.loadVote();
+        if (done) this.toast(done);
       } catch (e) {
         this.fail(`${label}하지 못했습니다`, e);
       }
@@ -519,10 +526,9 @@ export class ServerBackend extends MockBackend {
   endVote() {
     this.voteAction('/streamer/submit/voting/abort/{hash}', '투표를 종료');
   }
-  /** 시간 변경은 새 총 시간(초)을 보낸다 */
-  extendVote(seconds: number) {
-    const total = Math.max(60, voteTotalSeconds(this.voteRaw) + seconds);
-    this.voteAction('/streamer/submit/voting/changetime/{hash}?duration={dur}', '투표 시간을 바꾸', { dur: total });
+  /** 시간 수정: 새 총 시간(초)을 보낸다 (기존 앱 VotingModify) */
+  setVoteTime(totalSeconds: number) {
+    this.voteAction('/streamer/submit/voting/changetime/{hash}?duration={dur}', '투표 시간을 수정', { dur: Math.max(1, Math.round(totalSeconds)) }, '투표 시간을 수정했습니다.');
   }
 
   // ------------------------------------------------------------------ 대기 중인 후원
@@ -898,10 +904,47 @@ export class ServerBackend extends MockBackend {
     }
   }
 
-  /** 점수는 웹소켓으로 오지 않으므로 방송 중에는 15초마다 다시 받는다 */
+  /**
+   * 크루 방송 시작·종료와 점수는 웹소켓으로 오지 않는다. 크리에이터 페이지에서 방송을 시작·종료해도 리모컨이 알 수 있도록
+   * 방송 중이 아니어도 10초마다 방송 여부와 방송 정보를 다시 받는다 (기존 앱은 크루 창을 열 때마다 다시 받았다)
+   */
   private watchCrew() {
     clearInterval(this.crewTimer);
-    if (this.crewLive) this.crewTimer = setInterval(() => void this.loadCrewManage(), 15_000);
+    this.crewTimer = setInterval(() => void this.syncCrew(), 10_000);
+  }
+
+  refreshCrew() {
+    void this.syncCrew();
+  }
+
+  private crewSyncing = false;
+  /** 이 리모컨에서 방송을 시작·종료할 때마다 올린다. 그 사이에 받은 확인 결과는 버린다 */
+  private crewOps = 0;
+  private async syncCrew() {
+    if (!this.info?.hasToken || this.crewSyncing) return;
+    this.crewSyncing = true;
+    const op = this.crewOps;
+    try {
+      const live = await this.crewCall({ method: 'GET', path: '/crewdonation/creator/stream/broadcast' });
+      if (op !== this.crewOps) return;
+      const isLive = !!(live as { isLive?: unknown } | null)?.isLive;
+      const was = this.crewLive;
+      this.crewLive = isLive;
+      if (was !== isLive) {
+        if (isLive) {
+          this.set((s) => ({ crew: { ...s.crew, result: undefined } }));
+          this.toast('크루 방송이 시작되었습니다. (크리에이터 페이지 등 다른 곳에서 시작)');
+        } else {
+          this.set((s) => ({ crew: { ...s.crew, liveSince: undefined } }));
+          this.toast('크루 방송이 종료되었습니다. (크리에이터 페이지 등 다른 곳에서 종료)');
+        }
+      }
+      await this.loadCrewManage();
+    } catch {
+      /* 다음 확인 때 다시 받는다 */
+    } finally {
+      this.crewSyncing = false;
+    }
   }
 
   private async loadCrewManage() {
@@ -925,6 +968,7 @@ export class ServerBackend extends MockBackend {
     if (blocks.length) return this.toast(START_BLOCK_MESSAGE[blocks[0]], 'error');
     if (!this.crewStream) return this.toast('크리에이터 페이지 > 위젯 > 크루 후원에서 방송 정보를 먼저 설정해 주세요.', 'error', 5000);
     const members = this.d.crew.members.filter((m) => m.joined).map((m) => m.id);
+    this.crewOps++;
     void (async () => {
       try {
         await this.crewCall({ method: 'POST', path: '/crewdonation/creator/stream/broadcast', json: crewStartBody(this.crewStream!, members) });
@@ -944,6 +988,7 @@ export class ServerBackend extends MockBackend {
   }
 
   private async finishCrew() {
+    this.crewOps++;
     try {
       const result = await this.crewCall({ method: 'DELETE', path: '/crewdonation/creator/stream/broadcast' });
       this.crewLive = false;

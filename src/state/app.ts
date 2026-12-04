@@ -132,11 +132,18 @@ if (role === 'leader') {
     get: (_t, method: string) =>
       (...args: unknown[]) => {
         const id = callSeq++;
-        channel.post({ type: 'call', id, method: method as BackendMethod, args } satisfies Msg);
+        // onClick={api.method}처럼 쓰면 클릭 이벤트가 인자로 들어온다. 이벤트는 창 사이로 보낼 수 없어(복제 불가) 요청 전체가 실패하므로 뺀다
+        const safe = args.map((a) => (isEventLike(a) ? undefined : a));
+        channel.post({ type: 'call', id, method: method as BackendMethod, args: safe } satisfies Msg);
         return new Promise((resolve) => waiting.set(id, resolve));
       },
   });
   channel.post({ type: 'hello' } satisfies Msg);
+}
+
+function isEventLike(a: unknown): boolean {
+  if (!a || typeof a !== 'object') return false;
+  return (typeof Event !== 'undefined' && a instanceof Event) || 'nativeEvent' in a;
 }
 
 function hasKeepLogin() {
