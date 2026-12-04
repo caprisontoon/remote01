@@ -450,6 +450,8 @@ export function alertboxUrlError(url: string, host: string): string | null {
 
 function ServerAlertboxField({ host }: { host: string }) {
   const saved = useStore(settingsStore, (x) => x.serverAlertbox);
+  const state = useData((d) => d.alertbox);
+  const loggedIn = useData((d) => d.session.phase === 'ready');
   const [input, setInput] = useState(saved);
   const [show, setShow] = useState(false);
   const [msg, setMsg] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
@@ -458,11 +460,14 @@ function ServerAlertboxField({ host }: { host: string }) {
     const err = alertboxUrlError(input, host);
     if (err) return setMsg({ tone: 'error', text: err });
     api.updateSettings({ serverAlertbox: input.trim() });
+    // 저장하면 바로 재생 중인 후원 표시를 시작한다 (로그인된 상태일 때)
+    if (loggedIn) void (input.trim() ? desktop?.server.alertboxStart?.(input.trim()) : desktop?.server.alertboxStop?.());
     setMsg({ tone: 'ok', text: input.trim() ? '통합 알림창 주소를 저장했습니다.' : '통합 알림창 주소를 지웠습니다.' });
   };
   const clear = () => {
     setInput('');
     api.updateSettings({ serverAlertbox: '' });
+    void desktop?.server.alertboxStop?.();
     setMsg({ tone: 'ok', text: '통합 알림창 주소를 지웠습니다.' });
   };
   return (
@@ -487,7 +492,15 @@ function ServerAlertboxField({ host }: { host: string }) {
         <Button size="sm" disabled={input.trim() === saved} onClick={save}>저장</Button>
         {saved && <Button size="sm" variant="secondary" onClick={clear}>지우기</Button>}
       </div>
-      <p className="text-caption text-text-tertiary">크리에이터 페이지 &gt; 통합 알림창에서 복사한 주소를 넣어 주세요. 재생 중인 후원 표시에 씁니다. 주소에 알림창 키가 들어 있으니 비밀번호처럼 다뤄 주세요 (이 PC에만 저장).</p>
+      {saved && (
+        <p className="text-caption flex items-center gap-1.5">
+          <span className={`w-2 h-2 rounded-pill ${state.state === 'ready' ? 'bg-live' : state.state === 'loading' ? 'bg-warning' : state.state === 'error' ? 'bg-danger' : 'bg-text-tertiary'}`} />
+          <span className={state.state === 'error' ? 'text-danger' : 'text-text-secondary'}>
+            {state.state === 'ready' ? '재생 중인 후원 표시 중 (통합 알림창과 동기화)' : state.state === 'loading' ? '통합 알림창 여는 중…' : state.state === 'error' ? state.message : '로그인하면 재생 중인 후원 표시를 시작합니다.'}
+          </span>
+        </p>
+      )}
+      <p className="text-caption text-text-tertiary">크리에이터 페이지 &gt; 통합 알림창에서 복사한 주소를 넣으면, 통합 알림창이 지금 재생 중인 후원을 후원 리스트에 강조해 보여 줍니다 (보이지 않는 알림창을 소리 없이 함께 엽니다). 주소에 알림창 키가 들어 있으니 비밀번호처럼 다뤄 주세요 (이 PC에만 저장).</p>
       {msg && <p className={`text-caption break-all ${msg.tone === 'error' ? 'text-danger' : 'text-text-secondary'}`}>{msg.text}</p>}
     </div>
   );

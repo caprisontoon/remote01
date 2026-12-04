@@ -111,6 +111,15 @@
   - time은 틱·밀리초·초 어느 것이든 읽고, 없으면 date를 쓴다 (실제 형식 미확인)
 - 관리자 배너: `GET /dapi/service/banner/get/list?area_name=streamer_controller(_eng)` → `{code, data:{그룹:[{image_path, banner_link}]}}` — 기존 앱은 시작할 때 배너 이미지 팝업에 썼다 (리모컨 미연동)
 
+## 재생 중인 후원 통합 알림창 싱크 (기획서 p46, 2.13.0)
+- 서버는 '지금 재생 중' 정보를 보내지 않는다 (웹소켓에 재생 시작·종료 메시지 없음, 기존 앱에도 없는 기능)
+- 그래서 설정 > 투네이션 연동의 **통합 알림창 주소**로 알림창 페이지를 보이지 않는 창(소리 끔, `persist:toona-alertbox`)으로 함께 열고,
+  알림창 Vue 컴포넌트(`.content-alertbox`의 `__vue__.CurrentAlert.Object` = 서버 패킷)를 0.5초마다 읽는다 (`electron/alertboxMirror.ts`)
+  - 패킷의 donate_time → replay_data.donate_time → time 순서로 후원 리스트의 후원(server.time)과 맞춰 강조 (`playingDonationId`)
+- 알림창 분석 (2026-12-04, content_alertbox.js · chunk-core.js): 알림창이 서버로 보내는 것은 받은 패킷 확인(`#message`/`#connect`, `{type:'alert', time, userAgent}`)과
+  오류·추적 기록뿐 → 하나 더 열어도 후원 처리(영상 수락 등)가 두 번 되지 않는다. 대기열은 localStorage `toonation-alertbox-queue-data`
+- 개발 서버 주소(host.js): 업로드 `https://dev.cdn.toona.xyz/dev/uploaded`, 에셋 `https://dev-front.cdn.toona.xyz/assets`, 웹소켓 `wss://dev.toon.at:8444`
+
 ## 벽지 (2.11.0부터 연동 — 자세한 내용은 `docs/server/벽지.md`)
 - 보드: `GET /dapi/streamer/get/wallpapers/{hash}` → `{code, message:"<JSON>"}`
 - 저장: `POST /dapi/streamer/wallpaper/update/{hash}` 폼 `data=<JSON {board_idx, disabled, wallpapers, add_wallpapers}>`

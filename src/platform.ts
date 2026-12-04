@@ -96,6 +96,9 @@ export interface DesktopBridge {
     /** 실제 방송 채팅 연결 (트위치 IRC·치지직 채팅, 읽기 전용) */
     chatStart(channels: { twitch?: string; chzzk?: string }): Promise<void>;
     chatStop(): Promise<void>;
+    /** 재생 중인 후원 표시: 통합 알림창을 보이지 않게 열기 / 닫기 */
+    alertboxStart?(url: string): Promise<void>;
+    alertboxStop?(): Promise<void>;
     onEvent(cb: (ev: ServerEvent) => void): () => void;
   };
   setShortcuts(list: Shortcut[]): Promise<{ id: string; ok: boolean }[]>;

@@ -1,4 +1,5 @@
 import type { WallpaperConf, WallpaperEntry } from '../lib/wallpaper';
+import type { AlertboxStateInfo } from '../api/toonaServer';
 import type {
   Alarm,
   AlertKey,
@@ -42,6 +43,8 @@ export interface RemoteData {
   donations: Donation[];
   /** 통합 알림창에서 지금 재생 중인 후원 id (뽑기 10연차는 여러 개) */
   playingIds: string[];
+  /** 재생 중인 후원 표시용 통합 알림창 상태 (서버 연동) */
+  alertbox: AlertboxStateInfo;
   blockedDonors: string[];
   /** 탭별 미확인 후원 수 (p42 ⑤) */
   unseen: { all: number; game: number; draw: number };

@@ -7,6 +7,7 @@ import path from 'node:path';
 import { attachedGroup, snap, type Box } from './magnet';
 import { ToonationFeed } from './toonation';
 import { ToonaServer } from './toonaServer';
+import { AlertboxMirror } from './alertboxMirror';
 import { ChatHub } from './chat';
 import { setupUpdater } from './updater';
 
@@ -346,6 +347,14 @@ const chat = new ChatHub(
 );
 ipcMain.handle('server:chatStart', (_e, channels: { twitch?: string; chzzk?: string }) => chat.start(channels));
 ipcMain.handle('server:chatStop', () => chat.stop());
+// 재생 중인 후원 표시: 통합 알림창을 보이지 않게 열어 지금 재생 중인 알림을 읽는다
+const alertbox = new AlertboxMirror(
+  (playing) => main?.webContents.send('server:event', { type: 'alertboxPlaying', playing }),
+  (state) => main?.webContents.send('server:event', { type: 'alertboxState', state }),
+  (text) => srv().note(text),
+);
+ipcMain.handle('server:alertboxStart', (_e, url: string) => alertbox.start(String(url ?? '')));
+ipcMain.handle('server:alertboxStop', () => alertbox.stop());
 
 ipcMain.on('app:openExternal', (_e, url: string) => {
   if (/^https?:\/\//.test(url)) void shell.openExternal(url);

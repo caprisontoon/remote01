@@ -19,6 +19,7 @@ import {
   socketUrl,
   tickToMs,
   noticesFrom,
+  playingDonationId,
   wallImageOf,
 } from './toonaServer';
 
@@ -175,5 +176,19 @@ describe('공지 (GET /service/notice)', () => {
   it('{list:[…]} 모양도 읽는다, 아니면 빈 목록', () => {
     expect(noticesFrom({ list: [{ title: 'a', link: 'x' }] }, 'https://toon.at')).toHaveLength(1);
     expect(noticesFrom(null, 'https://toon.at')).toEqual([]);
+  });
+});
+
+describe('재생 중인 후원 (통합 알림창 → 후원 id)', () => {
+  const list = [{ id: 'a', server: { time: '639000000000000001' } }, { id: 'b', server: { time: '639000000000000002' } }];
+  const base = { time: '', donateTime: '', replayData: '', code: 101, codeEx: 100, name: 'n', amount: 1000, codeName: 'donation' };
+  it('donate_time → time 순서로 같은 시각 키의 후원을 찾는다', () => {
+    expect(playingDonationId({ ...base, donateTime: '639000000000000002', time: '639000000000000009' }, list)).toBe('b');
+    expect(playingDonationId({ ...base, time: '639000000000000001' }, list)).toBe('a');
+  });
+  it('replay_data.donate_time도 본다, 없으면 null', () => {
+    const rd = Buffer.from(JSON.stringify({ donate_time: 12345 })).toString('base64');
+    expect(playingDonationId({ ...base, replayData: rd, time: 'x' }, [...list, { id: 'c', server: { time: '12345' } }])).toBe('c');
+    expect(playingDonationId({ ...base, time: 'zzz' }, list)).toBeNull();
   });
 });

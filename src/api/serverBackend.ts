@@ -56,6 +56,8 @@ import {
   configToState,
   isProductionHost,
   noticesFrom,
+  playingDonationId,
+  type AlertboxPlayingInfo,
   remotePacketToState,
   socketToDonation,
   type ServerCall,
@@ -146,6 +148,8 @@ export class ServerBackend extends MockBackend {
 
   private leave(message?: string) {
     void this.srv.chatStop();
+    void this.srv.alertboxStop?.();
+    this.alertboxPlaying = null;
     closeWallpaperWindow();
     clearInterval(this.noticeTimer);
     this.stop();
@@ -218,6 +222,7 @@ export class ServerBackend extends MockBackend {
     }
     else this.toast(`리모컨 설정을 받지 못했습니다: ${errText(conf.reason)}`, 'error', 5000);
     void this.loadNotices();
+    this.startAlertbox();
     void this.loadVote();
     void this.loadPending();
     void this.loadDraw();
@@ -244,6 +249,11 @@ export class ServerBackend extends MockBackend {
 
   private onEvent(ev: ServerEvent) {
     if (ev.type === 'forceLogout') return this.leave(ev.message);
+    if (ev.type === 'alertboxPlaying') {
+      this.alertboxPlaying = ev.playing;
+      return this.syncPlaying();
+    }
+    if (ev.type === 'alertboxState') return void this.set({ alertbox: ev.state });
     if (ev.type === 'chat') return void this.set((s) => ({ chat: [...s.chat.slice(-299), ev.msg] }));
     if (ev.type === 'chatStatus') {
       const st = ev.status;
@@ -331,6 +341,8 @@ export class ServerBackend extends MockBackend {
       const d = this.withVote(d0);
       this.received++;
       this.addToList([d], false);
+      // 알림창이 이 후원을 리스트보다 먼저 재생하기 시작했을 수 있다
+      if (this.alertboxPlaying) this.syncPlaying();
       const live = this.d.live;
       if (live.state === 'connected') this.set({ live: { ...live, received: this.received } });
     }
@@ -460,6 +472,32 @@ export class ServerBackend extends MockBackend {
   }
   private fail(what: string, e: unknown) {
     this.toast(`${what}: ${errText(e)}`, 'error', 4000);
+  }
+
+  // ------------------------------------------------------------------ 재생 중인 후원 (통합 알림창 싱크, p46)
+
+  private alertboxPlaying: AlertboxPlayingInfo | null = null;
+
+  /** 저장된 통합 알림창 주소로 보이지 않는 알림창을 연다 (설정 > 투네이션 연동) */
+  private startAlertbox() {
+    let url = '';
+    try {
+      url = String(JSON.parse(localStorage.getItem('toona.settings') ?? '{}').serverAlertbox ?? '');
+    } catch {
+      /* 설정이 없으면 열지 않는다 */
+    }
+    if (url) void this.srv.alertboxStart?.(url);
+    else this.set({ alertbox: { state: 'off' } });
+  }
+
+  /** 알림창이 지금 재생 중인 알림 → 후원 리스트 강조 (기존 목업 타이머 대신 실제 알림창을 따른다) */
+  private syncPlaying() {
+    const p = this.alertboxPlaying;
+    const id = p ? playingDonationId(p, this.d.donations) : null;
+    // 목업의 재생 타이머가 지우지 않도록 끝 시각을 두지 않는다 (알림창이 끝났다고 알려 줄 때 지운다)
+    this.playingUntil = Number.MAX_SAFE_INTEGER;
+    const next = id ? [id] : [];
+    if (next.join() !== this.d.playingIds.join()) this.set({ playingIds: next });
   }
 
   // ------------------------------------------------------------------ 공지 · 알림(종)

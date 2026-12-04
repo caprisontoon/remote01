@@ -495,12 +495,38 @@ export function maskSecrets(text: string, secrets: (string | undefined)[]): stri
 
 // ------------------------------------------------------------------ 설치형 메인 프로세스와 주고받는 모양
 
+export interface AlertboxPlayingInfo {
+  time: string;
+  donateTime: string;
+  replayData: string;
+  code: number;
+  codeEx: number;
+  name: string;
+  amount: number;
+  codeName: string;
+}
+export type AlertboxStateInfo = { state: 'off' } | { state: 'loading' } | { state: 'ready' } | { state: 'error'; message: string };
+
+/** 통합 알림창이 재생 중인 알림 → 후원 리스트의 후원 id. 후원과 같은 규칙으로 시각 키를 만든다 (socketToDonation) */
+export function playingDonationId(p: AlertboxPlayingInfo, donations: { id: string; server?: { time: string } }[]): string | null {
+  const replay = decodeReplayData(p.replayData);
+  const keys = [p.donateTime, str(replay?.donate_time) ?? '', p.time].filter(Boolean);
+  for (const k of keys) {
+    const d = donations.find((x) => x.server?.time === k);
+    if (d) return d.id;
+  }
+  return null;
+}
+
 export type ServerEvent =
   | { type: 'chat'; msg: import('../chat/engine').ChatMsg }
   | { type: 'chatStatus'; status: { platform: 'twitch' | 'chzzk'; state: 'connecting' | 'open' | 'error'; message?: string } }
   | { type: 'socket'; state: 'connecting' | 'open' | 'closed'; message?: string; url?: string }
   | { type: 'message'; data: unknown }
   | { type: 'forceLogout'; message: string }
+  /** 통합 알림창이 지금 재생 중인 알림 (null = 재생 중인 알림 없음) */
+  | { type: 'alertboxPlaying'; playing: AlertboxPlayingInfo | null }
+  | { type: 'alertboxState'; state: AlertboxStateInfo }
   /** 웹 로그인 창: 로그인을 마치고 창을 숨긴 채 로그인 정보를 확인하는 중(checking) / 다시 로그인 창을 쓰는 중(waiting) */
   | { type: 'loginCheck'; state: 'checking' | 'waiting' };
 

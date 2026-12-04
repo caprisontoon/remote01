@@ -48,6 +48,7 @@ export function initialData(now = Date.now()): RemoteData {
     ],
     donations: initialDonations(now),
     playingIds: [],
+    alertbox: { state: 'off' },
     blockedDonors: [],
     unseen: { all: 0, game: 0, draw: 0 },
     pending: [makePending('quest', now), makePending('luckybox', now), makePending('play', now)],
@@ -90,7 +91,7 @@ const params = () => new URLSearchParams(typeof location === 'undefined' ? '' : 
 export class MockBackend implements RemoteBackend {
   private history: Donation[];
   protected playQueue: string[] = [];
-  private playingUntil = 0;
+  protected playingUntil = 0;
   protected timers: ReturnType<typeof setInterval>[] = [];
   private chatNext = createChatMock();
   private chatTimer?: ReturnType<typeof setTimeout>;
