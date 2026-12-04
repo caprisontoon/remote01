@@ -386,6 +386,7 @@ function ServerSettings() {
         <input aria-label="통합 API 주소" className={field} value={apiHost} onChange={(e) => setApiHost(e.target.value)} placeholder={apiDefault} />
       </label>
       <ControllerConnect onDone={() => location.reload()} />
+      <ServerAlertboxField host={initial.host} />
       <div className="flex flex-wrap gap-2">
         <Button size="sm" disabled={host === initial.host && ws === initial.ws && apiHost === initial.api} onClick={() => void save()}>저장</Button>
         <Button size="sm" variant="secondary" disabled={!user} onClick={() => void api.serverReload()}>서버에서 다시 받기</Button>
@@ -425,6 +426,69 @@ function ControllerConnect({ onDone }: { onDone: () => void }) {
       </div>
       <ControllerUrlHint url={url} />
       {error && <p className="text-caption text-danger">{error}</p>}
+    </div>
+  );
+}
+
+/** 통합 알림창 주소 (서버 연동). 재생 중인 후원 표시에 쓴다. 키가 들어 있어 가려서 보여 주고 이 PC에만 저장한다 */
+export function alertboxUrlError(url: string, host: string): string | null {
+  const v = url.trim();
+  if (!v) return null;
+  let u: URL;
+  try {
+    u = new URL(v);
+  } catch {
+    return '주소 형식이 아닙니다. 크리에이터 페이지 > 통합 알림창에서 복사한 주소를 붙여 넣어 주세요.';
+  }
+  if (!/^https?:$/.test(u.protocol)) return 'http(s) 주소를 넣어 주세요.';
+  // 알림창 주소 형식이 확인되지 않아 위젯 주소(/widget/…)인지만 본다
+  if (!/\/widget\//.test(u.pathname)) return '투네이션 위젯 주소(…/widget/…)가 아닙니다. 통합 알림창 주소를 넣어 주세요.';
+  if (/\/widget\/controller\//.test(u.pathname)) return '웹 리모컨 주소입니다. 통합 알림창 주소를 넣어 주세요.';
+  if (host && u.host !== new URL(host).host) return `연결한 서버(${new URL(host).host})의 알림창 주소가 아닙니다.`;
+  return null;
+}
+
+function ServerAlertboxField({ host }: { host: string }) {
+  const saved = useStore(settingsStore, (x) => x.serverAlertbox);
+  const [input, setInput] = useState(saved);
+  const [show, setShow] = useState(false);
+  const [msg, setMsg] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
+  useEffect(() => setInput(saved), [saved]);
+  const save = () => {
+    const err = alertboxUrlError(input, host);
+    if (err) return setMsg({ tone: 'error', text: err });
+    api.updateSettings({ serverAlertbox: input.trim() });
+    setMsg({ tone: 'ok', text: input.trim() ? '통합 알림창 주소를 저장했습니다.' : '통합 알림창 주소를 지웠습니다.' });
+  };
+  const clear = () => {
+    setInput('');
+    api.updateSettings({ serverAlertbox: '' });
+    setMsg({ tone: 'ok', text: '통합 알림창 주소를 지웠습니다.' });
+  };
+  return (
+    <div className="space-y-1">
+      <span className="text-caption font-semibold text-text-secondary">통합 알림창 주소 {saved ? <span className="text-link">· 저장됨</span> : ''}</span>
+      <div className="flex gap-2">
+        <input
+          type={show ? 'text' : 'password'}
+          autoComplete="off"
+          spellCheck={false}
+          aria-label="통합 알림창 주소"
+          placeholder={`${host || 'https://toon.at'}/widget/alertbox/…`}
+          value={input}
+          onChange={(e) => {
+            setInput(e.target.value);
+            setMsg(null);
+          }}
+          onKeyDown={(e) => e.key === 'Enter' && save()}
+          className={`${fieldClass} flex-1 min-w-0 h-[34px]`}
+        />
+        <Button size="sm" variant="secondary" onClick={() => setShow((v) => !v)}>{show ? '가리기' : '보기'}</Button>
+        <Button size="sm" disabled={input.trim() === saved} onClick={save}>저장</Button>
+        {saved && <Button size="sm" variant="secondary" onClick={clear}>지우기</Button>}
+      </div>
+      <p className="text-caption text-text-tertiary">크리에이터 페이지 &gt; 통합 알림창에서 복사한 주소를 넣어 주세요. 재생 중인 후원 표시에 씁니다. 주소에 알림창 키가 들어 있으니 비밀번호처럼 다뤄 주세요 (이 PC에만 저장).</p>
+      {msg && <p className={`text-caption break-all ${msg.tone === 'error' ? 'text-danger' : 'text-text-secondary'}`}>{msg.text}</p>}
     </div>
   );
 }

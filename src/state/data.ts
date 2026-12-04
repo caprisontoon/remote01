@@ -86,6 +86,7 @@ export const DEFAULT_SETTINGS: Settings = {
   sort: 'recent',
   columnWidths: {},
   liveAlertbox: '',
+  serverAlertbox: '',
   chatTextScale: 100,
 };
 

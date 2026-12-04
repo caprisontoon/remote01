@@ -355,6 +355,8 @@ export interface Settings {
   columnWidths: Record<string, number>;
   /** 투네이션 알림창 URL 또는 키 (실시간 후원 수신용, 이 기기에만 저장) */
   liveAlertbox: string;
+  /** 서버 연동: 통합 알림창 주소 (재생 중인 후원 표시용, 이 PC에만 저장) */
+  serverAlertbox: string;
   /** 채팅 위젯 텍스트 크기(%) 50~200. 이 기기에만 저장 */
   chatTextScale: number;
 }
