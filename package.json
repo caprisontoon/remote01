@@ -2,7 +2,7 @@
   "name": "toona-remocon",
   "productName": "TOONA",
   "private": true,
-  "version": "2.8.0",
+  "version": "2.9.0",
   "description": "투네이션 크리에이터 리모컨 (설치형 클라이언트 + 웹 리모컨)",
   "author": "Toonation",
   "type": "module",
@@ -19,8 +19,7 @@
     "dist:mac": "npm run build:desktop && electron-builder --mac dmg --publish never",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit && tsc --noEmit -p electron/tsconfig.json",
-    "test": "vitest run",
-    "fetch:ffmpeg": "node scripts/fetch-ffmpeg.mjs"
+    "test": "vitest run"
   },
   "dependencies": {
     "@fontsource/ibm-plex-mono": "^5.3.0",
@@ -70,16 +69,7 @@
       "package.json"
     ],
     "win": {
-      "target": "nsis",
-      "extraResources": [
-        {
-          "from": "vendor/ffmpeg",
-          "to": "ffmpeg",
-          "filter": [
-            "**/*"
-          ]
-        }
-      ]
+      "target": "nsis"
     },
     "nsis": {
       "oneClick": false,

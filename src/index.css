@@ -52,7 +52,7 @@
   --shadow-knob: 0 4px 11px rgba(16, 24, 40, 0.05);
   --slider-track: var(--line-strong);
 
-  /* 방송 스튜디오 (docs/studio/방송스튜디오-디자인-20261203-1530.md §1) */
+  /* 상태 색 (위험·주의·성공·미터) */
   --stage: 221 225 231; /* #DDE1E7 */
   --danger-strong: 217 45 32; /* #D92D20 */
   --danger-text: 180 35 24; /* #B42318 */
