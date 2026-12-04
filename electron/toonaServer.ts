@@ -82,6 +82,8 @@ export class ToonaServer {
   private socketWanted = false;
   private log: LogEntry[] = [];
   private loginWin: BrowserWindow | null = null;
+  /** 로그아웃 때 지우는 쿠키·저장소 정리. 끝나기 전에 다시 로그인하면 새 로그인 쿠키까지 지워지므로 기다린다 */
+  private clearing: Promise<void> | null = null;
 
   constructor(private emit: (ev: ServerEvent) => void) {
     try {
@@ -330,10 +332,14 @@ export class ToonaServer {
   // ------------------------------------------------------------------ 로그인
 
   /** 투네이션 웹 로그인 창. 로그인이 끝나 크리에이터 페이지로 넘어가면 세션을 받아 창을 닫는다 */
-  loginWithWeb(parent: BrowserWindow | null): Promise<LoginResult> {
+  async loginWithWeb(parent: BrowserWindow | null): Promise<LoginResult> {
     if (this.loginWin && !this.loginWin.isDestroyed()) {
       this.loginWin.focus();
-      return Promise.resolve({ ok: false, error: '로그인 창이 이미 열려 있습니다.' });
+      return { ok: false, error: '로그인 창이 이미 열려 있습니다.' };
+    }
+    if (this.clearing) {
+      this.record('info', '로그아웃 정리가 끝나기를 기다린 뒤 로그인 창을 엽니다');
+      await this.clearing;
     }
     const host = new URL(this.saved.host);
     return new Promise((resolve) => {
@@ -388,6 +394,16 @@ export class ToonaServer {
             if (s) {
               this.saveSession(s);
               this.record('info', `로그인 성공 (웹, linktag=${s.linktag ?? '-'}, ${SESSION_RETRY_MS.indexOf(wait) + 1}번째 확인)`);
+              return finish({ ok: true });
+            }
+            // 로그인 창 페이지에서 직접 물어본다 (창이 가진 쿠키 그대로). 앱 쪽 요청과 결과가 다르면 기록에 남긴다
+            const viaPage = win.isDestroyed()
+              ? null
+              : await win.webContents.executeJavaScript(`fetch(${JSON.stringify(PATHS.loginSession)}, { credentials: 'include' }).then((r) => r.json()).catch(() => null)`, true).catch(() => null);
+            const s2 = parseLoginSession(viaPage);
+            if (s2) {
+              this.saveSession(s2);
+              this.record('info', `로그인 성공 (웹, 로그인 창에서 확인, linktag=${s2.linktag ?? '-'}, ${SESSION_RETRY_MS.indexOf(wait) + 1}번째 확인)`);
               return finish({ ok: true });
             }
             // 해시가 없는 JSON이 와도 서버가 세션을 만드는 중일 수 있어 끝까지 다시 확인한다 (실제 개발 서버에서 간헐적으로 발생)
@@ -461,7 +477,16 @@ export class ToonaServer {
   logout() {
     this.disconnect();
     this.saveSession(null);
-    void this.ses.clearStorageData();
+    // 로그인 쿠키·저장소를 지운다. 오래 걸릴 수 있어(캐시 포함 시) 캐시는 빼고, 끝날 때까지 다음 로그인 창을 열지 않는다
+    const started = Date.now();
+    const p: Promise<void> = this.ses
+      .clearStorageData({ storages: ['cookies', 'localstorage', 'indexdb', 'serviceworkers', 'cachestorage'] })
+      .catch(() => undefined)
+      .then(() => {
+        this.record('info', `로그아웃: 로그인 정보 지움 (${Date.now() - started}ms)`);
+        if (this.clearing === p) this.clearing = null;
+      });
+    this.clearing = p;
     this.record('info', '로그아웃');
   }
 
