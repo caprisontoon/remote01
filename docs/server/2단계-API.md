@@ -51,6 +51,10 @@
 - **정지·재개·종료:** `GET /streamer/submit/voting/pause|resume|abort/{hash}`
 - **시간 변경:** `GET /streamer/submit/voting/changetime/{hash}?duration=<새 총 시간(초)>`
 - **웹소켓:** `voting` 키가 있는 메시지면 `data` = 현재 상태와 같은 모양
+  - 기존 앱은 `data`가 있으면 진행 중인 투표로 본다 (`hash`가 없어도). 리모컨은 패킷을 먼저 반영하고 0.8초 뒤 현재 상태를 다시 받아 맞춘다
+- **시각 해석(2.10.0):** 시간대 없는 `YYYY-MM-DD HH:MM:SS`는 UTC로 읽되, 예약이 아닌 투표인데 시작이 미래이거나 종료가 투표 시간보다 멀면 PC 현지 시각으로 읽는다
+  - 서버가 한국 시각을 주면 UTC로 읽은 시작이 9시간 뒤가 되어 '예약 대기 중'으로 보이고 정지 버튼이 막히기 때문
+- **시간 수정:** 진행 중 화면의 투표 시간 칸을 고친 뒤 [시간 수정] → `changetime?duration=<새 총 시간(초)>` (기존 앱과 같음)
 - **투표 후원:** `replay_data.voting = {hash, value(항목 번호, 0부터)}`
   - 투표 제목·항목은 알림 목록의 `voting` 표 또는 `GET /streamer/fetch/voting/hash/{투표 해시}`에서 얻는다
 - 항목별 득표 수는 기존 앱도 보여 주지 않는다

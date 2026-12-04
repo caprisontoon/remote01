@@ -69,12 +69,14 @@ export function voteTotalSeconds(cur: unknown): number {
  */
 export function voteFromStatus(cur: unknown, now = Date.now()): VoteState {
   const c = cur as Record<string, unknown> | null;
-  if (!c || typeof c !== 'object' || !c.hash) return { status: 'idle' };
+  // 기존 앱은 웹소켓 voting 패킷의 data가 있으면 진행 중인 투표로 본다 (hash가 없어도). 조회 응답은 hash가 없으면 {} = 투표 없음
+  if (!c || typeof c !== 'object' || (!c.hash && !c.info && !c.time_start)) return { status: 'idle' };
   const info = (c.info ?? {}) as Record<string, unknown>;
   const seconds = voteTotalSeconds(c);
-  const start = parseServerTime(c.time_start);
-  const finish = parseServerTime(c.time_finish);
-  const pausedAt = c.time_pause ? parseServerTime(c.time_pause) : null;
+  const zone = voteTimeZone(c, info, seconds, now);
+  const start = parseVoteTime(c.time_start, zone);
+  const finish = parseVoteTime(c.time_finish, zone);
+  const pausedAt = c.time_pause ? parseVoteTime(c.time_pause, zone) : null;
   const form: VoteForm = {
     name: str(info.title_text) ?? '',
     hours: String(Math.floor(seconds / 3600)),
@@ -92,6 +94,39 @@ export function voteFromStatus(cur: unknown, now = Date.now()): VoteState {
   }
   if (start && start > now) return { status: 'reserved', form, reservedAt: start, remainingMs: seconds * 1000 };
   return { status: 'running', form, startedAt: start ?? now, endsAt: finish ?? (start ?? now) + seconds * 1000 };
+}
+
+/** 'YYYY-MM-DD HH:MM:SS'(시간대 없음)를 UTC로 읽을지 PC 현지 시각으로 읽을지 */
+type TimeZoneGuess = 'utc' | 'local';
+
+function parseVoteTime(v: unknown, zone: TimeZoneGuess): number | null {
+  const s = str(v)?.trim();
+  if (!s) return null;
+  const m = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2}):(\d{2})(\.\d+)?$/.exec(s);
+  if (!m) return parseServerTime(s); // 시간대가 붙은 값(Z, +09:00)은 그대로
+  const [y, mo, d, h, mi, se] = m.slice(1, 7).map(Number);
+  return zone === 'utc' ? Date.UTC(y, mo - 1, d, h, mi, se) : new Date(y, mo - 1, d, h, mi, se).getTime();
+}
+
+/**
+ * 투표 시각의 시간대 추정. 문서·기존 앱은 UTC로 읽지만(예약 시각도 UTC로 보냄), 서버가 한국 시각을 주면
+ * UTC로 읽은 시작 시각이 9시간 뒤가 되어 '예약 대기 중'으로 보이고 정지 버튼이 막힌다.
+ * 예약이 아닌 투표인데 UTC로 읽은 시작이 미래이거나 종료가 투표 시간보다 멀면 현지 시각으로 읽는다.
+ */
+export function voteTimeZone(c: Record<string, unknown>, info: Record<string, unknown>, seconds: number, now = Date.now()): TimeZoneGuess {
+  const slack = 2 * 60_000;
+  const reserved = !!info.reserve && info.reserve !== '0';
+  // 그렇게 읽었을 때 말이 되는가: 이미 시작했고(예약 아님), 정지가 아니면 종료가 지금부터 투표 시간 안에 있다
+  const fits = (zone: TimeZoneGuess) => {
+    const start = parseVoteTime(c.time_start, zone);
+    const finish = parseVoteTime(c.time_finish, zone);
+    if (start === null) return false;
+    if (start > now + slack) return false;
+    if (c.time_pause || finish === null || seconds <= 0) return true;
+    return finish > now - slack && finish - now <= seconds * 1000 + slack;
+  };
+  if (reserved || fits('utc')) return 'utc';
+  return fits('local') ? 'local' : 'utc';
 }
 
 /** 투표 시작 요청 본문: 폼 필드 data에 JSON 문자열 (기존 앱과 같은 방식) */

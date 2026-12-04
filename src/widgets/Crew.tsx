@@ -1,8 +1,9 @@
 import { Download, ExternalLink, Flame, History, Minus, Plus, Target } from 'lucide-react';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { api } from '../state/app';
 import { useData, useNow, mmss } from '../lib/hooks';
-import { openUrl } from '../platform';
+import { desktop, openUrl } from '../platform';
+import { dataSource } from '../lib/dataSource';
 import type { CrewLog, CrewMember, CrewState } from '../types';
 import { Button, Cash, Confirm, Modal, fieldClass } from '../components/ui';
 import {
@@ -22,8 +23,20 @@ import {
 } from '../lib/crew';
 import { focusWidget } from '../shell/focusWidget';
 
-const SETTINGS_URL = 'https://toon.at/streamer/crew';
-const fmt = (ms: number) => new Date(ms).toLocaleString('ko-KR', { hour12: false });
+/** 방송 설정 페이지: 크리에이터 페이지의 [크루 후원 위젯 설정] (기존 앱: 연결한 서버 + /streamer/widget_crew) */
+const SETTINGS_PATH = '/streamer/widget_crew';
+let serverHost: Promise<string> | null = null;
+function settingsUrl(): Promise<string> {
+  if (dataSource !== 'server' || !desktop?.server) return Promise.resolve(`https://toon.at${SETTINGS_PATH}`);
+  serverHost ??= desktop.server.info().then((i) => i.host).catch(() => 'https://toon.at');
+  return serverHost.then((h) => `${h}${SETTINGS_PATH}`);
+}
+/** 2026-01-13 17:36:39 (p83) */
+const fmt = (ms: number) => {
+  const d = new Date(ms);
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+};
 const num = (n: number) => n.toLocaleString('ko-KR');
 
 function useGate(): CrewGate {
@@ -57,50 +70,88 @@ function OpenUsage({ label = '후원 사용 열기' }: { label?: string }) {
 
 function SettingsLink() {
   return (
-    <button className="text-caption text-link font-semibold inline-flex items-center gap-1 shrink-0 whitespace-nowrap" onClick={() => openUrl(SETTINGS_URL)}>
+    <button className="text-caption text-link font-semibold inline-flex items-center gap-1 shrink-0 whitespace-nowrap" onClick={() => void settingsUrl().then(openUrl)}>
       방송 설정 페이지 <ExternalLink size={11} />
     </button>
   );
 }
 
-/** 시즌·방송 제목과 점수 이벤트·후원 목표 (방송 설정은 크리에이터 페이지에서) */
-function BroadcastInfo({ crew }: { crew: CrewState }) {
+/** 상단 상자 (p82 ①③, p83 ①): 방송 상태 · [시즌] 방송 제목 · 방송 설정 페이지 링크 · 방송 시작/종료 버튼 */
+function HeaderBox({ crew, live, children }: { crew: CrewState; live?: boolean; children: ReactNode }) {
+  const now = useNow();
+  const ready = !!crew.season && !!crew.title?.trim();
   return (
-    <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-body">
-      <dt className="text-text-secondary whitespace-nowrap">시즌</dt>
-      <dd className="min-w-0 flex items-center gap-1.5 text-text">
-        <span className="truncate">{crew.season?.name ?? '-'}</span>
-        {crew.season && (
-          <span className={`shrink-0 px-1.5 rounded-tag border text-micro font-semibold ${crew.season.open ? 'bg-brand-tint border-brand-tint-line text-brand-hover dark:text-link' : 'bg-surface-sunken border-line text-text-secondary'}`}>
-            {crew.season.open ? '진행중' : '종료'}
-          </span>
+    <div className="rounded-card bg-surface-raised border border-line p-3 flex items-center gap-2">
+      <div className="min-w-0 flex-1">
+        {live && (
+          <div className="flex items-center gap-1.5 mb-0.5">
+            <span className="shrink-0 px-1.5 py-0.5 rounded-tag bg-danger text-white text-micro font-bold">LIVE</span>
+            <span className="font-num text-caption text-text-secondary">{mmss(now - crew.liveSince!)}</span>
+          </div>
         )}
-      </dd>
-      <dt className="text-text-secondary whitespace-nowrap">방송 제목</dt>
-      <dd className="text-text truncate">{crew.title || '-'}</dd>
-      <dt className="text-text-secondary whitespace-nowrap">점수 이벤트</dt>
-      <dd className="text-text">
-        {crew.event.on ? (
-          <span className="inline-flex items-center gap-1">
-            <Flame size={13} className="text-warning-text" />
-            후원 점수 X{crew.event.score} · 기여도 X{crew.event.contribution}
-          </span>
-        ) : (
-          <span className="text-text-tertiary">사용 안 함</span>
+        <p className="font-semibold text-text break-all">{ready ? `[${crew.season!.name}] ${crew.title}` : '방송 설정이 필요합니다.'}</p>
+        <div className="mt-1">
+          <SettingsLink />
+        </div>
+      </div>
+      <div className="shrink-0">{children}</div>
+    </div>
+  );
+}
+
+/** 시즌 명 · 방송 제목 칸 (p82). 점수 이벤트·후원 목표가 켜져 있으면 방송 제목 아래에 함께 보여 준다 */
+function BroadcastInfo({ crew }: { crew: CrewState }) {
+  const box = 'rounded-card bg-surface-raised border border-line p-3';
+  return (
+    <>
+      <section className={box}>
+        <h3 className="text-caption font-semibold text-text-secondary mb-1">시즌 명</h3>
+        <p className="min-h-[1.25rem] font-semibold text-text break-all">{crew.season?.name ?? ''}</p>
+      </section>
+      <section className={box}>
+        <h3 className="text-caption font-semibold text-text-secondary mb-1">방송 제목</h3>
+        <p className="min-h-[1.25rem] font-semibold text-text break-all">{crew.title ?? ''}</p>
+        {(crew.event.on || crew.goal.on) && (
+          <p className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-caption text-text-secondary">
+            {crew.event.on && (
+              <span className="inline-flex items-center gap-1">
+                <Flame size={12} className="text-warning-text" />
+                후원 점수 X{crew.event.score} · 기여도 X{crew.event.contribution}
+              </span>
+            )}
+            {crew.goal.on && (
+              <span className="inline-flex items-center gap-1">
+                <Target size={12} />
+                후원 목표 <span className="font-num">{num(crew.goal.score)}</span>점
+              </span>
+            )}
+          </p>
         )}
-      </dd>
-      <dt className="text-text-secondary whitespace-nowrap">후원 목표</dt>
-      <dd className="text-text">
-        {crew.goal.on ? (
-          <span className="inline-flex items-center gap-1">
-            <Target size={13} className="text-text-secondary" />
-            <span className="font-num">{num(crew.goal.score)}</span>점
-          </span>
-        ) : (
-          <span className="text-text-tertiary">사용 안 함</span>
-        )}
-      </dd>
-    </dl>
+      </section>
+    </>
+  );
+}
+
+/** 방송 참여 크루 (p82 ⑤). 크루원이 없으면 안내 문구 */
+function MembersBox({ crew, members, onEdit, extra }: { crew: CrewState; members: CrewMember[]; onEdit?: (m: CrewMember, field: ManualField) => void; extra?: ReactNode }) {
+  return (
+    <section className="rounded-card bg-surface-raised border border-line p-3">
+      <div className="flex items-center justify-between gap-2 mb-1.5">
+        <h3 className="text-caption font-semibold text-text-secondary">
+          방송 참여 크루 <span className="font-num font-normal">{members.length}/{CREW_MAX_JOINED}</span>
+        </h3>
+        {extra}
+      </div>
+      {members.length ? (
+        <MemberTable crew={crew} members={members} onEdit={onEdit} />
+      ) : (
+        <p className="py-6 text-center text-caption text-text-tertiary leading-relaxed">
+          등록된 크루원이 없습니다.
+          <br />
+          크루원 설정을 통해 크루원을 추가해 주세요.
+        </p>
+      )}
+    </section>
   );
 }
 
@@ -114,6 +165,11 @@ function Ready({ gate }: { gate: CrewGate }) {
   return (
     <div className="h-full flex flex-col text-body">
       <div className="flex-1 overflow-auto p-3 space-y-3">
+        <HeaderBox crew={crew}>
+          <Button disabled={blocks.length > 0} onClick={() => setConfirm(true)}>
+            방송 시작
+          </Button>
+        </HeaderBox>
         {!gate.usageCrew && (
           <div className="rounded-card border border-line-strong bg-surface-raised p-3 space-y-2">
             <p className="font-semibold text-text">크루 후원이 꺼져 있습니다.</p>
@@ -121,32 +177,19 @@ function Ready({ gate }: { gate: CrewGate }) {
             <OpenUsage />
           </div>
         )}
-        <div className="flex items-start justify-between gap-2">
-          <h3 className="text-caption font-bold text-text-secondary pt-0.5">방송 정보</h3>
-          <SettingsLink />
-        </div>
+        {/* 크루 OFF는 위 안내 상자에서, 방송 설정이 없는 것은 상단 상자에서 보여 주므로 여기서는 나머지 이유만 */}
+        {blocks
+          .filter((b) => b !== 'crewOff' && !((b === 'noSeason' || b === 'noTitle') && !(crew.season && crew.title?.trim())))
+          .map((b) => (
+            <p key={b} className="text-caption text-danger">{START_BLOCK_MESSAGE[b]}</p>
+          ))}
         <BroadcastInfo crew={crew} />
-        <div>
-          <div className="font-semibold text-text mb-1">
-            방송 참여 크루 <span className="font-num text-text-secondary font-normal">{joined.length}/{CREW_MAX_JOINED}</span>
-          </div>
-          {joined.length ? <MemberTable crew={crew} members={joined} /> : <p className="text-caption text-text-tertiary py-3 text-center">방송 참여 크루가 없습니다.</p>}
-        </div>
-      </div>
-      <div className="p-2.5 border-t border-line space-y-2">
-        {/* 크루 OFF는 위 안내 상자에서 보여 주므로 여기서는 나머지 이유만 */}
-        {blocks.filter((b) => b !== 'crewOff').map((b) => (
-          <p key={b} className="text-caption text-danger">{START_BLOCK_MESSAGE[b]}</p>
-        ))}
-        <Button className="w-full" disabled={blocks.length > 0} onClick={() => setConfirm(true)}>
-          방송 시작
-        </Button>
+        <MembersBox crew={crew} members={joined} />
       </div>
       {confirm && (
         <Confirm
-          message="크루 방송을 시작 하시겠습니까?"
-          note={warning ?? undefined}
-          confirmLabel="방송 시작"
+          message="방송 시작"
+          note={`크루 방송을 시작 하시겠습니까?${warning ? `\n\n${warning}` : ''}`}
           onConfirm={() => {
             api.startCrew();
             setConfirm(false);
@@ -160,7 +203,6 @@ function Ready({ gate }: { gate: CrewGate }) {
 
 function Live({ gate }: { gate: CrewGate }) {
   const { crew } = gate;
-  const now = useNow();
   const [confirm, setConfirm] = useState(false);
   const [edit, setEdit] = useState<{ member: CrewMember; field: ManualField } | null>(null);
   const [history, setHistory] = useState(false);
@@ -170,20 +212,11 @@ function Live({ gate }: { gate: CrewGate }) {
   return (
     <div className="h-full flex flex-col text-body">
       <div className="flex-1 overflow-auto p-3 space-y-3">
-        <div className="flex items-start justify-between gap-2">
-          <div className="min-w-0">
-            <div className="flex items-center gap-1.5">
-              <span className="shrink-0 px-1.5 py-0.5 rounded-tag bg-danger text-white text-micro font-bold">LIVE</span>
-              <span className="font-num text-caption text-text-secondary">{mmss(now - crew.liveSince!)}</span>
-            </div>
-            <div className="mt-1 text-title-widget text-text truncate">
-              [{crew.season?.name}] {crew.title}
-            </div>
-          </div>
-          <Button variant="danger" size="sm" className="shrink-0" onClick={() => setConfirm(true)}>
+        <HeaderBox crew={crew} live>
+          <Button variant="danger" onClick={() => setConfirm(true)}>
             방송 종료
           </Button>
-        </div>
+        </HeaderBox>
         {paused && (
           <div role="status" className="rounded-card border border-warning/40 bg-warning/15 p-3 space-y-2">
             <p className="font-semibold text-warning-text">후원 받기 중지됨</p>
@@ -192,15 +225,16 @@ function Live({ gate }: { gate: CrewGate }) {
           </div>
         )}
         <BroadcastInfo crew={crew} />
-        <div>
-          <div className="flex items-center justify-between gap-2 mb-1">
-            <span className="font-semibold text-text">방송 참여 크루</span>
+        <MembersBox
+          crew={crew}
+          members={joined}
+          onEdit={(member, field) => setEdit({ member, field })}
+          extra={
             <button className="text-caption text-link font-semibold inline-flex items-center gap-1" onClick={() => setHistory(true)}>
               <History size={12} /> 점수 / 기여도 내역
             </button>
-          </div>
-          <MemberTable crew={crew} members={joined} onEdit={(member, field) => setEdit({ member, field })} />
-        </div>
+          }
+        />
       </div>
       <div className="px-3 py-2 border-t border-line flex justify-between gap-2 font-semibold text-text">
         <span>이번 방송 후원 캐시</span>
@@ -211,9 +245,8 @@ function Live({ gate }: { gate: CrewGate }) {
       {confirm && (
         <Confirm
           danger
-          confirmLabel="방송 종료"
-          message="크루 방송을 종료 하시겠습니까?"
-          note="종료하면 방송 결과가 기록되고 되돌릴 수 없습니다."
+          message="방송 종료"
+          note="현재 방송을 종료 하시겠습니까?"
           onConfirm={() => {
             api.endCrew();
             setConfirm(false);
@@ -234,57 +267,67 @@ function Live({ gate }: { gate: CrewGate }) {
   );
 }
 
+/** 방송 종료 안내 화면 (p83 ③): 방송명 · 방송 시간 · 총 후원 캐시 · 방송 순위 → [확인]하면 방송이 없을 때 화면으로 */
 function Result({ result }: { result: NonNullable<CrewState['result']> }) {
   const ranked = rankMembers(result.ranking);
+  const box = 'rounded-card bg-surface-raised border border-line p-3';
   return (
     <div className="h-full flex flex-col text-body">
       <div className="flex-1 overflow-auto p-3 space-y-3">
-        <p className="text-center font-semibold text-text">
-          방송이 종료 되었습니다.
-          <br />
-          <span className="text-text-secondary font-normal">방송 결과를 확인해 보세요.</span>
-        </p>
-        <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
-          <dt className="text-text-secondary whitespace-nowrap">방송명</dt>
-          <dd className="font-semibold text-text">{result.title}</dd>
-          <dt className="text-text-secondary whitespace-nowrap">방송 시간</dt>
-          <dd className="tabular-nums text-text-body">
-            {fmt(result.startedAt)} ~ {fmt(result.endedAt)} (총 {Math.round((result.endedAt - result.startedAt) / 60000)}분)
-          </dd>
-        </dl>
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[300px] border-collapse text-caption whitespace-nowrap">
-            <thead>
-              <tr className="bg-surface-sunken text-text-secondary">
-                <th className="h-8 px-2 font-medium text-left">순위</th>
-                <th className="h-8 px-2 font-medium text-left">직급</th>
-                <th className="h-8 px-2 font-medium text-left">크루 명</th>
-                <th className="h-8 px-2 font-medium text-right">후원 점수</th>
-                <th className="h-8 px-2 font-medium text-right">기여도</th>
-              </tr>
-            </thead>
-            <tbody>
-              {ranked.map((m) => (
-                <tr key={m.id} className="border-b border-line-subtle text-text-body">
-                  <td className="py-1.5 px-2 font-semibold text-text">{m.place}</td>
-                  <td className="py-1.5 px-2">{m.rank}</td>
-                  <td className="py-1.5 px-2 font-semibold text-text">{m.name}</td>
-                  <td className="py-1.5 px-2 text-right font-num">{num(m.score)}</td>
-                  <td className={`py-1.5 px-2 text-right font-num ${m.contribution < 0 ? 'text-danger' : ''}`}>{num(m.contribution)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div className={`${box} text-center`}>
+          <p className="font-semibold text-text">
+            방송이 <span className="text-danger">종료</span> 되었습니다.
+          </p>
+          <p className="text-caption text-text-secondary">방송 결과를 확인해 보세요.</p>
         </div>
-        <div className="rounded-card bg-surface-raised border border-line px-3 py-2 flex justify-between gap-2 font-semibold text-text">
-          <span className="whitespace-nowrap">총 후원 캐시</span>
-          <span className="whitespace-nowrap">
+        <section className={box}>
+          <h3 className="text-caption font-semibold text-text-secondary mb-1">방송명</h3>
+          <p className="font-semibold text-text break-all">{result.title}</p>
+        </section>
+        <section className={box}>
+          <h3 className="text-caption font-semibold text-text-secondary mb-1">방송 시간</h3>
+          <p className="tabular-nums text-text">
+            {fmt(result.startedAt)} ~<br />
+            {fmt(result.endedAt)} (총 {Math.round((result.endedAt - result.startedAt) / 60000)}분)
+          </p>
+        </section>
+        <section className={box}>
+          <h3 className="text-caption font-semibold text-text-secondary mb-1">총 후원 캐시</h3>
+          <p className="font-semibold text-text">
             <Cash value={result.totalCash} /> 캐시
-          </span>
-        </div>
+          </p>
+        </section>
+        <section className={box}>
+          <h3 className="text-caption font-semibold text-text-secondary mb-1.5">방송 순위</h3>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[300px] border-collapse text-caption whitespace-nowrap">
+              <thead>
+                <tr className="bg-surface-sunken text-text-secondary">
+                  <th className="h-8 px-2 font-medium text-left">순위</th>
+                  <th className="h-8 px-2 font-medium text-left">직급</th>
+                  <th className="h-8 px-2 font-medium text-left">크루 명</th>
+                  <th className="h-8 px-2 font-medium text-right">후원 점수</th>
+                  <th className="h-8 px-2 font-medium text-right">기여도</th>
+                </tr>
+              </thead>
+              <tbody>
+                {ranked.map((m) => (
+                  <tr key={m.id} className="border-b border-line-subtle text-text-body">
+                    <td className="py-1.5 px-2 font-semibold text-text">{m.place}</td>
+                    <td className="py-1.5 px-2">{m.rank}</td>
+                    <td className="py-1.5 px-2 font-semibold text-text">{m.name}</td>
+                    <td className="py-1.5 px-2 text-right font-num">{num(m.score)}</td>
+                    <td className={`py-1.5 px-2 text-right font-num ${m.contribution < 0 ? 'text-danger' : ''}`}>{num(m.contribution)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {!ranked.length && <p className="py-4 text-center text-caption text-text-tertiary">순위가 없습니다.</p>}
+          </div>
+        </section>
       </div>
       <div className="p-2.5 border-t border-line">
-        <Button className="w-full" onClick={api.closeCrewResult}>
+        <Button className="w-full" onClick={() => api.closeCrewResult()}>
           확인
         </Button>
       </div>

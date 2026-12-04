@@ -35,7 +35,6 @@ import {
   voteFromStatus,
   votePresetsFrom,
   voteTableFrom,
-  voteTotalSeconds,
   withVoteChoice,
   type VoteTable,
 } from './serverWidgets';
@@ -75,8 +74,8 @@ export class ServerBackend extends MockBackend {
   private volumeTimers = new Map<VolumeKey, ReturnType<typeof setTimeout>>();
   private offEvent?: () => void;
   private voteTable: VoteTable = {};
+  private voteSync?: ReturnType<typeof setTimeout>;
   /** 마지막으로 받은 투표 상태 원본 (시간 변경에 총 시간을 쓴다) */
-  private voteRaw: unknown = null;
   /** 뽑기 당첨 기록 (뽑기 탭). 알림 목록의 뽑기 행 대신 쓴다 */
   private drawRecords: Donation[] = [];
   /** 게임 후원 (게임 탭). 게임 후원 전용 목록을 쓴다 */
@@ -146,6 +145,7 @@ export class ServerBackend extends MockBackend {
     void this.srv.chatStop();
     this.stop();
     clearInterval(this.crewTimer);
+    clearTimeout(this.voteSync);
     this.set((s) => ({ session: { ...s.session, phase: 'login', user: undefined, showAd: false }, live: { state: 'off' }, donations: [], playingIds: [] }));
     if (message) this.toast(message, 'error', 4000);
   }
@@ -262,7 +262,13 @@ export class ServerBackend extends MockBackend {
     const m = msg as Record<string, unknown>;
     // 다른 기기가 영상·그림을 수락(1)·거절(2)함: payload = 그 후원의 시각
     if ('remote_sync' in m) return m.payload ? this.onRemoteDecision(String(m.payload)) : void this.reload();
-    if ('voting' in m) return this.applyVote(m.data);
+    if ('voting' in m) {
+      // 실시간 패킷을 먼저 보여 주고, 패킷에 빠진 값이 있을 수 있어 잠시 뒤 서버의 현재 투표로 맞춘다
+      this.applyVote(m.data);
+      clearTimeout(this.voteSync);
+      this.voteSync = setTimeout(() => void this.loadVote(), 800);
+      return;
+    }
     if (m.eventType === 'CREW_CONF' && m.payload && typeof m.payload === 'object') {
       const p = m.payload as Record<string, unknown>;
       this.crewConf = { ...(this.crewConf ?? {}), ...p };
@@ -459,7 +465,6 @@ export class ServerBackend extends MockBackend {
   }
 
   private applyVote(cur: unknown) {
-    this.voteRaw = cur;
     this.set({ vote: voteFromStatus(cur) });
   }
 
@@ -500,11 +505,12 @@ export class ServerBackend extends MockBackend {
     })();
   }
 
-  private voteAction(path: string, label: string, vars?: Record<string, string | number>) {
+  private voteAction(path: string, label: string, vars?: Record<string, string | number>, done?: string) {
     void (async () => {
       try {
         await this.call({ method: 'GET', path, vars });
         await this.loadVote();
+        if (done) this.toast(done);
       } catch (e) {
         this.fail(`${label}하지 못했습니다`, e);
       }
@@ -519,10 +525,9 @@ export class ServerBackend extends MockBackend {
   endVote() {
     this.voteAction('/streamer/submit/voting/abort/{hash}', '투표를 종료');
   }
-  /** 시간 변경은 새 총 시간(초)을 보낸다 */
-  extendVote(seconds: number) {
-    const total = Math.max(60, voteTotalSeconds(this.voteRaw) + seconds);
-    this.voteAction('/streamer/submit/voting/changetime/{hash}?duration={dur}', '투표 시간을 바꾸', { dur: total });
+  /** 시간 수정: 새 총 시간(초)을 보낸다 (기존 앱 VotingModify) */
+  setVoteTime(totalSeconds: number) {
+    this.voteAction('/streamer/submit/voting/changetime/{hash}?duration={dur}', '투표 시간을 수정', { dur: Math.max(1, Math.round(totalSeconds)) }, '투표 시간을 수정했습니다.');
   }
 
   // ------------------------------------------------------------------ 대기 중인 후원

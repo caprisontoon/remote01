@@ -80,7 +80,8 @@ export interface RemoteBackend {
   pauseVote(): void;
   resumeVote(): void;
   endVote(): void;
-  extendVote(seconds: number): void;
+  /** 시간 수정: 투표 시간을 새 총 시간(초)으로 바꾼다 (기존 앱 changetime과 같은 의미) */
+  setVoteTime(totalSeconds: number): void;
 
   // 크루 후원
   startCrew(): void;

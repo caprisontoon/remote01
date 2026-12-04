@@ -4,6 +4,8 @@ export type VoteField = 'name' | 'time' | 'price' | 'freeTickets' | 'items' | 'r
 
 export const VOTE_ITEM_MAX = 20;
 export const VOTE_ITEM_TEXT_MAX = 10;
+const VOTE_BAD_CHARS = /['";<>&\\]/;
+const VOTE_BAD_CHARS_MESSAGE = '투표 이름과 항목에는 특수문자 \' " ; < > & \\ 를 쓸 수 없습니다.';
 
 export function emptyVoteForm(): VoteForm {
   return { name: '', hours: '', minutes: '', seconds: '', price: '1000', freeTickets: '0', items: ['', ''], reserve: false, reserveAt: '' };
@@ -34,6 +36,9 @@ export function validateVote(f: VoteForm, now: number): { field: VoteField; mess
     return { field: 'freeTickets', message: '무료 투표권은 0 ~ 100,000까지 설정 가능합니다.' };
   }
   if (f.items.filter((i) => i.trim()).length < 2) return { field: 'items', message: '투표 항목을 2개 이상 입력해 주세요.' };
+  // 기존 앱과 같이 서버가 받지 않는 특수문자는 미리 막는다
+  if (VOTE_BAD_CHARS.test(name)) return { field: 'name', message: VOTE_BAD_CHARS_MESSAGE };
+  if (f.items.some((i) => VOTE_BAD_CHARS.test(i))) return { field: 'items', message: VOTE_BAD_CHARS_MESSAGE };
   if (f.reserve) {
     const at = Date.parse(f.reserveAt);
     if (!f.reserveAt || Number.isNaN(at) || at <= now) {
