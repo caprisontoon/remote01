@@ -63,6 +63,9 @@ contextBridge.exposeInMainWorld('toona', {
   },
   updates: {
     status: () => ipcRenderer.invoke('update:status'),
+    info: () => ipcRenderer.invoke('update:info'),
+    check: () => ipcRenderer.invoke('update:check'),
+    setAutoCheck: (on: boolean) => ipcRenderer.invoke('update:setAutoCheck', on),
     download: () => ipcRenderer.invoke('update:download'),
     dismiss: () => ipcRenderer.invoke('update:dismiss'),
     onStatus: (cb: (s: unknown) => void) => on('update:status', cb),

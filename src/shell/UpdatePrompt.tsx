@@ -17,7 +17,8 @@ export function UpdatePrompt() {
     void desktop.updates.status().then(setS);
     return desktop.updates.onStatus(setS);
   }, []);
-  if (!desktop?.updates || s.state === 'idle') return null;
+  // 알림창은 새 버전·받는 중·설치 오류일 때만 (확인 중·최신·확인 실패는 설정 > 업데이트에만 보인다)
+  if (!desktop?.updates || !['available', 'downloading', 'downloaded', 'error'].includes(s.state)) return null;
 
   return (
     <div className="fixed inset-0 z-update flex items-center justify-center bg-scrim p-4">

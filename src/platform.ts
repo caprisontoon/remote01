@@ -5,6 +5,9 @@ import type { HttpResult, LoginResult, ServerCall, ServerCommand, ServerEvent, S
 
 export type UpdateStatus =
   | { state: 'idle' }
+  | { state: 'checking' }
+  | { state: 'latest'; checkedAt: number }
+  | { state: 'checkFailed'; message: string }
   | { state: 'available'; version: string }
   | { state: 'downloading'; version: string; percent: number }
   | { state: 'downloaded'; version: string }
@@ -93,6 +96,11 @@ export interface DesktopBridge {
   /** 자동 업데이트 (electron/updater.ts). 설치된 앱에서만 새 버전을 확인한다 */
   updates: {
     status(): Promise<UpdateStatus>;
+    /** 지금 버전, [자동으로 확인] 설정, 설치된 앱인지 */
+    info(): Promise<{ version: string; autoCheck: boolean; packaged: boolean }>;
+    /** [지금 확인] */
+    check(): Promise<void>;
+    setAutoCheck(on: boolean): Promise<void>;
     /** 받기 시작. 다 받으면 앱이 닫히고 설치된 뒤 다시 실행된다 */
     download(): Promise<void>;
     /** [나중에]: 이번 실행 동안 다시 묻지 않는다 */
