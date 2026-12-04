@@ -17,7 +17,8 @@ export function UpdatePrompt() {
     void desktop.updates.status().then(setS);
     return desktop.updates.onStatus(setS);
   }, []);
-  if (!desktop?.updates || s.state === 'idle') return null;
+  // 알림창은 새 버전·받는 중·설치 오류일 때만 (확인 중·최신·확인 실패는 설정 > 업데이트에만 보인다)
+  if (!desktop?.updates || !['available', 'downloading', 'downloaded', 'error'].includes(s.state)) return null;
 
   return (
     <div className="fixed inset-0 z-update flex items-center justify-center bg-scrim p-4">
@@ -57,8 +58,8 @@ export function UpdatePrompt() {
         {s.state === 'error' && (
           <>
             <p className="text-[0.9375rem] font-semibold">업데이트하지 못했습니다.</p>
-            <p className="mt-1.5 text-body text-text-secondary">인터넷 연결을 확인하고 다시 시도해 주세요.</p>
-            <p className="mt-1 text-caption text-text-tertiary break-all">{s.message}</p>
+            <p className="mt-1.5 text-body text-text-secondary break-all">{s.message.includes('방송') ? s.message : '인터넷 연결을 확인하고 다시 시도해 주세요.'}</p>
+            {!s.message.includes('방송') && <p className="mt-1 text-caption text-text-tertiary break-all">{s.message}</p>}
             <div className="mt-5 flex justify-end gap-2">
               <Button variant="secondary" onClick={() => void desktop!.updates.dismiss()}>닫기</Button>
               <Button onClick={() => void desktop!.updates.download()}>다시 시도</Button>

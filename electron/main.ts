@@ -459,7 +459,8 @@ if (!app.requestSingleInstanceLock()) {
     });
     state = readState();
     createMain();
-    setupUpdater();
+    // 방송 스튜디오가 방송 중이면 업데이트를 설치하지 않는다 (설치하면 앱이 다시 켜져 방송이 끊긴다)
+    setupUpdater(() => (studio && studioLive.state !== 'off' ? '방송 스튜디오에서 방송 중이라 지금은 업데이트를 설치하지 않아요. 방송을 마친 뒤 다시 눌러 주세요.' : null));
   });
   app.on('will-quit', () => {
     globalShortcut.unregisterAll();

@@ -9,7 +9,7 @@ import { Badge, Confirm, IconButton } from '../components/ui';
 import { WidgetErrorBoundary } from '../components/ErrorBoundary';
 import { AlarmButton, WindowControls } from '../shell/TitleBar';
 import { Logo } from '../components/Brand';
-import { BasicSettings, InfoSettings, LiveSettings, ShortcutSettings } from '../shell/Settings';
+import { BasicSettings, InfoSettings, LiveSettings, ShortcutSettings, UpdateSettings } from '../shell/Settings';
 import { WallpaperModal } from '../shell/Wallpaper';
 import DonationList from '../widgets/donations/DonationList';
 import QuickControl from '../widgets/QuickControl';
@@ -18,7 +18,7 @@ import { WIDGET_COMPONENTS } from '../widgets/registry';
 import { useStore } from '../state/store';
 import { uiStore } from '../state/ui';
 
-type SettingTab = 'basic' | 'shortcut' | 'live' | 'info';
+type SettingTab = 'basic' | 'shortcut' | 'live' | 'info' | 'update';
 type Page = { kind: 'widget'; id: WidgetId } | { kind: 'settings' } | { kind: 'setting'; tab: SettingTab } | null;
 
 /**
@@ -106,8 +106,8 @@ export function MobileApp() {
       {page?.kind === 'widget' && <WidgetPage id={page.id} onBack={() => setPage(null)} />}
       {page?.kind === 'settings' && <SettingsPage onBack={() => setPage(null)} onOpen={(tab) => setPage({ kind: 'setting', tab })} />}
       {page?.kind === 'setting' && (
-        <FullPage title={t({ basic: '기본', shortcut: '단축키', live: '투네이션 연동', info: '정보' }[page.tab])} onBack={() => setPage({ kind: 'settings' })}>
-          <div className="p-4">{page.tab === 'basic' ? <BasicSettings /> : page.tab === 'shortcut' ? <ShortcutSettings /> : page.tab === 'live' ? <LiveSettings /> : <InfoSettings />}</div>
+        <FullPage title={t({ basic: '기본', shortcut: '단축키', live: '투네이션 연동', update: '업데이트', info: '정보' }[page.tab])} onBack={() => setPage({ kind: 'settings' })}>
+          <div className="p-4">{page.tab === 'basic' ? <BasicSettings /> : page.tab === 'shortcut' ? <ShortcutSettings /> : page.tab === 'live' ? <LiveSettings /> : page.tab === 'update' ? <UpdateSettings /> : <InfoSettings />}</div>
         </FullPage>
       )}
     </div>
@@ -162,6 +162,7 @@ function SettingsPage({ onBack, onOpen }: { onBack: () => void; onOpen: (tab: Se
       <button className={item} onClick={() => onOpen('basic')}>{t('기본')} <ChevronRight size={16} className="text-text-tertiary" /></button>
       <button className={item} onClick={() => onOpen('shortcut')}>{t('단축키')} <ChevronRight size={16} className="text-text-tertiary" /></button>
       {desktop && <button className={item} onClick={() => onOpen('live')}>{t('투네이션 연동')} <ChevronRight size={16} className="text-text-tertiary" /></button>}
+      {desktop && <button className={item} onClick={() => onOpen('update')}>{t('업데이트')} <ChevronRight size={16} className="text-text-tertiary" /></button>}
       <button className={item} onClick={() => onOpen('info')}>{t('정보')} <ChevronRight size={16} className="text-text-tertiary" /></button>
       <button className={item} onClick={() => setWallpaper(true)}><span className="flex items-center gap-2"><Image size={16} /> {t('벽지')}</span> <ChevronRight size={16} className="text-text-tertiary" /></button>
       <button className={`${item} text-danger`} onClick={() => setLogout(true)}>{t('로그아웃')}</button>

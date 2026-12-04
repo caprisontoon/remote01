@@ -1,11 +1,12 @@
-import { ExternalLink, Plus, X } from 'lucide-react';
+import { ExternalLink, Plus, RefreshCw, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { api, settingsStore } from '../state/app';
 import { uiStore } from '../state/ui';
 import { useStore } from '../state/store';
 import { NARROW_WIDTH, useData, useViewportWidth } from '../lib/hooks';
 import { useT } from '../lib/i18n';
-import { desktop, isDesktop, openUrl } from '../platform';
+import { desktop, isDesktop, openUrl, type UpdateStatus } from '../platform';
+import { APP_VERSION } from '../state/data';
 import type { Shortcut, ShortcutAction } from '../types';
 import { Button, Confirm, IconButton, Modal, Segmented, Toggle, fieldClass } from '../components/ui';
 import { uid } from '../api/mockData';
@@ -14,7 +15,7 @@ import { canUseServer, dataSource, switchDataSource } from '../lib/dataSource';
 import { parseControllerUrl } from '../api/toonaServer';
 import { ControllerUrlHint } from './Entry';
 
-type Tab = 'basic' | 'shortcut' | 'live' | 'info';
+type Tab = 'basic' | 'shortcut' | 'live' | 'update' | 'info';
 
 /** 설정 (p14~16, 웹 p87, 모바일 p104~105) */
 export function SettingsModal({ onClose }: { onClose: () => void }) {
@@ -25,6 +26,7 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
     { id: 'basic', label: '기본' },
     { id: 'shortcut', label: '단축키' },
     { id: 'live', label: '투네이션 연동' },
+    { id: 'update', label: '업데이트' },
     { id: 'info', label: '정보' },
   ];
   return (
@@ -46,7 +48,7 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
             </button>
           ))}
         </nav>
-        <div className={`flex-1 overflow-auto ${narrow ? 'p-4' : 'p-5'}`}>{tab === 'basic' ? <BasicSettings /> : tab === 'shortcut' ? <ShortcutSettings /> : tab === 'live' ? <LiveSettings /> : <InfoSettings />}</div>
+        <div className={`flex-1 overflow-auto ${narrow ? 'p-4' : 'p-5'}`}>{tab === 'basic' ? <BasicSettings /> : tab === 'shortcut' ? <ShortcutSettings /> : tab === 'live' ? <LiveSettings /> : tab === 'update' ? <UpdateSettings /> : <InfoSettings />}</div>
       </div>
     </Modal>
   );
@@ -180,6 +182,85 @@ export function ShortcutSettings() {
       </ul>
       {failed.size > 0 && <p className="text-danger">빨간 테두리의 단축키는 다른 프로그램이 사용 중이라 등록하지 못했습니다.</p>}
       <p className="text-text-tertiary">최대 {MAX_SHORTCUTS}개까지 추가할 수 있습니다.</p>
+    </div>
+  );
+}
+
+const RELEASES_URL = 'https://github.com/caprisontoon/remote01/releases';
+
+/** 업데이트 (설치형): 지금 버전·상태, [지금 확인], 자동으로 확인 켜기/끄기 (electron/updater.ts) */
+export function UpdateSettings() {
+  const [info, setInfo] = useState<{ version: string; autoCheck: boolean; packaged: boolean } | null>(null);
+  const [st, setSt] = useState<UpdateStatus>({ state: 'idle' });
+  useEffect(() => {
+    if (!desktop?.updates) return;
+    void desktop.updates.info().then(setInfo);
+    void desktop.updates.status().then(setSt);
+    return desktop.updates.onStatus(setSt);
+  }, []);
+  const version = info?.version ?? APP_VERSION;
+  const row = 'flex items-center justify-between gap-4 py-3.5 border-b border-line-subtle';
+  const busy = st.state === 'checking' || st.state === 'downloading' || st.state === 'downloaded';
+  const statusText =
+    !desktop ? '웹 리모컨은 새로 열 때 항상 최신 버전이에요.'
+    : st.state === 'checking' ? '새 버전이 있는지 확인하는 중…'
+    : st.state === 'latest' ? `최신 버전이에요. (${new Date(st.checkedAt).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })} 확인)`
+    : st.state === 'available' ? `새 버전 ${st.version}이 있어요.`
+    : st.state === 'downloading' ? `새 버전 ${st.version} 받는 중… ${st.percent}%`
+    : st.state === 'downloaded' ? '설치하고 다시 켜는 중…'
+    : st.state === 'checkFailed' ? `확인하지 못했어요. ${st.message}`
+    : st.state === 'error' ? `업데이트하지 못했어요. ${st.message}`
+    : '[지금 확인]을 누르면 새 버전이 있는지 확인해요.';
+  const tone = st.state === 'available' ? 'text-link font-semibold' : st.state === 'checkFailed' || st.state === 'error' ? 'text-danger' : 'text-text-secondary';
+  return (
+    <div className="text-body text-text">
+      <h3 className="text-title-widget mb-1">업데이트</h3>
+      <div className={row}>
+        <div className="min-w-0">
+          <div className="font-semibold">
+            지금 버전 <span className="font-num">{version}</span>
+          </div>
+          <div className={`mt-0.5 text-caption ${tone}`} role="status">
+            {statusText}
+          </div>
+          {st.state === 'downloading' && (
+            <div className="mt-2 h-1.5 w-56 rounded-pill bg-surface-raised border border-line overflow-hidden">
+              <div className="h-full bg-brand transition-all" style={{ width: `${st.percent}%` }} />
+            </div>
+          )}
+        </div>
+        {desktop?.updates && (
+          <div className="shrink-0 flex gap-2">
+            {(st.state === 'available' || st.state === 'error') && <Button size="sm" onClick={() => void desktop!.updates.download()}>업데이트</Button>}
+            <Button size="sm" variant="outline" disabled={busy} className="inline-flex items-center gap-1.5" onClick={() => void desktop!.updates.check()}>
+              <RefreshCw size={14} className={st.state === 'checking' ? 'animate-spin' : ''} /> 지금 확인
+            </Button>
+          </div>
+        )}
+      </div>
+      {desktop?.updates && (
+        <div className={row}>
+          <div className="min-w-0">
+            <div className="font-semibold">자동으로 확인</div>
+            <div className="mt-0.5 text-caption text-text-secondary">프로그램을 켤 때 새 버전이 있는지 확인하고 알려 줘요.</div>
+          </div>
+          <Toggle
+            on={info?.autoCheck ?? true}
+            label="자동으로 확인"
+            onChange={(v) => {
+              setInfo((x) => (x ? { ...x, autoCheck: v } : x));
+              void desktop!.updates.setAutoCheck(v);
+            }}
+          />
+        </div>
+      )}
+      <p className="mt-4 rounded-card border border-line bg-surface-raised px-3 py-2.5 text-caption text-text-secondary">
+        {desktop ? '방송 스튜디오에서 방송 중에는 업데이트를 설치하지 않아요. ' : ''}새 버전은{' '}
+        <button className="text-link font-semibold inline-flex items-center gap-0.5 hover:underline" onClick={() => openUrl(RELEASES_URL)}>
+          GitHub 릴리스 <ExternalLink size={11} />
+        </button>
+        에서 받아요.
+      </p>
     </div>
   );
 }
