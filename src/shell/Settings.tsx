@@ -386,6 +386,7 @@ function ServerSettings() {
         <input aria-label="통합 API 주소" className={field} value={apiHost} onChange={(e) => setApiHost(e.target.value)} placeholder={apiDefault} />
       </label>
       <ControllerConnect onDone={() => location.reload()} />
+      <ServerAlertboxField host={initial.host} />
       <div className="flex flex-wrap gap-2">
         <Button size="sm" disabled={host === initial.host && ws === initial.ws && apiHost === initial.api} onClick={() => void save()}>저장</Button>
         <Button size="sm" variant="secondary" disabled={!user} onClick={() => void api.serverReload()}>서버에서 다시 받기</Button>
@@ -394,8 +395,8 @@ function ServerSettings() {
       </div>
       {msg && <p className={`text-caption break-all ${msg.tone === 'error' ? 'text-danger' : 'text-text-secondary'}`}>{msg.text}</p>}
       <ul className="text-caption text-text-tertiary space-y-1 list-disc pl-4">
-        <li>실제 데이터로 동작: 후원 리스트, 퀵 제어, 다시 재생, 차단, 볼륨, 후원 사용, 알림 설정, 영상 설정, 대기 중인 후원, 투표, 크루 후원, 뽑기, 투네애드.</li>
-        <li>아직 목업으로 동작: 채팅, 알림(종) 목록, 벽지.</li>
+        <li>실제 데이터로 동작: 후원 리스트, 퀵 제어, 다시 재생, 차단, 볼륨, 후원 사용, 알림 설정, 영상 설정, 대기 중인 후원, 투표, 크루 후원, 뽑기, 투네애드, 벽지, 공지·알림(종) 목록.</li>
+        <li>아직 목업으로 동작: 채팅.</li>
         <li>크루 후원은 [투네이션 로그인]으로 연결했을 때만 됩니다 (로그인 토큰 필요).</li>
         <li>화면이 이상하면 [연동 기록 저장]으로 만든 파일을 전달해 주세요. 알림창 해시·토큰은 가려서 저장됩니다.</li>
       </ul>
@@ -425,6 +426,82 @@ function ControllerConnect({ onDone }: { onDone: () => void }) {
       </div>
       <ControllerUrlHint url={url} />
       {error && <p className="text-caption text-danger">{error}</p>}
+    </div>
+  );
+}
+
+/** 통합 알림창 주소 (서버 연동). 재생 중인 후원 표시에 쓴다. 키가 들어 있어 가려서 보여 주고 이 PC에만 저장한다 */
+export function alertboxUrlError(url: string, host: string): string | null {
+  const v = url.trim();
+  if (!v) return null;
+  let u: URL;
+  try {
+    u = new URL(v);
+  } catch {
+    return '주소 형식이 아닙니다. 크리에이터 페이지 > 통합 알림창에서 복사한 주소를 붙여 넣어 주세요.';
+  }
+  if (!/^https?:$/.test(u.protocol)) return 'http(s) 주소를 넣어 주세요.';
+  // 알림창 주소 형식이 확인되지 않아 위젯 주소(/widget/…)인지만 본다
+  if (!/\/widget\//.test(u.pathname)) return '투네이션 위젯 주소(…/widget/…)가 아닙니다. 통합 알림창 주소를 넣어 주세요.';
+  if (/\/widget\/controller\//.test(u.pathname)) return '웹 리모컨 주소입니다. 통합 알림창 주소를 넣어 주세요.';
+  if (host && u.host !== new URL(host).host) return `연결한 서버(${new URL(host).host})의 알림창 주소가 아닙니다.`;
+  return null;
+}
+
+function ServerAlertboxField({ host }: { host: string }) {
+  const saved = useStore(settingsStore, (x) => x.serverAlertbox);
+  const state = useData((d) => d.alertbox);
+  const loggedIn = useData((d) => d.session.phase === 'ready');
+  const [input, setInput] = useState(saved);
+  const [show, setShow] = useState(false);
+  const [msg, setMsg] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
+  useEffect(() => setInput(saved), [saved]);
+  const save = () => {
+    const err = alertboxUrlError(input, host);
+    if (err) return setMsg({ tone: 'error', text: err });
+    api.updateSettings({ serverAlertbox: input.trim() });
+    // 저장하면 바로 재생 중인 후원 표시를 시작한다 (로그인된 상태일 때)
+    if (loggedIn) void (input.trim() ? desktop?.server.alertboxStart?.(input.trim()) : desktop?.server.alertboxStop?.());
+    setMsg({ tone: 'ok', text: input.trim() ? '통합 알림창 주소를 저장했습니다.' : '통합 알림창 주소를 지웠습니다.' });
+  };
+  const clear = () => {
+    setInput('');
+    api.updateSettings({ serverAlertbox: '' });
+    void desktop?.server.alertboxStop?.();
+    setMsg({ tone: 'ok', text: '통합 알림창 주소를 지웠습니다.' });
+  };
+  return (
+    <div className="space-y-1">
+      <span className="text-caption font-semibold text-text-secondary">통합 알림창 주소 {saved ? <span className="text-link">· 저장됨</span> : ''}</span>
+      <div className="flex gap-2">
+        <input
+          type={show ? 'text' : 'password'}
+          autoComplete="off"
+          spellCheck={false}
+          aria-label="통합 알림창 주소"
+          placeholder={`${host || 'https://toon.at'}/widget/alertbox/…`}
+          value={input}
+          onChange={(e) => {
+            setInput(e.target.value);
+            setMsg(null);
+          }}
+          onKeyDown={(e) => e.key === 'Enter' && save()}
+          className={`${fieldClass} flex-1 min-w-0 h-[34px]`}
+        />
+        <Button size="sm" variant="secondary" onClick={() => setShow((v) => !v)}>{show ? '가리기' : '보기'}</Button>
+        <Button size="sm" disabled={input.trim() === saved} onClick={save}>저장</Button>
+        {saved && <Button size="sm" variant="secondary" onClick={clear}>지우기</Button>}
+      </div>
+      {saved && (
+        <p className="text-caption flex items-center gap-1.5">
+          <span className={`w-2 h-2 rounded-pill ${state.state === 'ready' ? 'bg-live' : state.state === 'loading' ? 'bg-warning' : state.state === 'error' ? 'bg-danger' : 'bg-text-tertiary'}`} />
+          <span className={state.state === 'error' ? 'text-danger' : 'text-text-secondary'}>
+            {state.state === 'ready' ? '재생 중인 후원 표시 중 (통합 알림창과 동기화)' : state.state === 'loading' ? '통합 알림창 여는 중…' : state.state === 'error' ? state.message : '로그인하면 재생 중인 후원 표시를 시작합니다.'}
+          </span>
+        </p>
+      )}
+      <p className="text-caption text-text-tertiary">크리에이터 페이지 &gt; 통합 알림창에서 복사한 주소를 넣으면, 통합 알림창이 지금 재생 중인 후원을 후원 리스트에 강조해 보여 줍니다 (보이지 않는 알림창을 소리 없이 함께 엽니다). 주소에 알림창 키가 들어 있으니 비밀번호처럼 다뤄 주세요 (이 PC에만 저장).</p>
+      {msg && <p className={`text-caption break-all ${msg.tone === 'error' ? 'text-danger' : 'text-text-secondary'}`}>{msg.text}</p>}
     </div>
   );
 }

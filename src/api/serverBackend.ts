@@ -2,7 +2,7 @@
 // 1단계: 로그인, 후원 리스트(알림 목록 + 실시간), 퀵 제어, 다시 재생, 차단, 볼륨, 후원 사용, 알림 설정, 영상 설정,
 //        다른 기기·크리에이터 페이지에서 바뀐 설정 받기.
 // 2단계: 대기 중인 후원(퀘스트·럭키박스·플레이·영상 수락), 투표, 크루 후원, 뽑기(기록·완료·검색·잔여), 투네애드.
-// 채팅·알림(종) 목록·벽지는 아직 목업 동작을 쓴다.
+// 공지·알림(종) 목록은 기존 앱과 같이 /service/notice로 받는다.
 import { MockBackend } from './mock';
 import type { DesktopBridge } from '../platform';
 import type { RemoteData } from '../state/data';
@@ -38,6 +38,8 @@ import {
   withVoteChoice,
   type VoteTable,
 } from './serverWidgets';
+import { boardFrom, confFromPacket, savedItemsFrom, type WallpaperBoard, type WallpaperItem, type WallpaperSave } from '../lib/wallpaper';
+import { closeWallpaperWindow } from '../platform';
 import { START_BLOCK_MESSAGE, isCrewLive, startBlockers, validateManual } from '../lib/crew';
 import { decompressFromBase64 } from 'lz-string';
 import type { DrawingPoint } from '../types';
@@ -53,6 +55,9 @@ import {
   decodeReplayData,
   configToState,
   isProductionHost,
+  noticesFrom,
+  playingDonationId,
+  type AlertboxPlayingInfo,
   remotePacketToState,
   socketToDonation,
   type ServerCall,
@@ -143,6 +148,10 @@ export class ServerBackend extends MockBackend {
 
   private leave(message?: string) {
     void this.srv.chatStop();
+    void this.srv.alertboxStop?.();
+    this.alertboxPlaying = null;
+    closeWallpaperWindow();
+    clearInterval(this.noticeTimer);
     this.stop();
     clearInterval(this.crewTimer);
     clearTimeout(this.voteSync);
@@ -161,7 +170,7 @@ export class ServerBackend extends MockBackend {
       session: { ...s.session, phase: 'ready', user: { nickname: this.info?.linktag || '투네이션 계정', loginMethod: `${host} · ${how}` }, showAd: false },
       notice: prod
         ? { text: `[운영 서버] ${host}에 연결되었습니다. 일시정지·볼륨·후원 사용 등 조작이 실제 방송에 바로 반영됩니다.` }
-        : { text: `투네이션 서버(${host})에 연결되었습니다. 채팅·알림 목록·벽지를 뺀 위젯이 실제 데이터로 동작합니다.` },
+        : { text: `투네이션 서버(${host})에 연결되었습니다. 공지를 받는 중입니다.` },
       // 가상 데이터는 비우고 서버에서 받는다
       donations: [],
       pending: [],
@@ -212,6 +221,8 @@ export class ServerBackend extends MockBackend {
       if (data && 'painting_autoplay' in data) this.set({ drawingAutoplay: !!data.painting_autoplay });
     }
     else this.toast(`리모컨 설정을 받지 못했습니다: ${errText(conf.reason)}`, 'error', 5000);
+    void this.loadNotices();
+    this.startAlertbox();
     void this.loadVote();
     void this.loadPending();
     void this.loadDraw();
@@ -238,6 +249,11 @@ export class ServerBackend extends MockBackend {
 
   private onEvent(ev: ServerEvent) {
     if (ev.type === 'forceLogout') return this.leave(ev.message);
+    if (ev.type === 'alertboxPlaying') {
+      this.alertboxPlaying = ev.playing;
+      return this.syncPlaying();
+    }
+    if (ev.type === 'alertboxState') return void this.set({ alertbox: ev.state });
     if (ev.type === 'chat') return void this.set((s) => ({ chat: [...s.chat.slice(-299), ev.msg] }));
     if (ev.type === 'chatStatus') {
       const st = ev.status;
@@ -289,6 +305,12 @@ export class ServerBackend extends MockBackend {
     }
     const code0 = Number(m.code);
     if (code0 === 403) return void this.loadDraw();
+    // 크리에이터 페이지에서 벽지 디자인을 바꿈 → 벽지 창에 반영 (기존 앱과 같이 conf만)
+    if (code0 === 480) {
+      const conf = confFromPacket(m);
+      if (conf) this.set((s) => ({ wallpaperConf: { seq: (s.wallpaperConf?.seq ?? 0) + 1, conf } }));
+      return;
+    }
     if (code0 === 475 && content?.toonad) return this.onAd(content.toonad as Record<string, unknown>, false);
     if (code0 === 463 && content?.toonad) return this.onAd(content.toonad as Record<string, unknown>, true);
     if (code0 === 474 && content?.hash) return void this.set((s) => ({ ads: s.ads.filter((a) => a.id !== String(content.hash)) }));
@@ -319,6 +341,8 @@ export class ServerBackend extends MockBackend {
       const d = this.withVote(d0);
       this.received++;
       this.addToList([d], false);
+      // 알림창이 이 후원을 리스트보다 먼저 재생하기 시작했을 수 있다
+      if (this.alertboxPlaying) this.syncPlaying();
       const live = this.d.live;
       if (live.state === 'connected') this.set({ live: { ...live, received: this.received } });
     }
@@ -448,6 +472,116 @@ export class ServerBackend extends MockBackend {
   }
   private fail(what: string, e: unknown) {
     this.toast(`${what}: ${errText(e)}`, 'error', 4000);
+  }
+
+  // ------------------------------------------------------------------ 재생 중인 후원 (통합 알림창 싱크, p46)
+
+  private alertboxPlaying: AlertboxPlayingInfo | null = null;
+
+  /** 저장된 통합 알림창 주소로 보이지 않는 알림창을 연다 (설정 > 투네이션 연동) */
+  private startAlertbox() {
+    let url = '';
+    try {
+      url = String(JSON.parse(localStorage.getItem('toona.settings') ?? '{}').serverAlertbox ?? '');
+    } catch {
+      /* 설정이 없으면 열지 않는다 */
+    }
+    if (url) void this.srv.alertboxStart?.(url);
+    else this.set({ alertbox: { state: 'off' } });
+  }
+
+  /** 알림창이 지금 재생 중인 알림 → 후원 리스트 강조 (기존 목업 타이머 대신 실제 알림창을 따른다) */
+  private syncPlaying() {
+    const p = this.alertboxPlaying;
+    const id = p ? playingDonationId(p, this.d.donations) : null;
+    // 목업의 재생 타이머가 지우지 않도록 끝 시각을 두지 않는다 (알림창이 끝났다고 알려 줄 때 지운다)
+    this.playingUntil = Number.MAX_SAFE_INTEGER;
+    const next = id ? [id] : [];
+    if (next.join() !== this.d.playingIds.join()) this.set({ playingIds: next });
+  }
+
+  // ------------------------------------------------------------------ 공지 · 알림(종)
+
+  /** 읽은 공지 (이 PC에 저장해 다시 켜도 유지) */
+  private readNotices = loadReadNotices();
+  private noticeTimer?: ReturnType<typeof setInterval>;
+
+  /** 기존 앱과 같이 GET /service/notice. 첫 공지 = 상단 공지, 전체 = 알림 목록. 10분마다 다시 받는다 */
+  private async loadNotices() {
+    clearInterval(this.noticeTimer);
+    this.noticeTimer = setInterval(() => void this.loadNotices(), 10 * 60_000);
+    try {
+      const r = await this.srv.fetch('notice');
+      if (r.status >= 400) return;
+      const list = noticesFrom(r.body, this.info?.host ?? 'https://toon.at');
+      if (!list.length) return;
+      const top = list[0];
+      this.set({
+        notice: { text: top.title, url: top.url || undefined },
+        alarms: list.map((n) => ({ id: n.id, title: n.title, url: n.url, createdAt: n.createdAt, read: this.readNotices.has(n.id) })),
+      });
+    } catch {
+      /* 공지가 없어도 리모컨은 쓴다 (연결 안내를 그대로 둔다) */
+    }
+  }
+
+  readAlarm(id: string) {
+    this.readNotices.add(id);
+    saveReadNotices(this.readNotices);
+    super.readAlarm(id);
+  }
+  readAllAlarms() {
+    for (const a of this.d.alarms) this.readNotices.add(a.id);
+    saveReadNotices(this.readNotices);
+    super.readAllAlarms();
+  }
+
+  // ------------------------------------------------------------------ 벽지 (기존 앱 벽지 관리창과 같은 요청)
+
+  /** 벽지 등록: 그 후원의 이미지 관련 원본 값을 연동 기록에 남긴다 (후원별 이미지가 안 나올 때 원인 확인) */
+  registerWallpaper(id: string) {
+    const d = this.d.donations.find((x) => x.id === id);
+    if (d) {
+      const w = d.server?.wall;
+      let fields: unknown = null;
+      try {
+        fields = w?.fields ? JSON.parse(w.fields) : null;
+      } catch {
+        fields = w?.fields;
+      }
+      void this.srv.note?.(`벽지 등록: 알림 ${d.server?.code ?? d.kind}, extra_image=${w?.extraImage ?? '-'}, 시그니처 이미지=${w?.signatureImage ?? '-'}`, fields);
+    }
+    super.registerWallpaper(id);
+  }
+
+  async loadWallpaper(): Promise<WallpaperBoard | { error: string }> {
+    try {
+      const r = await this.srv.call({ method: 'GET', path: '/dapi/streamer/get/wallpapers/{hash}' });
+      const board = r.status < 400 ? boardFrom(r.body, this.info?.host ?? 'https://toon.at') : null;
+      if (!board) return { error: `벽지 정보를 받지 못했습니다. (${r.status < 400 ? serverText(r.body) : `HTTP ${r.status}`})` };
+      return board;
+    } catch (e) {
+      return { error: `벽지 정보를 받지 못했습니다. (${errText(e)})` };
+    }
+  }
+
+  async saveWallpaper(p: WallpaperSave): Promise<WallpaperItem[] | null> {
+    try {
+      const r = await this.srv.call({ method: 'POST', path: '/dapi/streamer/wallpaper/update/{hash}', form: { data: JSON.stringify(p) } });
+      return r.status < 400 ? savedItemsFrom(r.body) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  async setWallpaperHidden(hidden: boolean) {
+    try {
+      const r = await this.srv.call({ method: 'POST', path: '/dapi/streamer/wallpaper/update/visible/{hash}', form: { disabled: hidden ? 1 : 0 } });
+      // 기존 앱은 응답이 있으면 성공으로 본다
+      return r.status < 400 && !!r.body;
+    } catch {
+      return false;
+    }
   }
 
   // ------------------------------------------------------------------ 투표
@@ -870,7 +1004,11 @@ export class ServerBackend extends MockBackend {
   // ------------------------------------------------------------------ 크루 후원 (통합 API + 로그인 토큰)
 
   private crewCall(c: Omit<ServerCall, 'base'>) {
-    return this.call({ ...c, base: 'api' }).then((body) => {
+    return this.call({ ...c, base: 'api' }).catch((e: unknown) => {
+      // 토큰이 만료됐는데 새로 받지도 못함 (로그인 세션까지 만료) → 다시 로그인 안내
+      if (e instanceof Error && e.message === 'HTTP 401') throw new Error('로그인이 만료되었습니다. 로그아웃 후 [투네이션 로그인]으로 다시 로그인해 주세요.');
+      throw e;
+    }).then((body) => {
       const r = crewResult(body);
       if (r.status === 401) throw new Error('로그인이 만료되었습니다. 다시 로그인해 주세요.');
       if (r.status && r.status !== 200) throw new Error(`응답 코드 ${r.status}`);
@@ -1067,3 +1205,27 @@ function keepPerTab(items: Donation[]): Donation[] {
 
 const accOf = (donorId: string) => (donorId.startsWith('acc:') ? donorId.slice(4) : '');
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
+/** 서버 응답에서 사람이 읽을 문구 (없으면 응답 모양) */
+const serverText = (b: unknown) => {
+  const o = b as { message?: unknown; code?: unknown } | null;
+  if (o && typeof o === 'object') return `${o.code !== undefined ? `code ${String(o.code)} ` : ''}${typeof o.message === 'string' ? o.message.slice(0, 80) : ''}`.trim() || '알 수 없는 응답';
+  return typeof b === 'string' ? b.slice(0, 80) : '응답 없음';
+};
+
+const READ_NOTICES_KEY = 'toona.readNotices';
+function loadReadNotices(): Set<string> {
+  try {
+    const v = JSON.parse(localStorage.getItem(READ_NOTICES_KEY) ?? '[]');
+    return new Set(Array.isArray(v) ? v.map(String) : []);
+  } catch {
+    return new Set();
+  }
+}
+function saveReadNotices(s: Set<string>) {
+  try {
+    // 오래된 것부터 버려 크기를 제한한다
+    localStorage.setItem(READ_NOTICES_KEY, JSON.stringify([...s].slice(-300)));
+  } catch {
+    /* 저장 실패는 무시 */
+  }
+}

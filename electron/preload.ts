@@ -17,6 +17,10 @@ contextBridge.exposeInMainWorld('toona', {
     close: () => ipcRenderer.send('window:close'),
     setPinned: (on: boolean) => ipcRenderer.send('window:setPinned', on),
   },
+  wallpaper: {
+    open: () => ipcRenderer.send('wallpaper:open'),
+    close: () => ipcRenderer.send('wallpaper:close'),
+  },
   widgets: {
     detach: (id: string, opts: unknown) => ipcRenderer.send('widgets:detach', id, opts),
     close: (id: string) => ipcRenderer.send('widgets:close', id),
@@ -57,8 +61,11 @@ contextBridge.exposeInMainWorld('toona', {
     fetch: (what: string) => ipcRenderer.invoke('server:fetch', what),
     command: (c: unknown) => ipcRenderer.invoke('server:command', c),
     exportLog: () => ipcRenderer.invoke('server:exportLog'),
+    note: (text: string, body?: unknown) => ipcRenderer.invoke('server:note', text, body),
     chatStart: (channels: unknown) => ipcRenderer.invoke('server:chatStart', channels),
     chatStop: () => ipcRenderer.invoke('server:chatStop'),
+    alertboxStart: (url: string) => ipcRenderer.invoke('server:alertboxStart', url),
+    alertboxStop: () => ipcRenderer.invoke('server:alertboxStop'),
     onEvent: (cb: (ev: unknown) => void) => on('server:event', cb),
   },
   updates: {

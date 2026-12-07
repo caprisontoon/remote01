@@ -104,7 +104,24 @@
   - 리모컨 설정의 `advertise_autoplay`, 웹소켓 remote 473
 - **웹소켓:** 475 `content.toonad` 추가, 474 `content.{hash,state}` 제거, 463 `content.toonad` 재생 기록
 
-## 벽지 (참고, 2단계에서 제외)
-- 설정: `GET /dapi/streamer/get/wallpapers/{hash}` → `{code, message:"<JSON>"}`
-- 저장: `POST /dapi/streamer/wallpaper/update/{hash}` 폼 `data=<JSON>`
-- 별도 편집 창이 있어 범위가 커서 이번에는 목업으로 둔다
+## 공지 · 알림(종) (2.12.0)
+- `GET /service/notice` (로그인 없이도 됨) → 배열 `[{time, date, title, link}]` (기존 앱 RequestNotice, 응답 그대로 noticeData)
+  - 기존 앱: 첫 항목 제목을 하단 바 공지로, 누르면 link를 연다
+  - 리모컨: 첫 항목 = 상단 공지 바, 전체 = 알림(종) 목록(누르면 link, 고객센터). 읽음은 이 PC에 저장(`toona.readNotices`), 10분마다 다시 받는다
+  - time은 틱·밀리초·초 어느 것이든 읽고, 없으면 date를 쓴다 (실제 형식 미확인)
+- 관리자 배너: `GET /dapi/service/banner/get/list?area_name=streamer_controller(_eng)` → `{code, data:{그룹:[{image_path, banner_link}]}}` — 기존 앱은 시작할 때 배너 이미지 팝업에 썼다 (리모컨 미연동)
+
+## 재생 중인 후원 통합 알림창 싱크 (기획서 p46, 2.13.0)
+- 서버는 '지금 재생 중' 정보를 보내지 않는다 (웹소켓에 재생 시작·종료 메시지 없음, 기존 앱에도 없는 기능)
+- 그래서 설정 > 투네이션 연동의 **통합 알림창 주소**로 알림창 페이지를 보이지 않는 창(소리 끔, `persist:toona-alertbox`)으로 함께 열고,
+  알림창 Vue 컴포넌트(`.content-alertbox`의 `__vue__.CurrentAlert.Object` = 서버 패킷)를 0.5초마다 읽는다 (`electron/alertboxMirror.ts`)
+  - 패킷의 donate_time → replay_data.donate_time → time 순서로 후원 리스트의 후원(server.time)과 맞춰 강조 (`playingDonationId`)
+- 알림창 분석 (2026-12-04, content_alertbox.js · chunk-core.js): 알림창이 서버로 보내는 것은 받은 패킷 확인(`#message`/`#connect`, `{type:'alert', time, userAgent}`)과
+  오류·추적 기록뿐 → 하나 더 열어도 후원 처리(영상 수락 등)가 두 번 되지 않는다. 대기열은 localStorage `toonation-alertbox-queue-data`
+- 개발 서버 주소(host.js): 업로드 `https://dev.cdn.toona.xyz/dev/uploaded`, 에셋 `https://dev-front.cdn.toona.xyz/assets`, 웹소켓 `wss://dev.toon.at:8444`
+
+## 벽지 (2.11.0부터 연동 — 자세한 내용은 `docs/server/벽지.md`)
+- 보드: `GET /dapi/streamer/get/wallpapers/{hash}` → `{code, message:"<JSON>"}`
+- 저장: `POST /dapi/streamer/wallpaper/update/{hash}` 폼 `data=<JSON {board_idx, disabled, wallpapers, add_wallpapers}>`
+- 숨김: `POST /dapi/streamer/wallpaper/update/visible/{hash}` 폼 `disabled=1|0`
+- 웹소켓 480: `wall_paper_board_information`(JSON 문자열)의 `conf`로 디자인 갱신

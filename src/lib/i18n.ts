@@ -82,6 +82,7 @@ const EN: Record<string, string> = {
   '검색 옵션': 'Search options',
   '투표 시작': 'Start vote',
   '투표 정지': 'Pause vote',
+  '알림이 없습니다.': 'No notifications.',
   '시간 수정': 'Edit time',
   '투표 재개': 'Resume vote',
   '투표 종료': 'End vote',

@@ -161,7 +161,7 @@ function build(o: {
     cash: num(o.cash),
     createdAt: o.time,
     text: text || undefined,
-    server: { time: o.timeRaw, replay: replayTypeOf(o.replay ?? { code_ex: o.codeEx, code: o.code }), code: num(o.codeEx || o.code), acc },
+    server: { time: o.timeRaw, replay: replayTypeOf(o.replay ?? { code_ex: o.codeEx, code: o.code }), code: num(o.codeEx || o.code), acc, rawName: str(o.name) },
   };
   if (kind === 'video') Object.assign(d, videoExtra(o.replay, o.content));
   if (kind === 'vote') {
@@ -172,7 +172,45 @@ function build(o: {
     const p = o.replay?.painting as Record<string, unknown> | undefined;
     if (p) d.title = str(p.painting_title);
   }
+  // 벽지 카드 이미지 (기존 앱 imagePath·extraPathType이 보는 값 + 시그니처 이미지)
+  const w = wallImageOf(o.replay, d.server.code);
+  if (w) d.server.wall = w;
   return d;
+}
+
+/**
+ * 벽지 카드 이미지 정보. 기존 앱은 replay_data.extra_image만 썼는데, 개발 서버의 시그니처 후원은 이 값 없이
+ * signature.Signatures[0]에 이미지가 있어 모든 카드가 기본 이미지로 보였다 → 시그니처 이미지도 찾는다.
+ * fields: 이미지 관련 원본 값 (벽지 등록할 때 연동 기록에 남겨 원인을 확인한다)
+ */
+export function wallImageOf(replay: Record<string, unknown> | null | undefined, code: number): ServerRef['wall'] | undefined {
+  if (!replay) return undefined;
+  const crew = replay.crew as { crew_donation_type?: unknown; signature?: { Signatures?: unknown } } | undefined;
+  const sigList = (replay.signature as { Signatures?: unknown } | undefined)?.Signatures ?? crew?.signature?.Signatures;
+  const sig0 = Array.isArray(sigList) ? (sigList[0] as Record<string, unknown> | undefined) : undefined;
+  const sigRaw = sig0 ? (['Thumbnail', 'thumbnail', 'Image', 'image', 'ImagePath', 'Path', 'Hash', 'hash'].map((k) => str(sig0[k])).find(Boolean) ?? '') : '';
+  const extraImage = str(replay.extra_image) || undefined;
+  const signatureImage = imageHash(sigRaw) || undefined;
+  const fields: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(replay)) if (/image|signature|thumb/i.test(k)) fields[k] = v;
+  if (crew?.signature) fields['crew.signature'] = crew.signature;
+  const hasFields = Object.keys(fields).length > 0;
+  if (!extraImage && !signatureImage && !crew && !sig0 && !hasFields) return undefined;
+  return {
+    extraImage,
+    signatureImage,
+    signatureNoThumb: code === 1400 && !sigRaw,
+    crewSignature: crew?.crew_donation_type === 'SIGNATURE',
+    fields: hasFields ? JSON.stringify(fields).slice(0, 1500) : undefined,
+  };
+}
+
+/** 이미지 값 → 업로드 hash (주소면 마지막 경로에서 확장자를 뺀 이름) */
+function imageHash(v: string): string {
+  if (!v) return '';
+  if (!/[/:]/.test(v)) return v.replace(/\.img$/, '');
+  const last = v.split('?')[0].split('/').filter(Boolean).pop() ?? '';
+  return last.replace(/\.[a-z0-9]+$/i, '');
 }
 
 /** GET /service/alertlist/{hash} 의 list 항목 하나 */
@@ -457,12 +495,38 @@ export function maskSecrets(text: string, secrets: (string | undefined)[]): stri
 
 // ------------------------------------------------------------------ 설치형 메인 프로세스와 주고받는 모양
 
+export interface AlertboxPlayingInfo {
+  time: string;
+  donateTime: string;
+  replayData: string;
+  code: number;
+  codeEx: number;
+  name: string;
+  amount: number;
+  codeName: string;
+}
+export type AlertboxStateInfo = { state: 'off' } | { state: 'loading' } | { state: 'ready' } | { state: 'error'; message: string };
+
+/** 통합 알림창이 재생 중인 알림 → 후원 리스트의 후원 id. 후원과 같은 규칙으로 시각 키를 만든다 (socketToDonation) */
+export function playingDonationId(p: AlertboxPlayingInfo, donations: { id: string; server?: { time: string } }[]): string | null {
+  const replay = decodeReplayData(p.replayData);
+  const keys = [p.donateTime, str(replay?.donate_time) ?? '', p.time].filter(Boolean);
+  for (const k of keys) {
+    const d = donations.find((x) => x.server?.time === k);
+    if (d) return d.id;
+  }
+  return null;
+}
+
 export type ServerEvent =
   | { type: 'chat'; msg: import('../chat/engine').ChatMsg }
   | { type: 'chatStatus'; status: { platform: 'twitch' | 'chzzk'; state: 'connecting' | 'open' | 'error'; message?: string } }
   | { type: 'socket'; state: 'connecting' | 'open' | 'closed'; message?: string; url?: string }
   | { type: 'message'; data: unknown }
   | { type: 'forceLogout'; message: string }
+  /** 통합 알림창이 지금 재생 중인 알림 (null = 재생 중인 알림 없음) */
+  | { type: 'alertboxPlaying'; playing: AlertboxPlayingInfo | null }
+  | { type: 'alertboxState'; state: AlertboxStateInfo }
   /** 웹 로그인 창: 로그인을 마치고 창을 숨긴 채 로그인 정보를 확인하는 중(checking) / 다시 로그인 창을 쓰는 중(waiting) */
   | { type: 'loginCheck'; state: 'checking' | 'waiting' };
 
@@ -512,3 +576,45 @@ export interface ServerCall {
 
 export type LoginResult = { ok: true } | { ok: false; error: string };
 
+
+// ------------------------------------------------------------------ 공지 (GET /service/notice, 기존 앱 RequestNotice)
+
+export interface ServerNotice {
+  id: string;
+  title: string;
+  url: string;
+  createdAt: number;
+}
+
+/**
+ * GET /service/notice → 공지 목록. 기존 앱은 응답(배열)의 첫 항목 {time, date, title, link}을 상단(하단 바) 공지로 보여 주고
+ * 누르면 link를 열었다. 리모컨은 첫 항목을 상단 공지로, 전체를 알림(종) 목록으로 쓴다.
+ */
+export function noticesFrom(body: unknown, host: string): ServerNotice[] {
+  const b = body as { list?: unknown; data?: unknown; notice?: unknown } | null;
+  const list = Array.isArray(body) ? body : Array.isArray(b?.list) ? b.list : Array.isArray(b?.data) ? b.data : Array.isArray(b?.notice) ? b.notice : [];
+  const base = host.replace(/\/$/, '');
+  return (list as unknown[])
+    .filter((x): x is Record<string, unknown> => !!x && typeof x === 'object')
+    .map((n) => {
+      const title = decodeText(n.title ?? n.text ?? n.subject).trim();
+      const raw = str(n.link) ?? str(n.url) ?? '';
+      const url = raw.startsWith('/') ? `${base}${raw}` : raw;
+      const createdAt = noticeTime(n.time, n.date);
+      return { id: `${str(n.idx) ?? str(n.id) ?? ''}|${createdAt}|${title}`, title, url, createdAt };
+    })
+    .filter((n) => n.title);
+}
+
+/** time: 틱·밀리초·초 중 하나, 없으면 date('YYYY-MM-DD') */
+function noticeTime(time: unknown, date: unknown): number {
+  const t = typeof time === 'string' && /^\d+$/.test(time) ? Number(time) : typeof time === 'number' ? time : NaN;
+  if (Number.isFinite(t) && t > 0) {
+    if (t > 1e16) return tickToMs(String(time));
+    if (t > 1e11) return t;
+    return t * 1000;
+  }
+  const d = str(date) ?? (typeof time === 'string' ? time : undefined);
+  const ms = d ? Date.parse(/^\d{4}-\d{2}-\d{2}$/.test(d) ? `${d}T00:00:00` : d.replace(' ', 'T')) : NaN;
+  return Number.isFinite(ms) ? ms : 0;
+}

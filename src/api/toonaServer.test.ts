@@ -18,6 +18,9 @@ import {
   socketToDonation,
   socketUrl,
   tickToMs,
+  noticesFrom,
+  playingDonationId,
+  wallImageOf,
 } from './toonaServer';
 
 const b64url = (o: unknown) => Buffer.from(JSON.stringify(o)).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -139,3 +142,53 @@ describe('로그인·접속', () => {
   });
 });
 
+
+describe('벽지 카드 이미지 (wallImageOf)', () => {
+  it('extra_image가 있으면 그대로', () => {
+    expect(wallImageOf({ extra_image: 'EXTRA' }, 100)).toMatchObject({ extraImage: 'EXTRA' });
+  });
+  it('시그니처: extra_image가 없으면 Signatures[0] 이미지 (주소면 파일 이름만)', () => {
+    expect(wallImageOf({ signature_name: '하트', signature: { Signatures: [{ Name: '하트', Thumbnail: 'SIGHASH' }] } }, 1400)).toMatchObject({ signatureImage: 'SIGHASH', signatureNoThumb: false });
+    expect(wallImageOf({ signature: { Signatures: [{ Thumbnail: 'https://cache.cdn.toona.xyz/dev/uploaded/__signature__/ABC.img?v=1' }] } }, 1400)?.signatureImage).toBe('ABC');
+    expect(wallImageOf({ signature: { Signatures: [{ Name: 'x' }] } }, 1400)?.signatureNoThumb).toBe(true);
+  });
+  it('크루 시그니처', () => {
+    expect(wallImageOf({ crew: { crew_donation_type: 'SIGNATURE', signature: { Signatures: [{ Thumbnail: 'CREWSIG' }] } } }, 1600)).toMatchObject({ signatureImage: 'CREWSIG', crewSignature: true });
+  });
+  it('이미지 정보가 없으면 없음', () => {
+    expect(wallImageOf({ code: 1, image: null }, 100)?.extraImage).toBeUndefined();
+    expect(wallImageOf(null, 100)).toBeUndefined();
+  });
+});
+
+describe('공지 (GET /service/notice)', () => {
+  it('배열 [{time, date, title, link}] → 공지 목록', () => {
+    const list = noticesFrom([
+      { time: 1767225600, date: '2026-01-01', title: '[점검] 1월 2일 임시 점검 안내', link: 'https://help.toon.at/hc/ko/articles/1' },
+      { date: '2025-12-30', title: '[정산] 정산 신청 마감 3일전 입니다.', link: '/notice/2' },
+      { title: '' },
+    ], 'https://dev.toon.at');
+    expect(list).toHaveLength(2);
+    expect(list[0]).toMatchObject({ title: '[점검] 1월 2일 임시 점검 안내', url: 'https://help.toon.at/hc/ko/articles/1', createdAt: 1767225600000 });
+    expect(list[1].url).toBe('https://dev.toon.at/notice/2');
+    expect(list[1].createdAt).toBe(new Date('2025-12-30T00:00:00').getTime());
+  });
+  it('{list:[…]} 모양도 읽는다, 아니면 빈 목록', () => {
+    expect(noticesFrom({ list: [{ title: 'a', link: 'x' }] }, 'https://toon.at')).toHaveLength(1);
+    expect(noticesFrom(null, 'https://toon.at')).toEqual([]);
+  });
+});
+
+describe('재생 중인 후원 (통합 알림창 → 후원 id)', () => {
+  const list = [{ id: 'a', server: { time: '639000000000000001' } }, { id: 'b', server: { time: '639000000000000002' } }];
+  const base = { time: '', donateTime: '', replayData: '', code: 101, codeEx: 100, name: 'n', amount: 1000, codeName: 'donation' };
+  it('donate_time → time 순서로 같은 시각 키의 후원을 찾는다', () => {
+    expect(playingDonationId({ ...base, donateTime: '639000000000000002', time: '639000000000000009' }, list)).toBe('b');
+    expect(playingDonationId({ ...base, time: '639000000000000001' }, list)).toBe('a');
+  });
+  it('replay_data.donate_time도 본다, 없으면 null', () => {
+    const rd = Buffer.from(JSON.stringify({ donate_time: 12345 })).toString('base64');
+    expect(playingDonationId({ ...base, replayData: rd, time: 'x' }, [...list, { id: 'c', server: { time: '12345' } }])).toBe('c');
+    expect(playingDonationId({ ...base, time: 'zzz' }, list)).toBeNull();
+  });
+});

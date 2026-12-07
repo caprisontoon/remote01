@@ -7,6 +7,7 @@ import path from 'node:path';
 import { attachedGroup, snap, type Box } from './magnet';
 import { ToonationFeed } from './toonation';
 import { ToonaServer } from './toonaServer';
+import { AlertboxMirror } from './alertboxMirror';
 import { ChatHub } from './chat';
 import { setupUpdater } from './updater';
 
@@ -122,6 +123,7 @@ function createMain() {
       d.keepInState = true;
       d.win.close();
     }
+    wallpaperWin?.close();
   });
   main.on('closed', () => {
     main = null;
@@ -209,6 +211,24 @@ ipcMain.on('widgets:detach', (_e, id: string, o: { screenX: number; screenY: num
   });
 });
 ipcMain.on('widgets:close', (_e, id: string) => detached.get(id)?.win.close());
+
+// 벽지 관리창 (기존 앱과 같이 창 하나: 1280×750, 최소 400×400, 프레임 없음). 이미 열려 있으면 앞으로
+let wallpaperWin: BrowserWindow | null = null;
+ipcMain.on('wallpaper:open', () => {
+  if (wallpaperWin && !wallpaperWin.isDestroyed()) {
+    if (wallpaperWin.isMinimized()) wallpaperWin.restore();
+    wallpaperWin.focus();
+    return;
+  }
+  const win = new BrowserWindow({ width: 1280, height: 750, minWidth: 400, minHeight: 400, frame: false, title: '벽지 관리창', backgroundColor: '#1a1e29', webPreferences });
+  wallpaperWin = win;
+  guardNavigation(win);
+  load(win, '/wallpaper');
+  win.on('closed', () => {
+    if (wallpaperWin === win) wallpaperWin = null;
+  });
+});
+ipcMain.on('wallpaper:close', () => wallpaperWin?.close());
 ipcMain.on('widgets:reattach', (_e, id: string) => {
   detached.get(id)?.win.close();
 });
@@ -318,6 +338,7 @@ ipcMain.handle('server:disconnect', () => srv().disconnect());
 ipcMain.handle('server:fetch', (_e, what: Parameters<ToonaServer['fetch']>[0]) => srv().fetch(what));
 ipcMain.handle('server:command', (_e, c: Parameters<ToonaServer['command']>[0]) => srv().command(c));
 ipcMain.handle('server:exportLog', () => srv().exportLog(main));
+ipcMain.handle('server:note', (_e, text: string, body?: unknown) => srv().note(String(text).slice(0, 500), body));
 // 실제 방송 채팅 (연결 계정의 트위치·치지직 채널)
 const chat = new ChatHub(
   (msg) => main?.webContents.send('server:event', { type: 'chat', msg }),
@@ -326,6 +347,14 @@ const chat = new ChatHub(
 );
 ipcMain.handle('server:chatStart', (_e, channels: { twitch?: string; chzzk?: string }) => chat.start(channels));
 ipcMain.handle('server:chatStop', () => chat.stop());
+// 재생 중인 후원 표시: 통합 알림창을 보이지 않게 열어 지금 재생 중인 알림을 읽는다
+const alertbox = new AlertboxMirror(
+  (playing) => main?.webContents.send('server:event', { type: 'alertboxPlaying', playing }),
+  (state) => main?.webContents.send('server:event', { type: 'alertboxState', state }),
+  (text) => srv().note(text),
+);
+ipcMain.handle('server:alertboxStart', (_e, url: string) => alertbox.start(String(url ?? '')));
+ipcMain.handle('server:alertboxStop', () => alertbox.stop());
 
 ipcMain.on('app:openExternal', (_e, url: string) => {
   if (/^https?:\/\//.test(url)) void shell.openExternal(url);

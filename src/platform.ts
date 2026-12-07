@@ -53,6 +53,11 @@ export interface DesktopBridge {
     onDragOver(cb: (p: DragPoint | null) => void): () => void;
     onDrop(cb: (p: DragPoint) => void): () => void;
   };
+  /** 벽지 관리창 (기존 앱과 같이 별도 창 하나) */
+  wallpaper?: {
+    open(): void;
+    close(): void;
+  };
   sync: {
     post(msg: unknown): void;
     on(cb: (msg: unknown) => void): () => void;
@@ -86,9 +91,14 @@ export interface DesktopBridge {
     command(c: ServerCommand): Promise<HttpResult>;
     /** 연동 기록(요청·응답·웹소켓 메시지)을 파일로 저장 */
     exportLog(): Promise<{ ok: boolean; path?: string }>;
+    /** 연동 기록에 한 줄 남기기 (원인 확인용) */
+    note?(text: string, body?: unknown): Promise<void>;
     /** 실제 방송 채팅 연결 (트위치 IRC·치지직 채팅, 읽기 전용) */
     chatStart(channels: { twitch?: string; chzzk?: string }): Promise<void>;
     chatStop(): Promise<void>;
+    /** 재생 중인 후원 표시: 통합 알림창을 보이지 않게 열기 / 닫기 */
+    alertboxStart?(url: string): Promise<void>;
+    alertboxStop?(): Promise<void>;
     onEvent(cb: (ev: ServerEvent) => void): () => void;
   };
   setShortcuts(list: Shortcut[]): Promise<{ id: string; ok: boolean }[]>;
@@ -119,6 +129,18 @@ declare global {
 
 export const desktop: DesktopBridge | undefined = typeof window === 'undefined' ? undefined : window.toona;
 export const isDesktop = !!desktop;
+
+/** 벽지 관리창 열기 (설치형: 별도 창, 웹: 새 창). 이미 열려 있으면 앞으로 */
+export function openWallpaperWindow() {
+  if (desktop?.wallpaper) return desktop.wallpaper.open();
+  if (typeof window === 'undefined') return;
+  const w = window.open(`${location.pathname}${location.search}#/wallpaper`, 'toona-wallpaper', 'popup=yes,width=1280,height=750');
+  w?.focus();
+}
+
+export function closeWallpaperWindow() {
+  if (desktop?.wallpaper) desktop.wallpaper.close();
+}
 
 /** 새 창 링크. 설치형에서는 기본 브라우저로 연다. */
 export function openUrl(url: string) {

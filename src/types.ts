@@ -117,6 +117,10 @@ export interface ServerRef {
   acc: string;
   /** 투표 후원: 투표 해시와 고른 항목 번호 */
   vote?: { hash: string; value: number };
+  /** 서버가 준 이름 원문 (벽지 저장에 그대로 보낸다 — 기존 앱과 같이) */
+  rawName?: string;
+  /** 벽지 카드 이미지 정보 (replay_data) */
+  wall?: { extraImage?: string; signatureImage?: string; signatureNoThumb?: boolean; crewSignature?: boolean; fields?: string };
 }
 
 export type ListTab = 'all' | 'game' | 'draw';
@@ -351,6 +355,8 @@ export interface Settings {
   columnWidths: Record<string, number>;
   /** 투네이션 알림창 URL 또는 키 (실시간 후원 수신용, 이 기기에만 저장) */
   liveAlertbox: string;
+  /** 서버 연동: 통합 알림창 주소 (재생 중인 후원 표시용, 이 PC에만 저장) */
+  serverAlertbox: string;
   /** 채팅 위젯 텍스트 크기(%) 50~200. 이 기기에만 저장 */
   chatTextScale: number;
 }

@@ -23,7 +23,9 @@ export const detachedWidgetId = (() => {
   const m = /^#\/widget\/(\w+)/.exec(location.hash);
   return m ? m[1] : null;
 })();
-export const role: 'leader' | 'follower' = detachedWidgetId ? 'follower' : 'leader';
+/** 벽지 관리창 (#/wallpaper): 메인 창의 상태를 받아 쓰는 창 */
+export const isWallpaperWindow = typeof location !== 'undefined' && location.hash.startsWith('#/wallpaper');
+export const role: 'leader' | 'follower' = detachedWidgetId || isWallpaperWindow ? 'follower' : 'leader';
 
 function load<T>(key: string, fallback: T): T {
   try {

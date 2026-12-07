@@ -1,3 +1,4 @@
+import type { WallpaperBoard, WallpaperItem, WallpaperSave } from '../lib/wallpaper';
 import type { AlertKey, Donation, DrawingPoint, Notice, QuickKind, UsageKey, VolumeKey, VoteForm } from '../types';
 import type { LiveStatus } from './toonation';
 
@@ -46,8 +47,16 @@ export interface RemoteBackend {
   replay(donationId: string): void;
   block(donorId: string): void;
   unblock(donorId: string): void;
+  /** 후원 리스트 [벽지]: 벽지 창을 열고 그 후원을 카드로 보낸다 */
   registerWallpaper(donationId: string): void;
-  removeWallpaper(donationId: string): void;
+  // 벽지 창 (기존 앱 벽지 관리창)
+  loadWallpaper(): Promise<WallpaperBoard | { error: string }>;
+  /** 배치 저장. 성공하면 서버가 돌려준 새 목록 */
+  saveWallpaper(p: WallpaperSave): Promise<WallpaperItem[] | null>;
+  /** 숨김(방송 화면에서 벽지 전체 숨기기) 즉시 저장 */
+  setWallpaperHidden(hidden: boolean): Promise<boolean>;
+  /** 벽지 창이 받은 후원을 목록에서 뺀다 */
+  takeWallpaperInbox(keys: string[]): void;
   markSeen(tab: 'all' | 'game' | 'draw'): void;
   completeDraws(ids: string[]): void;
   searchDraws(query: DrawSearchQuery): Promise<DrawSearchResult>;
