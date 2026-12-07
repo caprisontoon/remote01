@@ -1,105 +1,91 @@
 import { settingsStore } from '../state/app';
 import { useStore } from '../state/store';
+import type { Language } from '../types';
+import en from '../locales/en';
+import ja from '../locales/ja';
+import zhTW from '../locales/zh-TW';
+import zhCN from '../locales/zh-CN';
 
-// 한국어 문구를 키로 쓰고, 영어 설정일 때만 번역을 찾는다. 번역이 없는 문구는 한국어 그대로 노출된다.
-const EN: Record<string, string> = {
-  '후원 리스트': 'Donations',
-  '퀵 제어': 'Quick control',
-  '대기 중인 후원': 'Pending',
-  '볼륨 제어': 'Volume',
-  '후원 사용': 'Donation types',
-  '후원 알림': 'Alerts',
-  '영상 후원 제어': 'Video control',
-  '뽑기 잔여 수량': 'Draw stock',
-  '투표': 'Vote',
-  '크루 후원': 'Crew',
-  '투네애드': 'ToneAD',
-  '통합 알림': 'All alerts',
-  '게임': 'Game',
-  '뽑기': 'Draw',
-  '후원': 'Type',
-  '닉네임(ID)': 'Nickname (ID)',
-  '후원 캐시': 'Cash',
-  '후원 금액(원)': 'Amount (KRW)',
-  '내용': 'Content',
-  '일시': 'Time',
-  '재생': 'Replay',
-  '재생 중으로 맞추기': 'Mark as now playing',
-  '재생 중': 'Now playing',
-  '차단': 'Block',
-  '차단 해제': 'Unblock',
-  '벽지 등록': 'Add to wallpaper',
-  '벽지': 'Wallpaper',
-  '필터': 'Filter',
-  '정렬 옵션': 'Sort',
-  '최근순': 'Newest',
-  '나중순': 'Oldest',
-  '높은 금액순': 'Highest',
-  '낮은 금액순': 'Lowest',
-  '전체 선택': 'Select all',
-  '닫기': 'Close',
-  '확인': 'OK',
-  '취소': 'Cancel',
-  '저장': 'Save',
-  '설정': 'Settings',
-  '기본': 'General',
-  '단축키': 'Shortcuts',
-  '정보': 'About',
-  '테마': 'Theme',
-  '다크 모드': 'Dark',
-  '라이트 모드': 'Light',
-  '텍스트 크기': 'Text size',
-  '언어': 'Language',
-  '후원 차단 설정': 'Blocking',
-  '차단 버튼 표시': 'Show block button',
-  '후원 차단 시 허용/거절하지 않은 영상후원 상태 유지': 'Keep undecided video donations when blocking',
-  '로그아웃': 'Log out',
-  '로그아웃 하시겠습니까?': 'Do you want to log out?',
-  '알림': 'Notifications',
-  '모두 읽음': 'Mark all read',
-  '레이아웃 프리셋': 'Layout presets',
-  '프리셋': 'Presets',
-  '공지': 'Notice',
-  '현재 상태': 'Current',
-  '저장된 프리셋': 'Saved presets',
-  '프리셋 이름': 'Preset name',
-  '알림 일시 정지': 'Pause alerts',
-  '알림 스킵': 'Skip alert',
-  '그림 일시 정지': 'Pause drawing',
-  '그림 스킵': 'Skip drawing',
-  '뽑기 일시 정지': 'Pause draw',
-  '뽑기 스킵': 'Skip draw',
-  '수락': 'Accept',
-  '거절': 'Decline',
-  '성공': 'Success',
-  '실패': 'Fail',
-  '도전': 'Challenge',
-  '도전 중': 'In progress',
-  '미리보기': 'Preview',
-  '자동 재생': 'Autoplay',
-  '음성만 재생': 'Audio only',
-  '완료 처리': 'Mark done',
-  '잔여 수량': 'Stock',
-  '검색': 'Search',
-  '검색 옵션': 'Search options',
-  '투표 시작': 'Start vote',
-  '투표 정지': 'Pause vote',
-  '알림이 없습니다.': 'No notifications.',
-  '시간 수정': 'Edit time',
-  '투표 재개': 'Resume vote',
-  '투표 종료': 'End vote',
-  '방송 시작': 'Start broadcast',
-  '방송 종료': 'End broadcast',
-  '광고 자동 재생': 'Ad autoplay',
-  '압정': 'Pin',
-  '위젯 닫기': 'Close widget',
-};
+/**
+ * 다국어 (한국어 · English · 日本語 · 繁體中文 · 简体中文).
+ * 한국어 문구를 그대로 키로 쓴다. 번역이 없는 문구는 한국어 그대로 보인다.
+ * - 화면 글자는 대부분 i18nDom.ts가 그려진 글자를 바로 바꾼다 (코드 곳곳의 한국어를 일일이 감싸지 않아도 되게).
+ * - useT()는 글자를 직접 만들어 쓰는 곳(입력칸 placeholder 계산 등)에서 쓴다.
+ * - 값이 들어가는 문구는 {0}, {1}… 자리 표시로 등록되어 있어 "{0}분" ↔ "3분"처럼 맞춰 바꾼다.
+ */
+export const LANGUAGES: { value: Language; label: string; html: string }[] = [
+  { value: 'ko', label: '한국어', html: 'ko' },
+  { value: 'en', label: 'English', html: 'en' },
+  { value: 'ja', label: '日本語', html: 'ja' },
+  { value: 'zh-TW', label: '繁體中文', html: 'zh-Hant' },
+  { value: 'zh-CN', label: '简体中文', html: 'zh-Hans' },
+];
 
-export function translate(text: string, lang: 'ko' | 'en'): string {
-  return lang === 'en' ? (EN[text] ?? text) : text;
+const DICTS: Record<Exclude<Language, 'ko'>, Record<string, string>> = { en, ja, 'zh-TW': zhTW, 'zh-CN': zhCN };
+
+type Pattern = { re: RegExp; order: number[]; out: string };
+const patternCache = new Map<Language, Pattern[]>();
+
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** "{0}님의 {1}원" 같은 키를 정규식으로 */
+function patternsOf(lang: Exclude<Language, 'ko'>): Pattern[] {
+  const hit = patternCache.get(lang);
+  if (hit) return hit;
+  const list: Pattern[] = [];
+  for (const [key, out] of Object.entries(DICTS[lang])) {
+    if (!/\{\d+\}/.test(key)) continue;
+    const order: number[] = [];
+    const body = key
+      .split(/(\{\d+\})/)
+      .map((part) => {
+        const m = /^\{(\d+)\}$/.exec(part);
+        if (!m) return escapeRe(part);
+        order.push(Number(m[1]));
+        return '(.+?)';
+      })
+      .join('');
+    list.push({ re: new RegExp(`^${body}$`, 's'), order, out });
+  }
+  // 글자가 많이 고정된(구체적인) 패턴부터
+  list.sort((a, b) => b.re.source.length - a.re.source.length);
+  patternCache.set(lang, list);
+  return list;
 }
+
+const HAS_KO = /[가-힣]/;
+
+/** 문구 하나를 번역. 앞뒤 공백은 그대로 두고, 없으면 원문 */
+export function translate(text: string, lang: Language, vars?: Record<string, string | number>): string {
+  let out = text;
+  if (lang !== 'ko' && HAS_KO.test(text)) {
+    const lead = /^\s*/.exec(text)![0];
+    const trail = /\s*$/.exec(text)![0];
+    const core = text.trim().replace(/\s+/g, ' ');
+    const dict = DICTS[lang];
+    const exact = dict[core];
+    if (exact !== undefined) out = lead + exact + trail;
+    else {
+      for (const p of patternsOf(lang)) {
+        const m = p.re.exec(core);
+        if (!m) continue;
+        const vals = p.order.map((_, i) => m[i + 1]);
+        out = lead + p.out.replace(/\{(\d+)\}/g, (_, n) => {
+          const i = p.order.indexOf(Number(n));
+          return i >= 0 ? translate(vals[i], lang) : '';
+        }) + trail;
+        break;
+      }
+    }
+  }
+  if (vars) out = out.replace(/\{(\w+)\}/g, (s, k) => (k in vars ? String(vars[k]) : s));
+  return out;
+}
+
+/** React 밖(토스트 메시지 등)에서 지금 언어로 번역 */
+export const tr = (text: string, vars?: Record<string, string | number>) => translate(text, settingsStore.get().language, vars);
 
 export function useT() {
   const lang = useStore(settingsStore, (s) => s.language);
-  return (text: string) => translate(text, lang);
+  return (text: string, vars?: Record<string, string | number>) => translate(text, lang, vars);
 }

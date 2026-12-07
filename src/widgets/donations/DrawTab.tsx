@@ -109,7 +109,7 @@ function DrawRows({ list, compact, selectable }: { list: Donation[]; compact: bo
                 <button className="flex-1 min-w-0 text-left" onClick={() => setOpen((v) => (v === d.id ? null : d.id))}>
                   <div className="flex justify-between gap-2">
                     <div className="flex items-baseline gap-1.5 min-w-0">
-                      <span className={`max-w-full truncate shrink-0 font-semibold ${d.completed ? '' : 'text-text'}`}>{d.nickname}</span>
+                      <span translate="no" className={`max-w-full truncate shrink-0 font-semibold ${d.completed ? '' : 'text-text'}`}>{d.nickname}</span>
                       <span className="min-w-0 truncate text-micro text-text-tertiary">{d.account}</span>
                     </div>
                     <div className="text-right shrink-0">
@@ -117,7 +117,7 @@ function DrawRows({ list, compact, selectable }: { list: Donation[]; compact: bo
                       <div className="text-caption text-text-tertiary flex items-center gap-0.5 justify-end">{relativeTime(d.createdAt, now)}{open === d.id ? <ChevronUp size={11} /> : <ChevronDown size={11} />}</div>
                     </div>
                   </div>
-                  <div className={`mt-1 ${d.completed ? '' : 'text-text-body'} ${open === d.id ? '' : 'truncate'}`}>{d.title} / <b className="font-semibold">{d.item}</b></div>
+                  <div className={`mt-1 ${d.completed ? '' : 'text-text-body'} ${open === d.id ? '' : 'truncate'}`} translate="no">{d.title} / <b className="font-semibold">{d.item}</b></div>
                 </button>
               </div>
               {open === d.id && <div className="px-[14px] pb-3 pl-10"><RowButtons d={d} blocked={false} compact /></div>}
@@ -168,13 +168,13 @@ function DrawRows({ list, compact, selectable }: { list: Donation[]; compact: bo
               )}
               <td className={`px-2.5 ${selectable ? '' : 'pl-[14px]'}`}>
                 <div className="flex items-baseline gap-1.5 min-w-0">
-                  <span className={`max-w-full truncate shrink-0 font-semibold ${d.completed ? '' : 'text-text'}`}>{d.nickname}</span>
+                  <span translate="no" className={`max-w-full truncate shrink-0 font-semibold ${d.completed ? '' : 'text-text'}`}>{d.nickname}</span>
                   <span className="min-w-0 truncate text-micro text-text-tertiary">{d.account}</span>
                 </div>
               </td>
               <td className={`px-2.5 text-right ${d.completed ? '' : 'text-text'}`}><Cash value={d.cash} /></td>
               <td className="px-2.5 truncate" title={d.title}>{d.title}</td>
-              <td className={`px-2.5 truncate font-semibold ${d.completed ? '' : 'text-text'}`} title={d.item}>{d.item}</td>
+              <td className={`px-2.5 truncate font-semibold ${d.completed ? '' : 'text-text'}`} title={d.item} translate="no">{d.item}</td>
               <td className="pl-1.5 pr-[14px] text-right">
                 <div className="group-hover:hidden text-caption text-text-tertiary">{relativeTime(d.createdAt, now)}</div>
                 <div className="hidden group-hover:flex justify-end"><RowButtons d={d} blocked={false} /></div>

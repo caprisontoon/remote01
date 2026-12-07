@@ -106,7 +106,7 @@ export function Tooltip({ label, children, side = 'top' }: { label: string; chil
   return (
     <span className="relative inline-flex group/tip">
       {children}
-      <span className={`pointer-events-none absolute left-1/2 -translate-x-1/2 ${side === 'top' ? 'bottom-full mb-1.5' : 'top-full mt-1.5'} whitespace-nowrap rounded-control bg-surface-raised border border-line-strong px-2 py-1 text-caption text-text opacity-0 group-hover/tip:opacity-100 transition-opacity z-50`}>
+      <span className={`pointer-events-none absolute left-1/2 -translate-x-1/2 ${side === 'top' ? 'bottom-full mb-1.5' : 'top-full mt-1.5'} tip-bubble whitespace-nowrap rounded-control bg-surface-raised border border-line-strong px-2 py-1 text-caption text-text opacity-0 group-hover/tip:opacity-100 transition-opacity z-50`}>
         {label}
       </span>
     </span>

@@ -107,7 +107,7 @@ export default function Chat() {
       </div>
       <div className="relative flex-1 min-h-0 overflow-hidden">
         <div className={`${scope.className} rc-scope`} style={scope.style as React.CSSProperties}>
-          <div ref={listRef} className="cw-list rc-list" aria-live="off" aria-label="채팅 목록" onScroll={onScroll} />
+          <div ref={listRef} translate="no" className="cw-list rc-list" aria-live="off" aria-label="채팅 목록" onScroll={onScroll} />
         </div>
         {hasNew && (
           <button type="button" onClick={toBottom} className="absolute left-1/2 -translate-x-1/2 bottom-2.5 px-3 py-1 rounded-pill bg-brand text-text-on-brand text-caption font-semibold shadow-float hover:bg-brand-hover">
