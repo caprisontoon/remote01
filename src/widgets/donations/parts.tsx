@@ -1,8 +1,8 @@
-import { ArrowDownWideNarrow, Ban, Check, ExternalLink, ListFilter, LocateFixed, Play, PlusSquare, Undo2, X } from 'lucide-react';
+import { ArrowDownWideNarrow, Ban, Check, ExternalLink, ListFilter, Play, PlusSquare, Undo2, X } from 'lucide-react';
 import { useCallback, useState, type ReactNode } from 'react';
 import { api } from '../../state/app';
 import { FILTER_KINDS, FILTER_LEFT, FILTER_RIGHT, KIND_LABEL, rowActions } from '../../lib/donation';
-import { useData, useSettings } from '../../lib/hooks';
+import { useSettings } from '../../lib/hooks';
 import { useT } from '../../lib/i18n';
 import { openUrl } from '../../platform';
 import { kindColor } from '../../lib/kindColors';
@@ -37,9 +37,7 @@ export function RowButtons({ d, blocked, compact }: { d: Donation; blocked: bool
   const t = useT();
   const showBlock = useSettings((s) => s.showBlockButton);
   const acts = rowActions(d);
-  // 통합 알림창 싱크가 켜져 있으면: 방송 화면에서 실제 재생 중인 후원을 골라 맞추기 (스킵이 겹쳐 어긋났을 때)
-  const canAlign = useData((s) => s.alertbox.state === 'ready' && !s.playingIds.includes(d.id) && !!d.server);
-  const btn = 'inline-flex items-center justify-center gap-1 rounded-control text-micro font-bold transition-colors';
+  const btn = 'row-btn inline-flex items-center justify-center gap-1 rounded-control text-micro font-bold transition-colors';
   const size = compact ? 'h-[30px] px-3' : 'w-7 h-7';
   const items: ReactNode[] = [];
   if (acts.replay) {
@@ -47,15 +45,6 @@ export function RowButtons({ d, blocked, compact }: { d: Donation; blocked: bool
       <Tooltip key="r" label={t('재생')}>
         <button aria-label={t('재생')} className={`${btn} ${size} bg-brand text-text-on-brand hover:bg-brand-hover`} onClick={(e) => { e.stopPropagation(); api.replay(d.id); }}>
           <Play size={13} />{compact && t('재생')}
-        </button>
-      </Tooltip>,
-    );
-  }
-  if (canAlign && !blocked) {
-    items.push(
-      <Tooltip key="a" label={t('재생 중으로 맞추기')}>
-        <button aria-label={t('재생 중으로 맞추기')} className={`${btn} ${size} bg-surface-raised border border-line-strong text-text hover:bg-surface-sunken`} onClick={(e) => { e.stopPropagation(); void api.alignPlaying(d.id); }}>
-          <LocateFixed size={13} />{compact && t('재생 중')}
         </button>
       </Tooltip>,
     );

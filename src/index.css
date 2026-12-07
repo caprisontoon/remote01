@@ -208,6 +208,15 @@ textarea,
 .playing-row.playing-row * {
   color: rgb(var(--text-on-brand));
 }
+/* 재생 중인 행의 행 버튼(재생·차단·벽지): 파란 바탕 위에서도 보이게 흰 버튼 + 진한 아이콘 */
+.playing-row.playing-row .row-btn {
+  background-color: rgb(var(--surface));
+  border-color: rgb(var(--surface));
+}
+.playing-row.playing-row .row-btn,
+.playing-row.playing-row .row-btn * {
+  color: rgb(var(--text));
+}
 
 /* 차단한 후원자 · 완료한 뽑기 행: 진한 회색 바탕 + 회색 글자 (다른 행과 확실히 구분) */
 .muted-row {
