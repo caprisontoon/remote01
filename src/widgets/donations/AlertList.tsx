@@ -93,7 +93,10 @@ export function AlertList({ tab, compact, dense }: { tab: 'all' | 'game'; compac
                   >
                     {tab === 'all' && (
                       <td className="pl-[14px] pr-2.5">
-                        <KindDot kind={d.kind} className={`font-semibold ${isBlocked ? '' : 'text-text'}`} />
+                        <div className="flex items-center gap-1 min-w-0">
+                          {playing && <span aria-label="재생 중" className="shrink-0 font-bold">→</span>}
+                          <KindDot kind={d.kind} className={`font-semibold ${isBlocked ? '' : 'text-text'}`} />
+                        </div>
                       </td>
                     )}
                     <td className={`px-2.5 ${tab === 'all' ? '' : 'pl-[14px]'}`}>

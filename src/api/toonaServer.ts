@@ -537,10 +537,10 @@ export function playingDonationId(
   const cands = donations.filter((x) => x.server && (x.server.rawName === p.name || x.nickname === p.name) && (!p.amount || x.cash === p.amount) && (!p.codeEx || !x.server.code || x.server.code === p.codeEx));
   if (!cands.length) return null;
   if (at !== undefined) return cands.reduce((best, x) => (Math.abs((x.createdAt ?? 0) - at) < Math.abs((best.createdAt ?? 0) - at) ? x : best)).id;
-  // 시각이 없으면: 알림창은 받은 순서대로 재생하므로 아직 재생되지 않은 것 중 가장 오래된 후원
+  // 시각이 없으면 확실할 때(아직 재생되지 않은 후보가 하나)만 고른다. 추측으로 다른 행을 강조하지 않는다
+  // (2.14.2: '가장 오래된 후원'으로 고르자 알림창은 맨 위 룰렛을 재생하는데 아래 룰렛을 강조함)
   const waiting = cands.filter((x) => !played.has(x.id));
-  const pool = waiting.length ? waiting : cands;
-  return pool.reduce((a, b) => ((b.createdAt ?? 0) < (a.createdAt ?? 0) ? b : a)).id;
+  return waiting.length === 1 ? waiting[0].id : cands.length === 1 ? cands[0].id : null;
 }
 
 export type ServerEvent =

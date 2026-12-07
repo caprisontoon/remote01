@@ -199,9 +199,14 @@ textarea,
 }
 
 /* 재생 중인 후원 행 (p43): brand-tint 바탕 + 왼쪽 3px live 막대 */
+/* 재생 중인 후원 (기획서 p46): 진한 파란 행 + 흰 글자 — 리스트에서 한눈에 보이게 */
 .playing-row {
-  background: rgb(var(--brand-tint));
-  box-shadow: inset 3px 0 0 rgb(var(--live));
+  background: rgb(var(--brand));
+  box-shadow: inset 4px 0 0 rgb(var(--live));
+}
+.playing-row,
+.playing-row.playing-row * {
+  color: rgb(var(--text-on-brand));
 }
 
 /*
