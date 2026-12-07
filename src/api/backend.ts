@@ -37,6 +37,12 @@ export interface RemoteBackend {
   /** 이용 정지 화면에서 로그아웃 */
   leaveSuspended(): void;
   dismissAd(hideToday: boolean): void;
+  /** 투네애드 약관 동의(true)/거절(false). 결과 문구를 돌려준다 (실패하면 팝업 유지) */
+  answerAdTerms(agree: boolean): Promise<{ ok: boolean; message: string }>;
+  /** 투네애드 약관 팝업 닫기 (hideToday: 오늘 하루 열지 않음) */
+  closeAdTerms(hideToday: boolean): void;
+  /** 기프트 도착 팝업 닫기 (blockDays: 0 = 그냥 닫기, 1 = 오늘 하루, 7 = 7일 동안 열지 않음) */
+  closeDelivery(blockDays: 0 | 1 | 7): void;
   setNotice(notice: Notice): void;
 
   // 알림
@@ -45,6 +51,8 @@ export interface RemoteBackend {
 
   // 후원 리스트
   replay(donationId: string): void;
+  /** 방송 화면 알림창에서 실제 재생 중인 후원으로 재생 중 표시를 맞춘다 (통합 알림창 싱크) */
+  alignPlaying(donationId: string): Promise<void>;
   block(donorId: string): void;
   unblock(donorId: string): void;
   /** 후원 리스트 [벽지]: 벽지 창을 열고 그 후원을 카드로 보낸다 */

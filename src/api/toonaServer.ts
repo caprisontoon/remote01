@@ -496,6 +496,8 @@ export function maskSecrets(text: string, secrets: (string | undefined)[]): stri
 // ------------------------------------------------------------------ 설치형 메인 프로세스와 주고받는 모양
 
 export interface AlertboxPlayingInfo {
+  /** 진단: 패킷의 맨 위 항목 이름들 */
+  keys?: string;
   time: string;
   donateTime: string;
   replayData: string;
@@ -504,18 +506,52 @@ export interface AlertboxPlayingInfo {
   name: string;
   amount: number;
   codeName: string;
+  /** 알림창이 이 알림을 받은 시각(ms, 이 PC 시계). 알림창 대기열에 들어올 때 리모컨이 표시해 둔다. 없으면 0 */
+  arrivedAt?: number;
 }
 export type AlertboxStateInfo = { state: 'off' } | { state: 'loading' } | { state: 'ready' } | { state: 'error'; message: string };
 
-/** 통합 알림창이 재생 중인 알림 → 후원 리스트의 후원 id. 후원과 같은 규칙으로 시각 키를 만든다 (socketToDonation) */
+/** 시각 키 비교: 18자리 틱은 JSON 숫자로 읽히면 끝자리가 바뀌므로, 둘 다 숫자면 같은 double인지 본다 */
+export function sameTimeKey(a: string, b: string): boolean {
+  if (!a || !b) return false;
+  if (a === b) return true;
+  return /^\d{12,}$/.test(a) && /^\d{12,}$/.test(b) && Number(a) === Number(b);
+}
+
+/** 통합 알림창이 재생 중인 알림 → 시각 키가 같은 후원 id (패킷에 시각이 있을 때만) */
 export function playingDonationId(p: AlertboxPlayingInfo, donations: { id: string; server?: { time: string } }[]): string | null {
   const replay = decodeReplayData(p.replayData);
   const keys = [p.donateTime, str(replay?.donate_time) ?? '', p.time].filter(Boolean);
   for (const k of keys) {
-    const d = donations.find((x) => x.server?.time === k);
+    const d = donations.find((x) => x.server?.time && sameTimeKey(x.server.time, k));
     if (d) return d.id;
   }
   return null;
+}
+
+type QueueDonation = { id: string; nickname?: string; cash?: number; server?: { code?: number; rawName?: string } };
+
+/** 알림창이 재생하는 알림과 같은 후원인지: 알림 종류(code_ex)·후원자·금액 */
+export function sameAlert(d: QueueDonation, p: AlertboxPlayingInfo): boolean {
+  if (!d.server) return false;
+  if (p.codeEx && d.server.code && d.server.code !== p.codeEx) return false;
+  if (p.amount && d.cash !== p.amount) return false;
+  return !p.name || d.server.rawName === p.name || d.nickname === p.name;
+}
+
+/**
+ * 받은 순서로 맞추기: 실제 알림창이 받는 패킷에는 시각 등 후원을 구분할 값이 없다(2026-12-07 연동 기록:
+ * 패킷 항목 code·code_ex·intercept·content·tryCount·confVersionOnQueue). 알림창과 리모컨은 같은 패킷을 같은 순서로 받고
+ * 알림창은 받은 순서대로 재생하므로, 리모컨이 알림창을 연 뒤 실시간으로 받은 후원 줄(queue)에서 앞에서부터 같은 알림인 첫 후원을 고른다.
+ * 그 앞의 후원은 알림창이 건너뛴 것(꺼 둔 알림 등)으로 보고 줄에서 뺀다. 못 찾으면 줄은 그대로 두고 null.
+ */
+export function matchFromQueue(queue: string[], donations: QueueDonation[], p: AlertboxPlayingInfo): { id: string | null; queue: string[] } {
+  const byId = new Map(donations.map((d) => [d.id, d]));
+  const i = queue.findIndex((id) => {
+    const d = byId.get(id);
+    return !!d && sameAlert(d, p);
+  });
+  return i < 0 ? { id: null, queue } : { id: queue[i], queue: queue.slice(i + 1) };
 }
 
 export type ServerEvent =
@@ -617,4 +653,44 @@ function noticeTime(time: unknown, date: unknown): number {
   const d = str(date) ?? (typeof time === 'string' ? time : undefined);
   const ms = d ? Date.parse(/^\d{4}-\d{2}-\d{2}$/.test(d) ? `${d}T00:00:00` : d.replace(' ', 'T')) : NaN;
   return Number.isFinite(ms) ? ms : 0;
+}
+
+/**
+ * GET /dapi/service/banner/get/list?area_name=… → 광고 팝업 이미지. 기존 앱(getServiceBannerList): code 200이면 data의 모든 키의 배열을
+ * 이어 붙이고 image_path(이미지)·banner_link(누르면 새 창)만 쓴다. 정렬·필터 없음
+ */
+export function bannersFrom(body: unknown): { image: string; url: string }[] {
+  const b = body as { code?: unknown; data?: unknown } | null;
+  if (!b || Number(b.code) !== 200 || !b.data || typeof b.data !== 'object') return [];
+  const groups = Array.isArray(b.data) ? [b.data] : Object.values(b.data as Record<string, unknown>);
+  return groups
+    .flatMap((g) => (Array.isArray(g) ? g : []))
+    .filter((x): x is Record<string, unknown> => !!x && typeof x === 'object')
+    .map((x) => ({ image: str(x.image_path) ?? '', url: str(x.banner_link) ?? '' }))
+    .filter((x) => x.image);
+}
+
+/** 알림창과 리모컨이 같은 알림을 받는 시각 차이 허용 범위 (같은 서버가 두 연결에 거의 동시에 보낸다) */
+export const ARRIVAL_WINDOW_MS = 8000;
+
+/**
+ * 받은 시각으로 맞추기: 알림창이 지금 재생하는 알림을 받은 시각(arrivedAt)과 리모컨이 후원을 받은 시각이 가장 가까운,
+ * 같은 알림(종류·후원자·금액)인 후원을 고른다. 받은 순서·건너뛴 개수에 기대지 않아, 같은 후원이 연달아 오고
+ * 중간에 스킵(알림창은 아직 보여 주지 않은 다음 알림을 버리기도 한다)이 있어도 어긋나지 않는다.
+ */
+export function matchByArrival(arrivals: { id: string; at: number }[], donations: QueueDonation[], p: AlertboxPlayingInfo): string | null {
+  if (!p.arrivedAt) return null;
+  const byId = new Map(donations.map((d) => [d.id, d]));
+  let best: string | null = null;
+  let bestGap = ARRIVAL_WINDOW_MS + 1;
+  for (const a of arrivals) {
+    const gap = Math.abs(a.at - p.arrivedAt);
+    if (gap >= bestGap) continue;
+    const d = byId.get(a.id);
+    if (d && sameAlert(d, p)) {
+      best = a.id;
+      bestGap = gap;
+    }
+  }
+  return best;
 }

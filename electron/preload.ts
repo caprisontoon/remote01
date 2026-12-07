@@ -61,11 +61,13 @@ contextBridge.exposeInMainWorld('toona', {
     fetch: (what: string) => ipcRenderer.invoke('server:fetch', what),
     command: (c: unknown) => ipcRenderer.invoke('server:command', c),
     exportLog: () => ipcRenderer.invoke('server:exportLog'),
+    toonaAdAgree: (agree: boolean) => ipcRenderer.invoke('server:toonaAdAgree', agree),
     note: (text: string, body?: unknown) => ipcRenderer.invoke('server:note', text, body),
     chatStart: (channels: unknown) => ipcRenderer.invoke('server:chatStart', channels),
     chatStop: () => ipcRenderer.invoke('server:chatStop'),
     alertboxStart: (url: string) => ipcRenderer.invoke('server:alertboxStart', url),
     alertboxStop: () => ipcRenderer.invoke('server:alertboxStop'),
+    alertboxAlign: (t: { at: number; codeEx?: number; name?: string; amount?: number }) => ipcRenderer.invoke('server:alertboxAlign', t),
     onEvent: (cb: (ev: unknown) => void) => on('server:event', cb),
   },
   updates: {

@@ -14,6 +14,7 @@ import { PresetsButton, PresetsPanel } from './shell/Presets';
 import { SettingsModal } from './shell/Settings';
 import { TitleBar } from './shell/TitleBar';
 import { WallpaperWindow } from './shell/Wallpaper';
+import { StartupPopups } from './shell/StartupPopups';
 import { DetachedWidget } from './shell/Detached';
 import { MobileApp } from './mobile/MobileApp';
 import { UpdatePrompt } from './shell/UpdatePrompt';
@@ -116,6 +117,7 @@ export default function App() {
     <>
       {mobile ? <MobileApp /> : <PcRemote />}
       {showAd && <AdPopup />}
+      <StartupPopups adOpen={showAd} />
       <UpdatePrompt />
       <Toasts />
     </>

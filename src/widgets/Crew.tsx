@@ -69,7 +69,7 @@ export default function Crew() {
 /** [후원 사용] 위젯으로 안내하는 버튼 */
 function OpenUsage({ label = '후원 사용 열기' }: { label?: string }) {
   return (
-    <Button size="sm" variant="secondary" onClick={() => focusWidget('usage')}>
+    <Button size="sm" variant="secondary" className="max-w-full !whitespace-normal !h-auto min-h-[30px] py-1" onClick={() => focusWidget('usage')}>
       {label}
     </Button>
   );
@@ -77,7 +77,7 @@ function OpenUsage({ label = '후원 사용 열기' }: { label?: string }) {
 
 function SettingsLink() {
   return (
-    <button className="text-caption text-link font-semibold inline-flex items-center gap-1 shrink-0 whitespace-nowrap" onClick={() => void settingsUrl().then(openUrl)}>
+    <button className="text-caption text-link font-semibold inline-flex flex-wrap items-center gap-1 text-left break-keep" onClick={() => void settingsUrl().then(openUrl)}>
       방송 설정 페이지 <ExternalLink size={11} />
     </button>
   );
@@ -88,20 +88,22 @@ function HeaderBox({ crew, live, children }: { crew: CrewState; live?: boolean; 
   const now = useNow();
   const ready = !!crew.season && !!crew.title?.trim();
   return (
-    <div className="rounded-card bg-surface-raised border border-line p-3 flex items-center gap-2">
-      <div className="min-w-0 flex-1">
+    // 좁아지면 [방송 시작/종료] 버튼이 아래 줄로 내려간다
+    <div className="rounded-card bg-surface-raised border border-line p-3 flex flex-wrap items-center gap-2">
+      <div className="min-w-0 flex-1 basis-[7rem]">
         {live && (
           <div className="flex items-center gap-1.5 mb-0.5">
             <span className="shrink-0 px-1.5 py-0.5 rounded-tag bg-danger text-white text-micro font-bold">LIVE</span>
             <span className="font-num text-caption text-text-secondary">{mmss(now - crew.liveSince!)}</span>
           </div>
         )}
-        <p className="font-semibold text-text break-all">{ready ? `[${crew.season!.name}] ${crew.title}` : '방송 설정이 필요합니다.'}</p>
+        <p className="font-semibold text-text break-keep [overflow-wrap:anywhere]">{ready ? `[${crew.season!.name}] ${crew.title}` : '방송 설정이 필요합니다.'}</p>
         <div className="mt-1">
           <SettingsLink />
         </div>
       </div>
-      <div className="shrink-0">{children}</div>
+      {/* 아주 좁으면 버튼 글자도 줄바꿈해 칸 밖으로 나가지 않게 */}
+      <div className="shrink-0 max-w-full [&>button]:max-w-full [&>button]:!whitespace-normal [&>button]:!h-auto [&>button]:min-h-[34px] [&>button]:py-1 [&>button]:break-keep">{children}</div>
     </div>
   );
 }
@@ -113,22 +115,22 @@ function BroadcastInfo({ crew }: { crew: CrewState }) {
     <>
       <section className={box}>
         <h3 className="text-caption font-semibold text-text-secondary mb-1">시즌 명</h3>
-        <p className="min-h-[1.25rem] font-semibold text-text break-all">{crew.season?.name ?? ''}</p>
+        <p className="min-h-[1.25rem] font-semibold text-text">{crew.season?.name ?? ''}</p>
       </section>
       <section className={box}>
         <h3 className="text-caption font-semibold text-text-secondary mb-1">방송 제목</h3>
-        <p className="min-h-[1.25rem] font-semibold text-text break-all">{crew.title ?? ''}</p>
+        <p className="min-h-[1.25rem] font-semibold text-text">{crew.title ?? ''}</p>
         {(crew.event.on || crew.goal.on) && (
           <p className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-caption text-text-secondary">
             {crew.event.on && (
-              <span className="inline-flex items-center gap-1">
-                <Flame size={12} className="text-warning-text" />
+              <span>
+                <Flame size={12} className="inline -mt-0.5 mr-1 text-warning-text" />
                 후원 점수 X{crew.event.score} · 기여도 X{crew.event.contribution}
               </span>
             )}
             {crew.goal.on && (
-              <span className="inline-flex items-center gap-1">
-                <Target size={12} />
+              <span>
+                <Target size={12} className="inline -mt-0.5 mr-1" />
                 후원 목표 <span className="font-num">{num(crew.goal.score)}</span>점
               </span>
             )}
@@ -170,7 +172,7 @@ function Ready({ gate }: { gate: CrewGate }) {
   const joined = crew.members.filter((m) => m.joined);
 
   return (
-    <div className="h-full flex flex-col text-body">
+    <div className="h-full flex flex-col text-body break-keep [overflow-wrap:anywhere]">
       <div className="flex-1 overflow-auto p-3 space-y-3">
         <HeaderBox crew={crew}>
           <Button disabled={blocks.length > 0} onClick={() => setConfirm(true)}>
@@ -178,7 +180,7 @@ function Ready({ gate }: { gate: CrewGate }) {
           </Button>
         </HeaderBox>
         {!gate.usageCrew && (
-          <div className="rounded-card border border-line-strong bg-surface-raised p-3 space-y-2">
+          <div className="rounded-card border border-line-strong bg-surface-raised p-3 space-y-2 break-keep">
             <p className="font-semibold text-text">크루 후원이 꺼져 있습니다.</p>
             <p className="text-caption text-text-secondary">[후원 사용] 위젯에서 크루를 켜면 방송을 시작할 수 있습니다.</p>
             <OpenUsage />
@@ -217,7 +219,7 @@ function Live({ gate }: { gate: CrewGate }) {
   const paused = receivingPaused(gate);
 
   return (
-    <div className="h-full flex flex-col text-body">
+    <div className="h-full flex flex-col text-body break-keep [overflow-wrap:anywhere]">
       <div className="flex-1 overflow-auto p-3 space-y-3">
         <HeaderBox crew={crew} live>
           <Button variant="danger" onClick={() => setConfirm(true)}>
@@ -279,7 +281,7 @@ function Result({ result }: { result: NonNullable<CrewState['result']> }) {
   const ranked = rankMembers(result.ranking);
   const box = 'rounded-card bg-surface-raised border border-line p-3';
   return (
-    <div className="h-full flex flex-col text-body">
+    <div className="h-full flex flex-col text-body break-keep [overflow-wrap:anywhere]">
       <div className="flex-1 overflow-auto p-3 space-y-3">
         <div className={`${box} text-center`}>
           <p className="font-semibold text-text">
@@ -289,7 +291,7 @@ function Result({ result }: { result: NonNullable<CrewState['result']> }) {
         </div>
         <section className={box}>
           <h3 className="text-caption font-semibold text-text-secondary mb-1">방송명</h3>
-          <p className="font-semibold text-text break-all">{result.title}</p>
+          <p className="font-semibold text-text">{result.title}</p>
         </section>
         <section className={box}>
           <h3 className="text-caption font-semibold text-text-secondary mb-1">방송 시간</h3>

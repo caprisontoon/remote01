@@ -3,6 +3,7 @@ import { initialData } from './mock';
 import {
   alertItemToDonation,
   alertListToDonations,
+  bannersFrom,
   configToState,
   decodeReplayData,
   decodeText,
@@ -19,6 +20,8 @@ import {
   socketUrl,
   tickToMs,
   noticesFrom,
+  matchByArrival,
+  matchFromQueue,
   playingDonationId,
   wallImageOf,
 } from './toonaServer';
@@ -180,15 +183,74 @@ describe('공지 (GET /service/notice)', () => {
 });
 
 describe('재생 중인 후원 (통합 알림창 → 후원 id)', () => {
-  const list = [{ id: 'a', server: { time: '639000000000000001' } }, { id: 'b', server: { time: '639000000000000002' } }];
+  const list = [{ id: 'a', server: { time: '639000000000010001' } }, { id: 'b', server: { time: '639000000000020002' } }];
   const base = { time: '', donateTime: '', replayData: '', code: 101, codeEx: 100, name: 'n', amount: 1000, codeName: 'donation' };
   it('donate_time → time 순서로 같은 시각 키의 후원을 찾는다', () => {
-    expect(playingDonationId({ ...base, donateTime: '639000000000000002', time: '639000000000000009' }, list)).toBe('b');
-    expect(playingDonationId({ ...base, time: '639000000000000001' }, list)).toBe('a');
+    expect(playingDonationId({ ...base, donateTime: '639000000000020002', time: '639000000000090009' }, list)).toBe('b');
+    expect(playingDonationId({ ...base, time: '639000000000010001' }, list)).toBe('a');
   });
   it('replay_data.donate_time도 본다, 없으면 null', () => {
     const rd = Buffer.from(JSON.stringify({ donate_time: 12345 })).toString('base64');
     expect(playingDonationId({ ...base, replayData: rd, time: 'x' }, [...list, { id: 'c', server: { time: '12345' } }])).toBe('c');
     expect(playingDonationId({ ...base, time: 'zzz' }, list)).toBeNull();
+  });
+});
+
+describe('광고 팝업 배너 (banner/get/list)', () => {
+  it('code 200이면 data의 모든 그룹을 이어 붙이고 image_path·banner_link만 쓴다', () => {
+    expect(bannersFrom({ code: 200, data: { top: [{ image_path: 'a.png', banner_link: 'https://x' }], etc: [{ image_path: 'b.png' }, { banner_link: 'no-image' }] } })).toEqual([
+      { image: 'a.png', url: 'https://x' },
+      { image: 'b.png', url: '' },
+    ]);
+    expect(bannersFrom({ code: 500, data: {} })).toEqual([]);
+    expect(bannersFrom(null)).toEqual([]);
+  });
+});
+
+describe('재생 중인 후원 매칭 보강', () => {
+  const base = { time: '', donateTime: '', replayData: '', code: 101, codeEx: 700, name: '룰렛러', amount: 1000, codeName: 'donation' };
+  it('18자리 틱의 끝자리가 바뀌어도(숫자로 읽힘) 같은 후원', () => {
+    const list = [{ id: 'r1', server: { time: '639319697403044180' } }];
+    expect(playingDonationId({ ...base, donateTime: String(639319697403044180) }, list)).toBe('r1');
+  });
+});
+
+describe('재생 중인 후원: 실제 알림창 패킷에는 시각이 없어 받은 순서로 맞춘다', () => {
+  const p = { time: '', donateTime: '', replayData: '', code: 101, codeEx: 700, name: 'dm', amount: 1000, codeName: 'donation' };
+  const ds = [
+    { id: 'old', nickname: 'dm', cash: 1000, server: { code: 700 } }, // 알림창을 열기 전 받은 후원 (줄에 없음)
+    { id: 'a', nickname: 'dm', cash: 1000, server: { code: 700 } },
+    { id: 't', nickname: 'dm', cash: 1000, server: { code: 100 } },
+    { id: 'b', nickname: 'dm', cash: 1000, server: { code: 700 } },
+  ];
+  it('줄 앞에서부터 같은 알림(종류·후원자·금액)인 첫 후원, 앞의 것은 줄에서 뺀다', () => {
+    const r1 = matchFromQueue(['a', 't', 'b'], ds, p);
+    expect(r1).toEqual({ id: 'a', queue: ['t', 'b'] });
+    const r2 = matchFromQueue(r1.queue, ds, p);
+    expect(r2).toEqual({ id: 'b', queue: [] }); // 텍스트(t)는 알림창이 건너뜀
+    expect(matchFromQueue(['t'], ds, { ...p, codeEx: 100 })).toEqual({ id: 't', queue: [] });
+  });
+  it('줄에 없으면(알림창을 열기 전 후원) 고르지 않는다', () => {
+    expect(matchFromQueue([], ds, p)).toEqual({ id: null, queue: [] });
+    expect(matchFromQueue(['t'], ds, p)).toEqual({ id: null, queue: ['t'] });
+  });
+});
+
+describe('재생 중인 후원: 알림창이 받은 시각으로 맞춘다 (같은 후원 연타 + 스킵)', () => {
+  const p = { time: '', donateTime: '', replayData: '', code: 101, codeEx: 100, name: 'dm', amount: 1000, codeName: 'donation' };
+  const ids = ['t1', 't2', 't3', 't4', 't5'];
+  const ds = [...ids.map((id) => ({ id, nickname: 'dm', cash: 1000, server: { code: 100 } })), { id: 'r1', nickname: 'dm', cash: 1000, server: { code: 700 } }];
+  // 리모컨이 받은 시각: 1초 간격 (r1은 t3과 거의 같은 때)
+  const arrivals = [...ids.map((id, i) => ({ id, at: 10_000 + i * 1000 })), { id: 'r1', at: 12_050 }];
+  it('받은 시각이 가장 가까운 같은 알림 (스킵으로 t2·t3을 건너뛰어도 t4를 정확히)', () => {
+    expect(matchByArrival(arrivals, ds, { ...p, arrivedAt: 10_040 })).toBe('t1');
+    expect(matchByArrival(arrivals, ds, { ...p, arrivedAt: 13_030 })).toBe('t4');
+    expect(matchByArrival(arrivals, ds, { ...p, arrivedAt: 13_980 })).toBe('t5');
+    // 종류가 다르면 시각이 가까워도 고르지 않는다
+    expect(matchByArrival(arrivals, ds, { ...p, codeEx: 700, arrivedAt: 12_000 })).toBe('r1');
+  });
+  it('받은 시각이 없거나 너무 멀면 null', () => {
+    expect(matchByArrival(arrivals, ds, p)).toBeNull();
+    expect(matchByArrival(arrivals, ds, { ...p, arrivedAt: 60_000 })).toBeNull();
   });
 });

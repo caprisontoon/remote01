@@ -32,6 +32,7 @@ import {
   makePending,
   pick,
   rand,
+  thumb,
   uid,
 } from './mockData';
 
@@ -48,6 +49,8 @@ export function initialData(now = Date.now()): RemoteData {
     ],
     donations: initialDonations(now),
     playingIds: [],
+    banners: ['2025 투네이션 어워드', '리모컨 2.0 출시', '신규 위젯 안내'].map((t) => ({ image: thumb(t, 'ad'), url: 'https://toon.at' })),
+    startup: { adTerms: false, delivery: null },
     alertbox: { state: 'off' },
     blockedDonors: [],
     unseen: { all: 0, game: 0, draw: 0 },
@@ -135,6 +138,10 @@ export class MockBackend implements RemoteBackend {
     const hideAdUntil = Number(safeGet('toona.adHiddenUntil') ?? 0);
     this.set((s) => ({
       session: { ...s.session, phase: 'ready', user: { nickname: '피곤한고양이', loginMethod }, showAd: Date.now() > hideAdUntil && params().get('ad') !== '0' },
+      // 시작 팝업 체험: ?popups=1 이면 투네애드 약관·기프트 도착 팝업도 띄운다
+      ...(params().get('popups') === '1'
+        ? { startup: { adTerms: Number(safeGet(AD_TERMS_HIDDEN_KEY) ?? 0) < Date.now(), delivery: { ready: 3, expire: 1, review: 2, inventoryUrl: 'https://toon.at/streamer/inventory' } } }
+        : {}),
     }));
     this.start();
   }
@@ -270,6 +277,21 @@ export class MockBackend implements RemoteBackend {
       this.set({ notice: this.noticeBeforeMaintenance });
       this.noticeBeforeMaintenance = undefined;
     }
+  }
+
+  // ------------------------------------------------------------------ 시작 팝업 (투네애드 약관 · 기프트 도착)
+
+  async answerAdTerms(agree: boolean) {
+    await delay(300);
+    this.set((s) => ({ startup: { ...s.startup, adTerms: false } }));
+    return { ok: true, message: adTermsMessage(agree) };
+  }
+  closeAdTerms(hideToday: boolean) {
+    if (hideToday) safeSet(AD_TERMS_HIDDEN_KEY, String(nextMidnight()));
+    this.set((s) => ({ startup: { ...s.startup, adTerms: false } }));
+  }
+  closeDelivery(_blockDays: 0 | 1 | 7) {
+    this.set((s) => ({ startup: { ...s.startup, delivery: null } }));
   }
 
   dismissAd(hideToday: boolean) {
@@ -422,6 +444,11 @@ export class MockBackend implements RemoteBackend {
     if (!d) return;
     this.playQueue.unshift(id);
     this.toast(`다시 재생합니다: ${d.nickname} · ${contentText(d).slice(0, 20)}`);
+  }
+
+  /** [재생 중으로 맞추기]: 투네이션 서버 연동 + 통합 알림창 주소가 있을 때만 (ServerBackend) */
+  async alignPlaying(_id: string) {
+    this.toast('투네이션 서버에 연결하고 통합 알림창 주소를 넣으면 쓸 수 있습니다.', 'error');
   }
 
   block(donorId: string) {
@@ -800,4 +827,18 @@ function readSettingsKeepVideo(): boolean {
   } catch {
     return true;
   }
+}
+
+/** 투네애드 약관 '오늘 하루 열지 않음' (기존 앱 localStorage hidePopupDate) */
+export const AD_TERMS_HIDDEN_KEY = 'toona.adTermsHiddenUntil';
+export const nextMidnight = () => {
+  const d = new Date();
+  d.setHours(24, 0, 0, 0);
+  return d.getTime();
+};
+/** 동의·거절 결과 문구 (기존 앱 toonad-agree-success / -reject) */
+export function adTermsMessage(agree: boolean, at = new Date()) {
+  const p = (n: number) => String(n).padStart(2, '0');
+  const t = `${at.getFullYear()}-${p(at.getMonth() + 1)}-${p(at.getDate())} ${p(at.getHours())}:${p(at.getMinutes())}:${p(at.getSeconds())}`;
+  return agree ? `투네애드 서비스 약관에 동의하셨습니다: 동의 일시 ${t}` : `투네애드 서비스 약관에 비동의하셨습니다: 비동의 일시 ${t}`;
 }

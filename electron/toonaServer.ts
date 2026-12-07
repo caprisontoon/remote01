@@ -7,6 +7,7 @@
 //  - 연동 기록: 요청·응답·웹소켓 메시지를 최근 400개까지 보관하고, 비밀값을 가려 파일로 내보낸다
 // 응답을 리모컨 화면 상태로 바꾸는 일은 렌더러(src/api/serverBackend.ts)가 한다.
 import { BrowserWindow, app, dialog, net, safeStorage, session, type Session } from 'electron';
+import nacl from 'tweetnacl';
 import fs from 'node:fs';
 import path from 'node:path';
 import WebSocket from 'ws';
@@ -196,6 +197,60 @@ export class ToonaServer {
     }
     this.log.unshift({ at: new Date().toISOString(), kind, text: maskFields(maskSecrets(text, secrets)), body: b && maskFields(b) });
     if (this.log.length > LOG_MAX) this.log.length = LOG_MAX;
+  }
+
+  /**
+   * 투네애드 서비스 약관 동의/거절 (기존 앱 mediaModule.agreeDonateAD → requestMakeArea).
+   * 광고 서버 공개키로 빈 creatorHash("")를 tweetnacl box로 암호화해 Toonad-Creator 헤더에 넣고
+   * PUT {광고 서버}/creator/area?agree=Y|N, Toonad-Linktag 헤더. 응답 ErrorCode 200이면 성공
+   */
+  async toonaAdAgree(agree: boolean): Promise<{ ok: boolean; error?: string }> {
+    if (!this.sess) return { ok: false, error: '로그인이 필요합니다.' };
+    const adHost = toonaAdHost(this.saved.host);
+    const send = (method: 'GET' | 'PUT', url: string, headers: Record<string, string> = {}) =>
+      new Promise<{ status: number; text: string }>((resolve, reject) => {
+        const req = net.request({ url, method });
+        for (const [k, v] of Object.entries(headers)) req.setHeader(k, v);
+        const timer = setTimeout(() => req.abort(), 15_000);
+        req.on('response', (res) => {
+          const chunks: Buffer[] = [];
+          res.on('data', (c) => chunks.push(Buffer.from(c)));
+          res.on('end', () => {
+            clearTimeout(timer);
+            resolve({ status: res.statusCode, text: Buffer.concat(chunks).toString('utf-8') });
+          });
+        });
+        req.on('error', (e) => {
+          clearTimeout(timer);
+          reject(e);
+        });
+        req.end();
+      });
+    try {
+      const pk = await send('GET', `${adHost}/system/pubkey`);
+      this.record('http', `GET ${adHost}/system/pubkey → ${pk.status}`);
+      if (pk.status !== 200 || !pk.text.trim()) return { ok: false, error: `광고 서버 공개키를 받지 못했습니다 (HTTP ${pk.status})` };
+      const keys = nacl.box.keyPair();
+      const nonce = nacl.randomBytes(24);
+      const msg = new TextEncoder().encode(JSON.stringify(''));
+      const box = nacl.box(msg, nonce, new Uint8Array(Buffer.from(pk.text.trim(), 'base64')), keys.secretKey);
+      const b64 = (u: Uint8Array) => Buffer.from(u).toString('base64');
+      const creator = Buffer.from(JSON.stringify({ MSG: b64(box), PUB: b64(keys.publicKey), NOC: b64(nonce) }), 'utf-8').toString('base64');
+      const url = `${adHost}/creator/area?agree=${agree ? 'Y' : 'N'}`;
+      const r = await send('PUT', url, { 'Toonad-Creator': creator, 'Toonad-Linktag': this.sess.linktag ?? '' });
+      let body: unknown = r.text;
+      try {
+        body = JSON.parse(r.text);
+      } catch {
+        /* 문자열 그대로 */
+      }
+      this.record('http', `PUT ${url} → ${r.status}`, body);
+      const code = Number((body as { ErrorCode?: unknown } | null)?.ErrorCode);
+      return r.status < 400 && code === 200 ? { ok: true } : { ok: false, error: `HTTP ${r.status}${Number.isFinite(code) ? `, ErrorCode ${code}` : ''}` };
+    } catch (e) {
+      this.record('info', `투네애드 약관 요청 실패: ${(e as Error).message}`);
+      return { ok: false, error: (e as Error).message };
+    }
   }
 
   /** 화면 쪽에서 남기는 진단 기록 */
@@ -747,6 +802,15 @@ function maskFields(text: string): string {
 
 /** 범용 요청(call)이 쓸 수 있는 경로 */
 const CALL_PREFIXES = ['/streamer/', '/service/', '/dapi/', '/crewdonation/', '/integration/'];
+
+/** 투네애드(광고) 서버: 운영 ad.toon.at, 개발 devad.toon.at(개발 크리에이터 페이지가 쓰는 주소), 그 밖의 서버는 앞에 ad를 붙여 추정 */
+export function toonaAdHost(host: string): string {
+  const u = new URL(host);
+  if (u.host === 'toon.at' || u.host === 'www.toon.at') return 'https://ad.toon.at';
+  const m = /^([a-z]+)\.toon\.at$/.exec(u.host);
+  if (m) return `https://${m[1]}ad.toon.at`;
+  return `${u.protocol}//${u.host}`;
+}
 
 export function defaultApiHost(host: string): string {
   const h = new URL(host).host;

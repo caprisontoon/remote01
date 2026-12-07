@@ -3,7 +3,7 @@
 //        다른 기기·크리에이터 페이지에서 바뀐 설정 받기.
 // 2단계: 대기 중인 후원(퀘스트·럭키박스·플레이·영상 수락), 투표, 크루 후원, 뽑기(기록·완료·검색·잔여), 투네애드.
 // 공지·알림(종) 목록은 기존 앱과 같이 /service/notice로 받는다.
-import { MockBackend } from './mock';
+import { AD_TERMS_HIDDEN_KEY, MockBackend, adTermsMessage } from './mock';
 import type { DesktopBridge } from '../platform';
 import type { RemoteData } from '../state/data';
 import type { Store } from '../state/store';
@@ -55,7 +55,10 @@ import {
   decodeReplayData,
   configToState,
   isProductionHost,
+  bannersFrom,
   noticesFrom,
+  matchByArrival,
+  matchFromQueue,
   playingDonationId,
   type AlertboxPlayingInfo,
   remotePacketToState,
@@ -150,6 +153,8 @@ export class ServerBackend extends MockBackend {
     void this.srv.chatStop();
     void this.srv.alertboxStop?.();
     this.alertboxPlaying = null;
+    this.liveQueue = [];
+    this.liveArrivals = [];
     closeWallpaperWindow();
     clearInterval(this.noticeTimer);
     this.stop();
@@ -177,6 +182,8 @@ export class ServerBackend extends MockBackend {
       playingIds: [],
       unseen: { all: 0, game: 0, draw: 0 },
       alarms: [],
+      banners: [],
+      startup: { adTerms: false, delivery: null },
       ads: [],
       chat: [],
       drawBoards: [],
@@ -223,6 +230,7 @@ export class ServerBackend extends MockBackend {
     else this.toast(`리모컨 설정을 받지 못했습니다: ${errText(conf.reason)}`, 'error', 5000);
     void this.loadNotices();
     this.startAlertbox();
+    void this.loadStartupPopups();
     void this.loadVote();
     void this.loadPending();
     void this.loadDraw();
@@ -251,7 +259,15 @@ export class ServerBackend extends MockBackend {
     if (ev.type === 'forceLogout') return this.leave(ev.message);
     if (ev.type === 'alertboxPlaying') {
       this.alertboxPlaying = ev.playing;
-      return this.syncPlaying();
+      this.set({ playingIds: [] });
+      this.syncPlaying();
+      // 진단: 알림창이 무엇을 재생하는지와 리스트에서 찾은 후원 (재생 중인 후원 강조가 안 될 때 원인 확인)
+      const p = ev.playing;
+      if (p) {
+        const id = this.d.playingIds[0];
+        void this.srv.note?.(`알림창 재생: ${p.codeName || '-'} code_ex=${p.codeEx} time=${p.time || '-'} 받은 시각=${p.arrivedAt ? new Date(p.arrivedAt).toISOString().slice(11, 23) : '-'} ${p.name} ${p.amount} → 리스트 ${id ? `일치(${id})` : '일치하는 후원 없음'} [패킷 항목: ${p.keys ?? '-'}]`);
+      } else void this.srv.note?.('알림창 재생 끝');
+      return;
     }
     if (ev.type === 'alertboxState') return void this.set({ alertbox: ev.state });
     if (ev.type === 'chat') return void this.set((s) => ({ chat: [...s.chat.slice(-299), ev.msg] }));
@@ -341,8 +357,13 @@ export class ServerBackend extends MockBackend {
       const d = this.withVote(d0);
       this.received++;
       this.addToList([d], false);
-      // 알림창이 이 후원을 리스트보다 먼저 재생하기 시작했을 수 있다
-      if (this.alertboxPlaying) this.syncPlaying();
+      // 재생 중인 후원 표시: 알림창이 열린 뒤 받은 후원을 받은 순서대로 줄 세운다 (알림창도 이 순서로 재생)
+      if (this.d.alertbox.state !== 'off') {
+        this.liveQueue = [...this.liveQueue, d.id].slice(-3000);
+        this.liveArrivals = [...this.liveArrivals, { id: d.id, at: Date.now() }].slice(-3000);
+        // 알림창이 이 후원을 리모컨보다 먼저 재생하기 시작했을 수 있다
+        if (this.alertboxPlaying && !this.d.playingIds.length) this.syncPlaying();
+      }
       const live = this.d.live;
       if (live.state === 'connected') this.set({ live: { ...live, received: this.received } });
     }
@@ -477,6 +498,10 @@ export class ServerBackend extends MockBackend {
   // ------------------------------------------------------------------ 재생 중인 후원 (통합 알림창 싱크, p46)
 
   private alertboxPlaying: AlertboxPlayingInfo | null = null;
+  /** 알림창을 연 뒤 실시간으로 받은 후원 (받은 순서, 알림창이 아직 재생하지 않은 것) */
+  private liveQueue: string[] = [];
+  /** 같은 후원들을 받은 시각 (알림창이 받은 시각과 맞춘다) */
+  private liveArrivals: { id: string; at: number }[] = [];
 
   /** 저장된 통합 알림창 주소로 보이지 않는 알림창을 연다 (설정 > 투네이션 연동) */
   private startAlertbox() {
@@ -490,14 +515,114 @@ export class ServerBackend extends MockBackend {
     else this.set({ alertbox: { state: 'off' } });
   }
 
+  /**
+   * [재생 중으로 맞추기]: 방송 화면 알림창과 어긋났을 때 크리에이터가 실제 재생 중인 후원을 고르면
+   * 보이지 않는 알림창의 대기열을 그 후원부터 다시 세운다 (스킵이 알림 끝과 겹치면 두 알림창이 한 칸씩 어긋날 수 있다).
+   */
+  override async alignPlaying(id: string) {
+    const arr = this.liveArrivals.find((a) => a.id === id);
+    const d = this.d.donations.find((x) => x.id === id);
+    if (this.d.alertbox.state === 'off' || !this.srv.alertboxAlign) return this.toast('설정 > 투네이션 연동에 통합 알림창 주소를 넣으면 쓸 수 있습니다.', 'error');
+    if (!arr || !d) return this.toast('통합 알림창을 연 뒤 받은 후원만 맞출 수 있습니다.', 'error');
+    const r = await this.srv.alertboxAlign({ at: arr.at, codeEx: d.server?.code, name: d.server?.rawName ?? d.nickname, amount: d.cash });
+    if (!r.ok) return this.toast(r.reason === 'notfound' ? '통합 알림창에서 이 후원을 찾지 못했습니다 (이미 재생이 끝났을 수 있습니다).' : '재생 위치를 맞추지 못했습니다.', 'error');
+    this.toast('재생 중인 후원을 맞췄습니다. 1초 뒤 이 후원부터 따라갑니다.');
+  }
+
   /** 알림창이 지금 재생 중인 알림 → 후원 리스트 강조 (기존 목업 타이머 대신 실제 알림창을 따른다) */
   private syncPlaying() {
     const p = this.alertboxPlaying;
-    const id = p ? playingDonationId(p, this.d.donations) : null;
+    let id: string | null = null;
+    if (p) {
+      // 패킷에 시각이 있으면 시각으로, 없으면(실제 알림창) 받은 순서로 맞춘다
+      id = playingDonationId(p, this.d.donations) ?? matchByArrival(this.liveArrivals, this.d.donations, p);
+      if (id) {
+        // 받은 순서 줄도 맞춰 둔다 (받은 시각이 없는 알림이 올 때 쓰는 예비 방법)
+        const i = this.liveQueue.indexOf(id);
+        if (i >= 0) this.liveQueue = this.liveQueue.slice(i + 1);
+      } else {
+        const r = matchFromQueue(this.liveQueue, this.d.donations, p);
+        id = r.id;
+        this.liveQueue = r.queue;
+      }
+    }
     // 목업의 재생 타이머가 지우지 않도록 끝 시각을 두지 않는다 (알림창이 끝났다고 알려 줄 때 지운다)
     this.playingUntil = Number.MAX_SAFE_INTEGER;
     const next = id ? [id] : [];
     if (next.join() !== this.d.playingIds.join()) this.set({ playingIds: next });
+  }
+
+  // ------------------------------------------------------------------ 시작 팝업 (기존 앱과 같은 요청)
+
+  /** 언어 설정 (기존 앱: 배너 영역 이름, 기프트 도착 팝업은 한국어일 때만) */
+  private lang(): string {
+    try {
+      return String(JSON.parse(localStorage.getItem('toona.settings') ?? '{}').language ?? 'ko');
+    } catch {
+      return 'ko';
+    }
+  }
+
+  /** 광고 팝업(관리자 배너) · 투네애드 약관 동의 · 기프트 도착 — 로그인 직후 한 번 */
+  private async loadStartupPopups() {
+    await Promise.allSettled([this.loadBanners(), this.loadAdTerms(), this.loadDelivery()]);
+  }
+
+  /** GET /dapi/service/banner/get/list → {code:200, data:{그룹:[{image_path, banner_link}]}} (p34 광고 팝업) */
+  private async loadBanners() {
+    if (Number(localStorage.getItem('toona.adHiddenUntil') ?? 0) > Date.now()) return;
+    const area = this.lang() === 'ko' ? 'streamer_controller' : 'streamer_controller_eng';
+    const r = await this.srv.call({ method: 'GET', path: '/dapi/service/banner/get/list?area_name={area}', vars: { area } });
+    const banners = bannersFrom(r.body);
+    if (banners.length) this.set((s) => ({ banners, session: { ...s.session, showAd: true } }));
+  }
+
+  /** GET /service/advertise/terms/popup/{hash} → {popup:true}이면 투네애드 약관 동의 팝업 ('오늘 하루 열지 않음'이면 건너뜀) */
+  private async loadAdTerms() {
+    if (Number(localStorage.getItem(AD_TERMS_HIDDEN_KEY) ?? 0) > Date.now()) return;
+    const r = await this.srv.call({ method: 'GET', path: '/service/advertise/terms/popup/{hash}' });
+    if ((r.body as { popup?: unknown } | null)?.popup === true) this.set((s) => ({ startup: { ...s.startup, adTerms: true } }));
+  }
+
+  /** 기프트 도착 팝업: 미사용 아이템 > 0, 한국어, 서버의 보지 않기 기간이 아닐 때 (popup_type 5) */
+  private async loadDelivery() {
+    if (this.lang() !== 'ko') return;
+    const num = async (path: string) => {
+      const r = await this.srv.call({ method: 'GET', path });
+      return typeof r.body === 'number' ? r.body : null;
+    };
+    const ready = await num('/streamer/inventory/delivery/ready/{hash}');
+    if (!ready || ready <= 0) return;
+    const [expire, review, block] = await Promise.all([
+      num('/streamer/expire_warn/{hash}'),
+      num('/streamer/inventory/review/writeable/{hash}'),
+      this.srv.call({ method: 'GET', path: '/streamer/popup/v1/check/block_period/{hash}?popup_type=5' }),
+    ]);
+    // 기존 앱: 본문 code가 200 또는 401이면 띄운다 (401 = 보지 않기 기록 없음으로 보임)
+    const code = Number((block.body as { code?: unknown } | null)?.code);
+    if (code !== 200 && code !== 401) return;
+    const host = this.info?.host ?? 'https://toon.at';
+    this.set((s) => ({ startup: { ...s.startup, delivery: { ready, expire: expire ?? 0, review: review ?? 0, inventoryUrl: `${host}/streamer/inventory` } } }));
+  }
+
+  async answerAdTerms(agree: boolean) {
+    const r = (await this.srv.toonaAdAgree?.(agree)) ?? { ok: false, error: '지원하지 않는 버전' };
+    if (!r.ok) {
+      void this.srv.note?.(`투네애드 약관 ${agree ? '동의' : '거절'} 실패: ${r.error ?? ''}`);
+      return { ok: false, message: '투네애드 서비스 약관 동의에 실패하였습니다. 다시 시도해주세요.' };
+    }
+    // 기존 앱: 닫힌 뒤 알림 설정도 바꾼다 (결과는 기록만)
+    void this.srv.call({ method: 'GET', path: '/service/toonaad/alert/change/{hash}/{agree}', vars: { agree: agree ? '1' : '0' } }).catch(() => undefined);
+    this.set((s) => ({ startup: { ...s.startup, adTerms: false } }));
+    return { ok: true, message: adTermsMessage(agree) };
+  }
+
+  closeDelivery(blockDays: 0 | 1 | 7) {
+    if (blockDays) {
+      const path = '/streamer/popup/v1/set/popup_block/{hash}?popup_type=5&block_days={days}';
+      void this.srv.call({ method: 'GET', path, vars: { days: String(blockDays) } }).catch(() => undefined);
+    }
+    super.closeDelivery(blockDays);
   }
 
   // ------------------------------------------------------------------ 공지 · 알림(종)

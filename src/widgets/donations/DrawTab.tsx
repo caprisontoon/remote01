@@ -8,7 +8,7 @@ import { useT } from '../../lib/i18n';
 import type { Donation } from '../../types';
 import { Button, Cash, Confirm, Empty, Modal, Popover, Tooltip, fieldClass } from '../../components/ui';
 import { DrawStock } from '../DrawStock';
-import { ResizableTh, RowButtons } from './parts';
+import { ResizableTh, RowButtons, useTableMinWidth } from './parts';
 
 const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const defaultQuery = (): DrawSearchQuery => {
@@ -62,6 +62,8 @@ function DrawRows({ list, compact, selectable }: { list: Donation[]; compact: bo
   const [menuOpen, setMenuOpen] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
+  // 표 최소 폭 (체크박스 58px 포함)
+  const tableMin = useTableMinWidth([{ col: 'draw.nick', width: 170 }, { col: 'draw.cash', width: 96 }, { col: 'draw.name', width: 120 }, { col: 'draw.prize', fill: true }, { col: 'draw.time', width: 132, min: 72 }], selectable ? 58 : 0);
   const open_ = list.filter((d) => !d.completed);
   const allChecked = open_.length > 0 && open_.every((d) => checked.has(d.id));
   const sel = [...checked].filter((id) => open_.some((d) => d.id === id));
@@ -101,7 +103,7 @@ function DrawRows({ list, compact, selectable }: { list: Donation[]; compact: bo
         )}
         <ul className="flex-1 overflow-auto">
           {list.map((d) => (
-            <li key={d.id} data-id={d.id} className={`border-b border-line-subtle ${d.completed ? 'text-text-tertiary' : playingIds.includes(d.id) ? 'playing-row' : ''}`}>
+            <li key={d.id} data-id={d.id} className={`border-b border-line-subtle ${d.completed ? 'muted-row text-text-tertiary' : playingIds.includes(d.id) ? 'playing-row' : ''}`}>
               <div className="flex gap-2 px-[14px] py-2.5">
                 {selectable && <input type="checkbox" aria-label="선택" className="accent-brand mt-1" disabled={d.completed} checked={checked.has(d.id)} onChange={() => toggle(d.id)} />}
                 <button className="flex-1 min-w-0 text-left" onClick={() => setOpen((v) => (v === d.id ? null : d.id))}>
@@ -129,7 +131,7 @@ function DrawRows({ list, compact, selectable }: { list: Donation[]; compact: bo
 
   return (
     <div className="h-full overflow-auto">
-      <table className="w-full table-fixed border-collapse text-body">
+      <table className="w-full table-fixed border-collapse text-body" style={{ minWidth: tableMin }}>
         <thead className="sticky top-0 z-10 bg-surface-sunken">
           <tr>
             {selectable && (
@@ -154,13 +156,13 @@ function DrawRows({ list, compact, selectable }: { list: Donation[]; compact: bo
             <ResizableTh col="draw.nick" width={170}>{t('닉네임(ID)')}</ResizableTh>
             <ResizableTh col="draw.cash" width={96} className="text-right">{t('후원 캐시')}</ResizableTh>
             <ResizableTh col="draw.name" width={120}>뽑기 이름</ResizableTh>
-            <ResizableTh col="draw.prize">상품</ResizableTh>
-            <th className="w-[7.5rem] h-8 px-[14px] text-caption text-text-secondary text-right whitespace-nowrap">{t('일시')}</th>
+            <ResizableTh col="draw.prize" fill>상품</ResizableTh>
+            <ResizableTh col="draw.time" width={132} min={72} handle="left" className="!px-[14px] text-right">{t('일시')}</ResizableTh>
           </tr>
         </thead>
         <tbody>
           {list.map((d) => (
-            <tr key={d.id} data-id={d.id} className={`group h-[46px] border-b border-line-subtle ${d.completed ? 'text-text-tertiary' : playingIds.includes(d.id) ? 'playing-row text-text-body' : 'text-text-body hover:bg-surface-sunken'}`}>
+            <tr key={d.id} data-id={d.id} className={`group h-[46px] border-b border-line-subtle ${d.completed ? 'muted-row text-text-tertiary' : playingIds.includes(d.id) ? 'playing-row text-text-body' : 'text-text-body hover:bg-surface-sunken'}`}>
               {selectable && (
                 <td className="pl-[14px] pr-1"><input type="checkbox" aria-label="선택" className="accent-brand" disabled={d.completed} checked={checked.has(d.id)} onChange={() => toggle(d.id)} /></td>
               )}

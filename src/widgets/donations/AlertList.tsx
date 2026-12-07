@@ -7,7 +7,7 @@ import { useT } from '../../lib/i18n';
 import { openUrl } from '../../platform';
 import type { Donation } from '../../types';
 import { Cash, Empty } from '../../components/ui';
-import { KindDot, ResizableTh, RowButtons, ThumbPreview } from './parts';
+import { KindDot, ResizableTh, RowButtons, ThumbPreview, useTableMinWidth } from './parts';
 
 type Hover = { d: Donation; x: number; y: number; mode: 'text' | 'thumb' } | null;
 
@@ -21,6 +21,17 @@ export function AlertList({ tab, compact, dense }: { tab: 'all' | 'game'; compac
   const filters = useSettings((s) => s.filters);
   const sort = useSettings((s) => s.sort);
   const scroller = useRef<HTMLDivElement>(null);
+  // 표 최소 폭: 칸을 넓히면 표가 넓어지고(가로 스크롤) 다른 칸은 줄어들지 않는다
+  const tableMin = useTableMinWidth(
+    [
+      ...(tab === 'all' ? [{ col: 'all.kind', width: dense ? 120 : 156, min: 120 }] : []),
+      { col: `${tab}.nick`, width: dense ? 150 : 200 },
+      { col: `${tab}.cash`, width: dense ? 88 : 96 },
+      { col: `${tab}.content`, fill: true },
+      { col: `${tab}.time`, width: 132, min: 72 },
+    ],
+    0,
+  );
   const [hover, setHover] = useState<Hover>(null);
   const [expanded, setExpanded] = useState<string | null>(null);
   const [showTop, setShowTop] = useState(false);
@@ -67,7 +78,7 @@ export function AlertList({ tab, compact, dense }: { tab: 'all' | 'game'; compac
             ))}
           </ul>
         ) : (
-          <table className="w-full table-fixed border-collapse text-body">
+          <table className="w-full table-fixed border-collapse text-body" style={{ minWidth: tableMin }}>
             <thead className="sticky top-0 z-10 bg-surface-sunken">
               <tr>
                 {/* 종류 칸은 최소 120px — "치지직 구독", "유튜브 슈퍼챗", "트위치 레이드"가 잘리지 않게 */}
@@ -75,8 +86,8 @@ export function AlertList({ tab, compact, dense }: { tab: 'all' | 'game'; compac
                 {tab === 'all' && <ResizableTh col="all.kind" width={dense ? 120 : 156} min={120}>{t('후원')}</ResizableTh>}
                 <ResizableTh col={`${tab}.nick`} width={dense ? 150 : 200}>{t('닉네임(ID)')}</ResizableTh>
                 <ResizableTh col={`${tab}.cash`} width={dense ? 88 : 96} className="text-right">{tab === 'game' ? t('후원 금액(원)') : t('후원 캐시')}</ResizableTh>
-                <ResizableTh col={`${tab}.content`}>{t('내용')}</ResizableTh>
-                <th className="w-[7.5rem] h-8 px-[14px] text-caption text-text-secondary text-right whitespace-nowrap">{t('일시')}</th>
+                <ResizableTh col={`${tab}.content`} fill>{t('내용')}</ResizableTh>
+                <ResizableTh col={`${tab}.time`} width={132} min={72} handle="left" className="!px-[14px] text-right">{t('일시')}</ResizableTh>
               </tr>
             </thead>
             <tbody>
@@ -88,12 +99,15 @@ export function AlertList({ tab, compact, dense }: { tab: 'all' | 'game'; compac
                     key={d.id}
                     data-id={d.id}
                     className={`group h-[46px] border-b border-line-subtle ${
-                      isBlocked ? 'text-text-tertiary' : playing ? 'playing-row' : 'hover:bg-surface-sunken'
+                      isBlocked ? 'muted-row text-text-tertiary' : playing ? 'playing-row' : 'hover:bg-surface-sunken'
                     }`}
                   >
                     {tab === 'all' && (
                       <td className="pl-[14px] pr-2.5">
-                        <KindDot kind={d.kind} className={`font-semibold ${isBlocked ? '' : 'text-text'}`} />
+                        <div className="flex items-center gap-1 min-w-0">
+                          {playing && <span aria-label="재생 중" className="shrink-0 font-bold">→</span>}
+                          <KindDot kind={d.kind} className={`font-semibold ${isBlocked ? '' : 'text-text'}`} />
+                        </div>
                       </td>
                     )}
                     <td className={`px-2.5 ${tab === 'all' ? '' : 'pl-[14px]'}`}>
@@ -159,20 +173,20 @@ export function AlertList({ tab, compact, dense }: { tab: 'all' | 'game'; compac
 function Card({ d, now, blocked, playing, open, onToggle }: { d: Donation; now: number; blocked: boolean; playing: boolean; open: boolean; onToggle: () => void }) {
   const t = useT();
   return (
-    <li data-id={d.id} className={`border-b border-line-subtle ${blocked ? 'text-text-tertiary opacity-70' : playing ? 'playing-row' : ''}`}>
-      <button onClick={onToggle} className="w-full px-[14px] py-2.5 text-left hover:bg-surface-sunken">
+    <li data-id={d.id} className={`border-b border-line-subtle ${blocked ? 'muted-row text-text-tertiary' : playing ? 'playing-row' : ''}`}>
+      <button onClick={onToggle} className={`w-full px-[14px] py-2.5 text-left ${blocked ? '' : 'hover:bg-surface-sunken'}`}>
         <div className="flex items-center justify-between gap-2">
           <KindDot kind={d.kind} className="text-caption text-text-secondary" />
           <span className="shrink-0 text-caption text-text-tertiary flex items-center gap-0.5">{relativeTime(d.createdAt, now)} {open ? <ChevronUp size={12} /> : null}</span>
         </div>
         <div className="mt-1 flex items-baseline justify-between gap-2">
           <div className="flex items-baseline gap-1.5 min-w-0">
-            <span className="max-w-full truncate shrink-0 font-semibold text-text">{d.nickname}</span>
+            <span className={`max-w-full truncate shrink-0 font-semibold ${blocked ? '' : 'text-text'}`}>{d.nickname}</span>
             <span className="min-w-0 truncate text-micro text-text-tertiary">{d.account}</span>
           </div>
-          <Cash value={d.cash} className="shrink-0 text-text" />
+          <Cash value={d.cash} className={`shrink-0 ${blocked ? '' : 'text-text'}`} />
         </div>
-        <div className={`mt-1 text-text-body ${open ? 'whitespace-pre-wrap break-words' : 'line-clamp-2'}`}>
+        <div className={`mt-1 ${blocked ? '' : 'text-text-body'} ${open ? 'whitespace-pre-wrap break-words' : 'line-clamp-2'}`}>
           {d.kind === 'video' && <span className="mr-1">[{d.platform}]</span>}
           {d.kind === 'video' ? d.title : <EmoteText text={contentText(d)} />}
         </div>

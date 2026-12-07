@@ -24,6 +24,8 @@ const EN: Record<string, string> = {
   '내용': 'Content',
   '일시': 'Time',
   '재생': 'Replay',
+  '재생 중으로 맞추기': 'Mark as now playing',
+  '재생 중': 'Now playing',
   '차단': 'Block',
   '차단 해제': 'Unblock',
   '벽지 등록': 'Add to wallpaper',

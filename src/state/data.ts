@@ -43,6 +43,10 @@ export interface RemoteData {
   donations: Donation[];
   /** 통합 알림창에서 지금 재생 중인 후원 id (뽑기 10연차는 여러 개) */
   playingIds: string[];
+  /** 광고 팝업(관리자 배너, p34) 이미지·링크 */
+  banners: { image: string; url: string }[];
+  /** 시작할 때 띄우는 팝업 (기존 앱): 투네애드 약관 동의, 기프트 도착(배송) */
+  startup: { adTerms: boolean; delivery: { ready: number; expire: number; review: number; inventoryUrl: string } | null };
   /** 재생 중인 후원 표시용 통합 알림창 상태 (서버 연동) */
   alertbox: AlertboxStateInfo;
   blockedDonors: string[];
