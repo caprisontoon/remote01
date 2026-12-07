@@ -214,7 +214,8 @@ textarea,
   border-color: rgb(var(--surface));
 }
 .playing-row.playing-row .row-btn,
-.playing-row.playing-row .row-btn * {
+.playing-row.playing-row .row-btn *,
+.playing-row.playing-row .tip-bubble {
   color: rgb(var(--text));
 }
 
