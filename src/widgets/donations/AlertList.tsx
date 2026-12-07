@@ -7,7 +7,7 @@ import { useT } from '../../lib/i18n';
 import { openUrl } from '../../platform';
 import type { Donation } from '../../types';
 import { Cash, Empty } from '../../components/ui';
-import { KindDot, ResizableTh, RowButtons, ThumbPreview } from './parts';
+import { KindDot, ResizableTh, RowButtons, ThumbPreview, useTableMinWidth } from './parts';
 
 type Hover = { d: Donation; x: number; y: number; mode: 'text' | 'thumb' } | null;
 
@@ -21,6 +21,16 @@ export function AlertList({ tab, compact, dense }: { tab: 'all' | 'game'; compac
   const filters = useSettings((s) => s.filters);
   const sort = useSettings((s) => s.sort);
   const scroller = useRef<HTMLDivElement>(null);
+  // 표 최소 폭: 칸을 넓히면 표가 넓어지고(가로 스크롤) 다른 칸은 줄어들지 않는다. 일시 칸 120px 포함
+  const tableMin = useTableMinWidth(
+    [
+      ...(tab === 'all' ? [{ col: 'all.kind', width: dense ? 120 : 156, min: 120 }] : []),
+      { col: `${tab}.nick`, width: dense ? 150 : 200 },
+      { col: `${tab}.cash`, width: dense ? 88 : 96 },
+      { col: `${tab}.content`, fill: true },
+    ],
+    120,
+  );
   const [hover, setHover] = useState<Hover>(null);
   const [expanded, setExpanded] = useState<string | null>(null);
   const [showTop, setShowTop] = useState(false);
@@ -67,7 +77,7 @@ export function AlertList({ tab, compact, dense }: { tab: 'all' | 'game'; compac
             ))}
           </ul>
         ) : (
-          <table className="w-full table-fixed border-collapse text-body">
+          <table className="w-full table-fixed border-collapse text-body" style={{ minWidth: tableMin }}>
             <thead className="sticky top-0 z-10 bg-surface-sunken">
               <tr>
                 {/* 종류 칸은 최소 120px — "치지직 구독", "유튜브 슈퍼챗", "트위치 레이드"가 잘리지 않게 */}
@@ -75,7 +85,7 @@ export function AlertList({ tab, compact, dense }: { tab: 'all' | 'game'; compac
                 {tab === 'all' && <ResizableTh col="all.kind" width={dense ? 120 : 156} min={120}>{t('후원')}</ResizableTh>}
                 <ResizableTh col={`${tab}.nick`} width={dense ? 150 : 200}>{t('닉네임(ID)')}</ResizableTh>
                 <ResizableTh col={`${tab}.cash`} width={dense ? 88 : 96} className="text-right">{tab === 'game' ? t('후원 금액(원)') : t('후원 캐시')}</ResizableTh>
-                <ResizableTh col={`${tab}.content`}>{t('내용')}</ResizableTh>
+                <ResizableTh col={`${tab}.content`} fill>{t('내용')}</ResizableTh>
                 <th className="w-[7.5rem] h-8 px-[14px] text-caption text-text-secondary text-right whitespace-nowrap">{t('일시')}</th>
               </tr>
             </thead>

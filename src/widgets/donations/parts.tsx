@@ -176,8 +176,34 @@ export function SortButton({ iconOnly }: { iconOnly?: boolean }) {
   );
 }
 
-/** 표 머리글 셀 넓이 조절 (v0.21 p38). 폭은 설정에 저장되어 다음 실행에도 유지된다. */
-export function ResizableTh({ col, width, min: baseMin = 48, children, className = '' }: { col: string; width?: number; min?: number; children: ReactNode; className?: string }) {
+/** 남은 폭을 채우는 칸(내용·상품)의 최소 폭 — 다른 칸을 넓혀도 이보다 좁아지지 않고, 대신 표가 가로로 길어진다 */
+export const FILL_MIN = 160;
+
+type ColSpec = { col: string; width?: number; min?: number; fill?: boolean };
+
+function colWidth(widths: Record<string, number>, scale: number, c: ColSpec) {
+  const min = Math.round((c.min ?? 48) * scale);
+  if (c.fill) return Math.round(FILL_MIN * scale);
+  const saved = widths[c.col] ?? (c.width !== undefined ? Math.round(c.width * scale) : undefined);
+  return saved !== undefined ? Math.max(min, saved) : min;
+}
+
+/**
+ * 표의 최소 폭 = 칸 폭의 합. 한 칸을 넓히면 다른 칸을 줄이지 않고 표 전체가 넓어진다(가로 스크롤).
+ * fixedPx: 넓이 조절이 없는 칸(체크박스·일시 등)의 폭 합 (100% 글자 크기 기준)
+ */
+export function useTableMinWidth(cols: ColSpec[], fixedPx: number) {
+  const widths = useSettings((s) => s.columnWidths);
+  const scale = useSettings((s) => s.textScale) / 100;
+  return Math.round(fixedPx * scale) + cols.reduce((sum, c) => sum + colWidth(widths, scale, c), 0);
+}
+
+/**
+ * 표 머리글 셀 넓이 조절 (v0.21 p38). 폭은 설정에 저장되어 다음 실행에도 유지된다.
+ * - 머리글 줄에만 칸 사이 세로선을 보여 준다 (끌 수 있는 곳이라는 표시, 마우스를 올리면 파란색).
+ * - 끌어서 넓히면 표 전체가 그만큼 넓어진다 (다른 칸은 그대로). fill 칸은 남은 폭을 채우므로 끌지 않는다.
+ */
+export function ResizableTh({ col, width, min: baseMin = 48, fill, children, className = '' }: { col: string; width?: number; min?: number; fill?: boolean; children: ReactNode; className?: string }) {
   const widths = useSettings((s) => s.columnWidths);
   // 기본 폭·최소 폭은 100% 글자 크기 기준 — 텍스트 크기 125·150%에서는 같은 비율로 넓힌다
   const scale = useSettings((s) => s.textScale) / 100;
@@ -185,25 +211,36 @@ export function ResizableTh({ col, width, min: baseMin = 48, children, className
   const start = (e: React.PointerEvent) => {
     e.preventDefault();
     const th = (e.currentTarget as HTMLElement).parentElement!;
+    const table = th.closest('table') as HTMLTableElement | null;
     const startX = e.clientX;
     const startW = th.getBoundingClientRect().width;
+    const startTable = table ? parseFloat(table.style.minWidth) || 0 : 0;
+    const next = (x: number) => Math.max(min, Math.round(startW + x - startX));
     const move = (ev: PointerEvent) => {
-      th.style.width = `${Math.max(min, startW + ev.clientX - startX)}px`;
+      const w = next(ev.clientX);
+      th.style.width = `${w}px`;
+      // 표 최소 폭도 같이 늘리고 줄여, 다른 칸이 밀려 줄어들지 않게
+      if (table && startTable) table.style.minWidth = `${startTable + (w - startW)}px`;
     };
     const up = (ev: PointerEvent) => {
       document.removeEventListener('pointermove', move);
       document.removeEventListener('pointerup', up);
-      api.updateSettings({ columnWidths: { ...widths, [col]: Math.max(min, Math.round(startW + ev.clientX - startX)) } });
+      api.updateSettings({ columnWidths: { ...widths, [col]: next(ev.clientX) } });
     };
     document.addEventListener('pointermove', move);
     document.addEventListener('pointerup', up);
   };
-  const saved = widths[col] ?? (width !== undefined ? Math.round(width * scale) : undefined);
-  const w = saved !== undefined ? Math.max(min, saved) : undefined;
+  const w = fill ? undefined : colWidth(widths, scale, { col, width, min: baseMin });
   return (
-    <th style={w ? { width: w, minWidth: min } : { minWidth: min }} className={`relative h-8 px-2.5 text-caption text-text-secondary text-left whitespace-nowrap overflow-hidden text-ellipsis ${className}`}>
+    <th style={w ? { width: w, minWidth: min } : { minWidth: Math.round(FILL_MIN * scale) }} className={`relative h-8 px-2.5 text-caption text-text-secondary text-left whitespace-nowrap overflow-hidden text-ellipsis ${className}`}>
       {children}
-      <span role="separator" aria-label="셀 넓이 조절" onPointerDown={start} className="absolute right-0 top-0 h-full w-1.5 cursor-col-resize hover:bg-live/40" />
+      {fill ? (
+        <span aria-hidden className="absolute right-0 top-2 bottom-2 w-px bg-line-strong/60" />
+      ) : (
+        <span role="separator" aria-label="셀 넓이 조절" onPointerDown={start} className="group/rs absolute -right-1 top-0 z-[1] h-full w-3 cursor-col-resize flex justify-center">
+          <span className="my-2 w-px bg-line-strong/60 group-hover/rs:my-0 group-hover/rs:w-0.5 group-hover/rs:bg-live" />
+        </span>
+      )}
     </th>
   );
 }
