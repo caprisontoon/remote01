@@ -446,6 +446,11 @@ export class MockBackend implements RemoteBackend {
     this.toast(`다시 재생합니다: ${d.nickname} · ${contentText(d).slice(0, 20)}`);
   }
 
+  /** [재생 중으로 맞추기]: 투네이션 서버 연동 + 통합 알림창 주소가 있을 때만 (ServerBackend) */
+  async alignPlaying(_id: string) {
+    this.toast('투네이션 서버에 연결하고 통합 알림창 주소를 넣으면 쓸 수 있습니다.', 'error');
+  }
+
   block(donorId: string) {
     // 영상 상태 유지 OFF → 대기 중이던 영상 후원은 거절 처리되어 리스트로 (p14 ③)
     const rejected = readSettingsKeepVideo() ? [] : this.d.pending.filter((p) => p.kind === 'video' && p.donorId === donorId);

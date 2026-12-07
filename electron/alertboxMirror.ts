@@ -41,10 +41,30 @@ const READ = `(() => {
       if (typeof orig === 'function') sm[k] = function (e) { stamp(e); return orig.apply(this, arguments); };
     }
     sm.__tnStamp = true;
+    // 대기열에서 빠진 알림을 보관 (재생 위치를 뒤로 맞출 때 되살린다)
+    const q = sm.queue;
+    if (q && typeof q.shift === 'function') {
+      const shift = q.shift;
+      q.shift = function () { const o = shift.apply(this, arguments); if (o && o.__tnAt) { const g = (window.__tnGone = window.__tnGone || []); g.push(o); if (g.length > 300) g.splice(0, g.length - 300); } return o; };
+    }
+  }
+  // 알림이 저절로 끝난 직후(알림 사이 1초)에 온 스킵은 아직 보여 주지 않은 다음 알림을 버린다.
+  // 이때 방송 화면(OBS)의 알림창이 조금 늦게 끝나는 중이었다면 그쪽은 지금 알림을 넘겨, 두 알림창이 한 칸 어긋날 수 있다
+  const m = vm.manager;
+  if (m && typeof m.CleanupAlert === 'function' && !m.__tnEnd) {
+    const cleanup = m.CleanupAlert;
+    m.CleanupAlert = function () {
+      const now = Date.now();
+      if (this.pCurrentAlert) window.__tnLastEnd = now;
+      else if (window.__tnLastEnd && now - window.__tnLastEnd < 800) window.__tnAmbig = (window.__tnAmbig || 0) + 1;
+      return cleanup.apply(this, arguments);
+    };
+    m.__tnEnd = true;
   }
   const a = vm.CurrentAlert;
   const o = a && a.Object;
-  if (!o) return { ready: true, playing: null };
+  const ambig = window.__tnAmbig || 0;
+  if (!o) return { ready: true, ambig, playing: null };
   const c = o.content || {};
   // 알림창이 받는 패킷은 맨 위에 시각이 없고 replay_data(base64 JSON) 안에만 donate_time이 있다 (2026-12-07 연동 기록).
   // 숫자로 읽으면 끝자리가 바뀌므로 글자 그대로 꺼낸다
@@ -55,7 +75,7 @@ const READ = `(() => {
     const m = /"donate_time"\\s*:\\s*"?(\\d+)/.exec(text);
     if (m) rdTime = m[1];
   } catch (e) {}
-  return { ready: true, playing: {
+  return { ready: true, ambig, playing: {
     time: o.time == null ? '' : String(o.time),
     donateTime: o.donate_time != null ? String(o.donate_time) : rdTime,
     replayData: '',
@@ -69,6 +89,47 @@ const READ = `(() => {
   } };
 })()`;
 
+/**
+ * 재생 위치 맞추기: 크리에이터가 "지금 방송 화면에서 재생 중인 후원"을 고르면, 보이지 않는 알림창의 대기열을
+ * [그 후원, 그 뒤에 받은 알림들…] 로 다시 세우고 지금 알림을 넘겨 1초 뒤 그 후원부터 재생하게 한다.
+ * 대기열은 앞에서만 빠지므로, 방송 화면 알림창이 그 후원을 재생 중이면 그 뒤에 받은 알림은 모두 아직 그쪽 대기열에 있다.
+ */
+const ALIGN = (at: number, codeEx: number, name: string, amount: number) => `(() => {
+  const want = { at: ${at}, ce: ${codeEx}, name: ${JSON.stringify(name)}, amount: ${amount} };
+  let vm = null;
+  for (const el of [document.querySelector('.content-alertbox'), ...document.querySelectorAll('[class]')]) {
+    const v = el && el.__vue__;
+    if (v && 'manager' in v) { vm = v; break; }
+  }
+  const m = vm && vm.manager, sm = m && m.scheduleManager, q = sm && sm.queue;
+  if (!q || !Array.isArray(q.values) || typeof m.Next !== 'function') return { ok: false, reason: 'noqueue' };
+  const seen = new Set();
+  const pool = [...(window.__tnGone || []), ...q.values].filter((o) => o && o.__tnAt && !seen.has(o) && seen.add(o)).sort((a, b) => a.__tnAt - b.__tnAt);
+  let target = null, gap = 8001;
+  // 리모컨이 받은 시각과 가장 가까운, 같은 알림(종류·후원자·금액)
+  for (const o of pool) {
+    const c = o.content || {};
+    if (want.ce && Number(o.code_ex) !== want.ce) continue;
+    if (want.amount && Number(c.amount) !== want.amount) continue;
+    if (want.name && String(c.name) !== want.name) continue;
+    const g = Math.abs(o.__tnAt - want.at);
+    if (g < gap) { gap = g; target = o; }
+  }
+  if (!target) return { ok: false, reason: 'notfound' };
+  const cur = m.pCurrentAlert && m.pCurrentAlert.Object;
+  if (cur === target) return { ok: true, same: true };
+  const rest = pool.filter((o) => o.__tnAt > target.__tnAt);
+  // 앞으로 맞추면서 건너뛴 알림도 보관 (나중에 다시 뒤로 맞출 수 있게)
+  const skipped = q.values.filter((o) => o && o.__tnAt && o !== target && !rest.includes(o) && o !== cur);
+  window.__tnGone = [...(window.__tnGone || []), ...skipped].filter((o) => o !== target && !rest.includes(o)).slice(-300);
+  // 맨 앞은 Next()가 빼 갈 자리 (지금 알림 또는 빈 자리)
+  q.values = [cur || q.values[0] || {}, target, ...rest];
+  if (typeof q.update === 'function') q.update();
+  window.__tnLastEnd = 0;
+  m.Next();
+  return { ok: true, moved: rest.length };
+})()`;
+
 export class AlertboxMirror {
   private win: BrowserWindow | null = null;
   private timer?: ReturnType<typeof setInterval>;
@@ -76,6 +137,7 @@ export class AlertboxMirror {
   private url = '';
   private last = '';
   private notReadyCount = 0;
+  private ambig = 0;
 
   constructor(
     private onPlaying: (p: AlertboxPlaying | null) => void,
@@ -125,6 +187,7 @@ export class AlertboxMirror {
     this.record('통합 알림창(재생 중인 후원 표시용)을 열었습니다');
     this.last = '';
     this.notReadyCount = 0;
+    this.ambig = 0;
     this.timer = setInterval(() => void this.poll(), 500);
   }
 
@@ -137,10 +200,25 @@ export class AlertboxMirror {
     }, ms);
   }
 
+  /** 재생 위치를 이 후원(리모컨이 받은 시각)으로 맞춘다 */
+  async align(t: { at: number; codeEx?: number; name?: string; amount?: number }): Promise<{ ok: boolean; reason?: string }> {
+    const win = this.win;
+    if (!win || win.isDestroyed()) return { ok: false, reason: 'off' };
+    try {
+      const r = (await win.webContents.executeJavaScript(ALIGN(Math.round(Number(t.at) || 0), Number(t.codeEx) || 0, String(t.name ?? ''), Number(t.amount) || 0), true)) as { ok: boolean; reason?: string; same?: boolean; moved?: number };
+      this.record(r.ok ? `재생 위치 맞춤: ${r.same ? '이미 재생 중' : `다시 세운 대기 알림 ${r.moved ?? 0}건`}` : `재생 위치 맞춤 실패: ${r.reason}`);
+      if (r.ok) this.last = '';
+      return r;
+    } catch (e) {
+      this.record(`재생 위치 맞춤 실패: ${(e as Error).message}`);
+      return { ok: false, reason: 'error' };
+    }
+  }
+
   private async poll() {
     const win = this.win;
     if (!win || win.isDestroyed() || win.webContents.isLoading()) return;
-    let r: { ready: boolean; playing?: AlertboxPlaying | null } | null = null;
+    let r: { ready: boolean; ambig?: number; playing?: AlertboxPlaying | null } | null = null;
     try {
       r = await win.webContents.executeJavaScript(READ, true);
     } catch {
@@ -154,6 +232,10 @@ export class AlertboxMirror {
     if (this.notReadyCount !== 0 || this.last === '') {
       this.notReadyCount = 0;
       this.onState({ state: 'ready' });
+    }
+    if ((r.ambig ?? 0) > this.ambig) {
+      this.ambig = r.ambig ?? 0;
+      this.record('알림이 끝난 직후 스킵이 와서 방송 화면 알림창과 한 칸 어긋났을 수 있습니다 (어긋나면 후원 행의 [재생 중으로 맞추기])');
     }
     const key = JSON.stringify(r.playing ?? null);
     if (key === this.last) return;

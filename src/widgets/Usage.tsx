@@ -44,16 +44,17 @@ export default function Usage() {
   };
 
   return (
-    <div className="p-3">
-      <div className={`flex items-center justify-between rounded-card border px-3 py-2.5 mb-3 ${master ? 'bg-brand-tint border-brand-tint-line' : 'bg-surface-raised border-line'}`}>
-        <div>
+    <div className="p-3 break-keep [overflow-wrap:anywhere]">
+      {/* 좁아지면 토글이 아래 줄로 내려간다. 한글은 단어 단위로 줄바꿈 (한 글자씩 세로로 쪼개지지 않게) */}
+      <div className={`flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 rounded-card border px-3 py-2.5 mb-3 break-keep ${master ? 'bg-brand-tint border-brand-tint-line' : 'bg-surface-raised border-line'}`}>
+        <div className="min-w-0 flex-1 basis-[6.5rem]">
           <div className="text-body font-semibold text-text">{master ? '후원 기능 사용 중' : '후원 기능 사용 중지'}</div>
           <div className="text-caption text-text-secondary">사용 중인 후원 : {count}개</div>
           {!master && live && <div className="mt-0.5 text-caption font-semibold text-warning-text">크루 방송 중 · 후원 받기 중지됨</div>}
         </div>
-        <Toggle on={master} onChange={setMaster} label="후원 기능 사용" />
+        <div className="shrink-0"><Toggle on={master} onChange={setMaster} label="후원 기능 사용" /></div>
       </div>
-      <div className="grid grid-cols-[repeat(auto-fill,minmax(6rem,1fr))] gap-2">
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(min(6rem,100%),1fr))] gap-2">
         {ITEMS.map((i) => {
           const crewLive = i.key === 'crew' && live;
           return (

@@ -67,6 +67,7 @@ contextBridge.exposeInMainWorld('toona', {
     chatStop: () => ipcRenderer.invoke('server:chatStop'),
     alertboxStart: (url: string) => ipcRenderer.invoke('server:alertboxStart', url),
     alertboxStop: () => ipcRenderer.invoke('server:alertboxStop'),
+    alertboxAlign: (t: { at: number; codeEx?: number; name?: string; amount?: number }) => ipcRenderer.invoke('server:alertboxAlign', t),
     onEvent: (cb: (ev: unknown) => void) => on('server:event', cb),
   },
   updates: {

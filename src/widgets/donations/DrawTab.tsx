@@ -101,7 +101,7 @@ function DrawRows({ list, compact, selectable }: { list: Donation[]; compact: bo
         )}
         <ul className="flex-1 overflow-auto">
           {list.map((d) => (
-            <li key={d.id} data-id={d.id} className={`border-b border-line-subtle ${d.completed ? 'text-text-tertiary' : playingIds.includes(d.id) ? 'playing-row' : ''}`}>
+            <li key={d.id} data-id={d.id} className={`border-b border-line-subtle ${d.completed ? 'muted-row text-text-tertiary' : playingIds.includes(d.id) ? 'playing-row' : ''}`}>
               <div className="flex gap-2 px-[14px] py-2.5">
                 {selectable && <input type="checkbox" aria-label="선택" className="accent-brand mt-1" disabled={d.completed} checked={checked.has(d.id)} onChange={() => toggle(d.id)} />}
                 <button className="flex-1 min-w-0 text-left" onClick={() => setOpen((v) => (v === d.id ? null : d.id))}>
@@ -160,7 +160,7 @@ function DrawRows({ list, compact, selectable }: { list: Donation[]; compact: bo
         </thead>
         <tbody>
           {list.map((d) => (
-            <tr key={d.id} data-id={d.id} className={`group h-[46px] border-b border-line-subtle ${d.completed ? 'text-text-tertiary' : playingIds.includes(d.id) ? 'playing-row text-text-body' : 'text-text-body hover:bg-surface-sunken'}`}>
+            <tr key={d.id} data-id={d.id} className={`group h-[46px] border-b border-line-subtle ${d.completed ? 'muted-row text-text-tertiary' : playingIds.includes(d.id) ? 'playing-row text-text-body' : 'text-text-body hover:bg-surface-sunken'}`}>
               {selectable && (
                 <td className="pl-[14px] pr-1"><input type="checkbox" aria-label="선택" className="accent-brand" disabled={d.completed} checked={checked.has(d.id)} onChange={() => toggle(d.id)} /></td>
               )}

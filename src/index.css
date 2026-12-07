@@ -209,6 +209,11 @@ textarea,
   color: rgb(var(--text-on-brand));
 }
 
+/* 차단한 후원자 · 완료한 뽑기 행: 진한 회색 바탕 + 회색 글자 (다른 행과 확실히 구분) */
+.muted-row {
+  background: rgb(var(--surface-head));
+}
+
 /*
  * 슬라이더 (토큰 문서 §5 [v1.1]): 브라우저 기본 모양 대신 직접 그린다.
  * 트랙 4px(라이트 line-strong, 다크 line-control), 채운 부분 brand, 손잡이 16px 흰 원 + 1px line-strong + 약한 그림자.

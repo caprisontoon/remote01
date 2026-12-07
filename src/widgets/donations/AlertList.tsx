@@ -88,7 +88,7 @@ export function AlertList({ tab, compact, dense }: { tab: 'all' | 'game'; compac
                     key={d.id}
                     data-id={d.id}
                     className={`group h-[46px] border-b border-line-subtle ${
-                      isBlocked ? 'text-text-tertiary' : playing ? 'playing-row' : 'hover:bg-surface-sunken'
+                      isBlocked ? 'muted-row text-text-tertiary' : playing ? 'playing-row' : 'hover:bg-surface-sunken'
                     }`}
                   >
                     {tab === 'all' && (
@@ -162,20 +162,20 @@ export function AlertList({ tab, compact, dense }: { tab: 'all' | 'game'; compac
 function Card({ d, now, blocked, playing, open, onToggle }: { d: Donation; now: number; blocked: boolean; playing: boolean; open: boolean; onToggle: () => void }) {
   const t = useT();
   return (
-    <li data-id={d.id} className={`border-b border-line-subtle ${blocked ? 'text-text-tertiary opacity-70' : playing ? 'playing-row' : ''}`}>
-      <button onClick={onToggle} className="w-full px-[14px] py-2.5 text-left hover:bg-surface-sunken">
+    <li data-id={d.id} className={`border-b border-line-subtle ${blocked ? 'muted-row text-text-tertiary' : playing ? 'playing-row' : ''}`}>
+      <button onClick={onToggle} className={`w-full px-[14px] py-2.5 text-left ${blocked ? '' : 'hover:bg-surface-sunken'}`}>
         <div className="flex items-center justify-between gap-2">
           <KindDot kind={d.kind} className="text-caption text-text-secondary" />
           <span className="shrink-0 text-caption text-text-tertiary flex items-center gap-0.5">{relativeTime(d.createdAt, now)} {open ? <ChevronUp size={12} /> : null}</span>
         </div>
         <div className="mt-1 flex items-baseline justify-between gap-2">
           <div className="flex items-baseline gap-1.5 min-w-0">
-            <span className="max-w-full truncate shrink-0 font-semibold text-text">{d.nickname}</span>
+            <span className={`max-w-full truncate shrink-0 font-semibold ${blocked ? '' : 'text-text'}`}>{d.nickname}</span>
             <span className="min-w-0 truncate text-micro text-text-tertiary">{d.account}</span>
           </div>
-          <Cash value={d.cash} className="shrink-0 text-text" />
+          <Cash value={d.cash} className={`shrink-0 ${blocked ? '' : 'text-text'}`} />
         </div>
-        <div className={`mt-1 text-text-body ${open ? 'whitespace-pre-wrap break-words' : 'line-clamp-2'}`}>
+        <div className={`mt-1 ${blocked ? '' : 'text-text-body'} ${open ? 'whitespace-pre-wrap break-words' : 'line-clamp-2'}`}>
           {d.kind === 'video' && <span className="mr-1">[{d.platform}]</span>}
           {d.kind === 'video' ? d.title : <EmoteText text={contentText(d)} />}
         </div>

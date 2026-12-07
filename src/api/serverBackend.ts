@@ -359,8 +359,8 @@ export class ServerBackend extends MockBackend {
       this.addToList([d], false);
       // 재생 중인 후원 표시: 알림창이 열린 뒤 받은 후원을 받은 순서대로 줄 세운다 (알림창도 이 순서로 재생)
       if (this.d.alertbox.state !== 'off') {
-        this.liveQueue = [...this.liveQueue, d.id].slice(-200);
-        this.liveArrivals = [...this.liveArrivals, { id: d.id, at: Date.now() }].slice(-300);
+        this.liveQueue = [...this.liveQueue, d.id].slice(-3000);
+        this.liveArrivals = [...this.liveArrivals, { id: d.id, at: Date.now() }].slice(-3000);
         // 알림창이 이 후원을 리모컨보다 먼저 재생하기 시작했을 수 있다
         if (this.alertboxPlaying && !this.d.playingIds.length) this.syncPlaying();
       }
@@ -513,6 +513,20 @@ export class ServerBackend extends MockBackend {
     }
     if (url) void this.srv.alertboxStart?.(url);
     else this.set({ alertbox: { state: 'off' } });
+  }
+
+  /**
+   * [재생 중으로 맞추기]: 방송 화면 알림창과 어긋났을 때 크리에이터가 실제 재생 중인 후원을 고르면
+   * 보이지 않는 알림창의 대기열을 그 후원부터 다시 세운다 (스킵이 알림 끝과 겹치면 두 알림창이 한 칸씩 어긋날 수 있다).
+   */
+  override async alignPlaying(id: string) {
+    const arr = this.liveArrivals.find((a) => a.id === id);
+    const d = this.d.donations.find((x) => x.id === id);
+    if (this.d.alertbox.state === 'off' || !this.srv.alertboxAlign) return this.toast('설정 > 투네이션 연동에 통합 알림창 주소를 넣으면 쓸 수 있습니다.', 'error');
+    if (!arr || !d) return this.toast('통합 알림창을 연 뒤 받은 후원만 맞출 수 있습니다.', 'error');
+    const r = await this.srv.alertboxAlign({ at: arr.at, codeEx: d.server?.code, name: d.server?.rawName ?? d.nickname, amount: d.cash });
+    if (!r.ok) return this.toast(r.reason === 'notfound' ? '통합 알림창에서 이 후원을 찾지 못했습니다 (이미 재생이 끝났을 수 있습니다).' : '재생 위치를 맞추지 못했습니다.', 'error');
+    this.toast('재생 중인 후원을 맞췄습니다. 1초 뒤 이 후원부터 따라갑니다.');
   }
 
   /** 알림창이 지금 재생 중인 알림 → 후원 리스트 강조 (기존 목업 타이머 대신 실제 알림창을 따른다) */

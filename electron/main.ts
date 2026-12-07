@@ -356,6 +356,7 @@ const alertbox = new AlertboxMirror(
 );
 ipcMain.handle('server:alertboxStart', (_e, url: string) => alertbox.start(String(url ?? '')));
 ipcMain.handle('server:alertboxStop', () => alertbox.stop());
+ipcMain.handle('server:alertboxAlign', (_e, t: { at: number; codeEx?: number; name?: string; amount?: number }) => alertbox.align(t ?? { at: 0 }));
 
 ipcMain.on('app:openExternal', (_e, url: string) => {
   if (/^https?:\/\//.test(url)) void shell.openExternal(url);
