@@ -26,7 +26,8 @@ for (const f of files) {
       for (const line of s.split('\n')) { if (/\{\d+\}/.test(line)) add(pattern, line, f); else add(exact, line, f); }
       // 조각(JSX가 아닌 템플릿 조각도 화면에 따로 나올 수 있음)은 패턴으로 충분
     } }
-    else if (ts.isJsxText(n)) { if (HAS_KO.test(n.text)) add(exact, n.text, f); }
+    // JSX 글자의 &gt; 같은 기호 이름은 화면에서 > 로 그려지므로 바꿔 둔다
+    else if (ts.isJsxText(n)) { if (HAS_KO.test(n.text)) add(exact, n.text.replace(/&gt;/g, '>').replace(/&lt;/g, '<').replace(/&quot;/g, '"').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&'), f); }
     ts.forEachChild(n, visit);
   };
   visit(sf);
