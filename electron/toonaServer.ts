@@ -127,6 +127,33 @@ export class ToonaServer {
     }
   }
 
+  private refreshing: Promise<boolean> | null = null;
+  /** 로그인 세션(쿠키)으로 새 통합 API 토큰을 받는다. 같은 계정일 때만 바꾼다. 동시에 여러 번 부르면 한 번만 묻는다 */
+  private refreshToken(): Promise<boolean> {
+    if (this.refreshing) return this.refreshing;
+    this.refreshing = (async () => {
+      try {
+        const cur = this.sess;
+        if (!cur?.jwt) return false;
+        const r = await this.request(`${this.saved.host}${PATHS.loginSession}`, { noAuth: true });
+        const s = parseLoginSession(r.body);
+        if (!s?.jwt || s.hash !== cur.hash) {
+          this.record('info', `로그인 토큰 갱신 실패 (${s ? '다른 계정' : '로그인 세션 만료'})`);
+          return false;
+        }
+        if (s.jwt === cur.jwt) return false;
+        this.saveSession({ ...cur, jwt: s.jwt });
+        this.record('info', '로그인 토큰이 만료되어 새로 받았습니다');
+        return true;
+      } catch {
+        return false;
+      } finally {
+        setTimeout(() => (this.refreshing = null), 0);
+      }
+    })();
+    return this.refreshing;
+  }
+
   private saveSession(s: ServerSession | null) {
     this.sess = s;
     if (!s) delete this.saved.session;
@@ -298,7 +325,12 @@ export class ToonaServer {
     const url = base + fillPath(c.path, { hash: this.sess.hash, ...(c.vars ?? {}) });
     // 폼 값 '{hash}'는 세션 해시로 채운다 (렌더러는 해시를 모른다)
     const form = c.form ? Object.fromEntries(Object.entries(c.form).map(([k, v]) => [k, v === '{hash}' ? this.sess!.hash : v])) : undefined;
-    const r = await this.request(url, { method: c.method, form, json: c.json, binary: !!c.download });
+    let r = await this.request(url, { method: c.method, form, json: c.json, binary: !!c.download });
+    // 통합 API(크루 후원)의 로그인 토큰은 유효 기간이 있다. 만료(401)면 로그인 세션으로 새 토큰을 받아 한 번 더 보낸다
+    // (기존 앱은 401이면 로그아웃했다. 2026-12-07 사흘 뒤 다시 켜자 '크루 후원 정보를 받지 못했습니다: HTTP 401')
+    if (c.base === 'api' && isUnauthorized(r) && (await this.refreshToken())) {
+      r = await this.request(url, { method: c.method, form, json: c.json, binary: !!c.download });
+    }
     if (!c.download || !r.buffer) return { status: r.status, body: r.body };
     const opts = { defaultPath: path.join(app.getPath('downloads'), r.fileName ?? c.download), filters: [{ name: '파일', extensions: [path.extname(r.fileName ?? c.download).slice(1) || '*'] }] };
     const d = parent ? await dialog.showSaveDialog(parent, opts) : await dialog.showSaveDialog(opts);
@@ -747,4 +779,11 @@ export function normalizeHost(input: string): string | null {
   } catch {
     return null;
   }
+}
+
+/** 인증 만료: HTTP 401 또는 통합 API 봉투의 statusCode 401 */
+function isUnauthorized(r: HttpResult): boolean {
+  if (r.status === 401) return true;
+  const b = r.body as { statusCode?: unknown } | null;
+  return !!b && typeof b === 'object' && Number(b.statusCode) === 401;
 }

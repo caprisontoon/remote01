@@ -1004,7 +1004,11 @@ export class ServerBackend extends MockBackend {
   // ------------------------------------------------------------------ 크루 후원 (통합 API + 로그인 토큰)
 
   private crewCall(c: Omit<ServerCall, 'base'>) {
-    return this.call({ ...c, base: 'api' }).then((body) => {
+    return this.call({ ...c, base: 'api' }).catch((e: unknown) => {
+      // 토큰이 만료됐는데 새로 받지도 못함 (로그인 세션까지 만료) → 다시 로그인 안내
+      if (e instanceof Error && e.message === 'HTTP 401') throw new Error('로그인이 만료되었습니다. 로그아웃 후 [투네이션 로그인]으로 다시 로그인해 주세요.');
+      throw e;
+    }).then((body) => {
       const r = crewResult(body);
       if (r.status === 401) throw new Error('로그인이 만료되었습니다. 다시 로그인해 주세요.');
       if (r.status && r.status !== 200) throw new Error(`응답 코드 ${r.status}`);
