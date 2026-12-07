@@ -223,7 +223,9 @@ export function Canvas({ bottomInset }: { bottomInset: number }) {
   return (
     <div className={`absolute inset-x-0 top-0 ${resizing === 'col' ? 'cursor-ew-resize select-none' : resizing === 'row' ? 'cursor-ns-resize select-none' : ''}`} style={{ bottom: bottomInset }}>
       <div ref={ref} className="absolute inset-x-0 top-1 bottom-0">
-        {(Object.entries(tiles) as [WidgetId, Rect][]).map(([id, r]) => {
+        {/* 그리는 순서는 위젯 이름순으로 고정한다. 크기 조절 계산이 배치 객체의 키 순서를 바꾸면(저장값·프리셋 순서 ≠ 배치 순서)
+            React가 위젯 화면을 다시 정렬하며 DOM을 옮기고, 그때 손잡이가 포인터 캡처를 잃어 첫 드래그가 멈췄다 */}
+        {(Object.entries(tiles) as [WidgetId, Rect][]).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([id, r]) => {
           const Body = WIDGET_COMPONENTS[id];
           const edges = resizableEdges(r);
           const isDragged = drag?.id === id && drag.source === 'tile';
