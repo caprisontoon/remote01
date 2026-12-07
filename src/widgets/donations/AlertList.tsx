@@ -21,15 +21,16 @@ export function AlertList({ tab, compact, dense }: { tab: 'all' | 'game'; compac
   const filters = useSettings((s) => s.filters);
   const sort = useSettings((s) => s.sort);
   const scroller = useRef<HTMLDivElement>(null);
-  // 표 최소 폭: 칸을 넓히면 표가 넓어지고(가로 스크롤) 다른 칸은 줄어들지 않는다. 일시 칸 120px 포함
+  // 표 최소 폭: 칸을 넓히면 표가 넓어지고(가로 스크롤) 다른 칸은 줄어들지 않는다
   const tableMin = useTableMinWidth(
     [
       ...(tab === 'all' ? [{ col: 'all.kind', width: dense ? 120 : 156, min: 120 }] : []),
       { col: `${tab}.nick`, width: dense ? 150 : 200 },
       { col: `${tab}.cash`, width: dense ? 88 : 96 },
       { col: `${tab}.content`, fill: true },
+      { col: `${tab}.time`, width: 132, min: 72 },
     ],
-    120,
+    0,
   );
   const [hover, setHover] = useState<Hover>(null);
   const [expanded, setExpanded] = useState<string | null>(null);
@@ -86,7 +87,7 @@ export function AlertList({ tab, compact, dense }: { tab: 'all' | 'game'; compac
                 <ResizableTh col={`${tab}.nick`} width={dense ? 150 : 200}>{t('닉네임(ID)')}</ResizableTh>
                 <ResizableTh col={`${tab}.cash`} width={dense ? 88 : 96} className="text-right">{tab === 'game' ? t('후원 금액(원)') : t('후원 캐시')}</ResizableTh>
                 <ResizableTh col={`${tab}.content`} fill>{t('내용')}</ResizableTh>
-                <th className="w-[7.5rem] h-8 px-[14px] text-caption text-text-secondary text-right whitespace-nowrap">{t('일시')}</th>
+                <ResizableTh col={`${tab}.time`} width={132} min={72} handle="left" className="!px-[14px] text-right">{t('일시')}</ResizableTh>
               </tr>
             </thead>
             <tbody>

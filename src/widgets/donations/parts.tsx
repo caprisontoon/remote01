@@ -203,7 +203,7 @@ export function useTableMinWidth(cols: ColSpec[], fixedPx: number) {
  * - 머리글 줄에만 칸 사이 세로선을 보여 준다 (끌 수 있는 곳이라는 표시, 마우스를 올리면 파란색).
  * - 끌어서 넓히면 표 전체가 그만큼 넓어진다 (다른 칸은 그대로). fill 칸은 남은 폭을 채우므로 끌지 않는다.
  */
-export function ResizableTh({ col, width, min: baseMin = 48, fill, children, className = '' }: { col: string; width?: number; min?: number; fill?: boolean; children: ReactNode; className?: string }) {
+export function ResizableTh({ col, width, min: baseMin = 48, fill, handle = 'right', children, className = '' }: { col: string; width?: number; min?: number; fill?: boolean; handle?: 'right' | 'left'; children: ReactNode; className?: string }) {
   const widths = useSettings((s) => s.columnWidths);
   // 기본 폭·최소 폭은 100% 글자 크기 기준 — 텍스트 크기 125·150%에서는 같은 비율로 넓힌다
   const scale = useSettings((s) => s.textScale) / 100;
@@ -215,7 +215,8 @@ export function ResizableTh({ col, width, min: baseMin = 48, fill, children, cla
     const startX = e.clientX;
     const startW = th.getBoundingClientRect().width;
     const startTable = table ? parseFloat(table.style.minWidth) || 0 : 0;
-    const next = (x: number) => Math.max(min, Math.round(startW + x - startX));
+    // 왼쪽 손잡이(맨 끝 일시 칸): 왼쪽으로 끌면 넓어진다
+    const next = (x: number) => Math.max(min, Math.round(startW + (handle === 'left' ? startX - x : x - startX)));
     const move = (ev: PointerEvent) => {
       const w = next(ev.clientX);
       th.style.width = `${w}px`;
@@ -234,10 +235,8 @@ export function ResizableTh({ col, width, min: baseMin = 48, fill, children, cla
   return (
     <th style={w ? { width: w, minWidth: min } : { minWidth: Math.round(FILL_MIN * scale) }} className={`relative h-8 px-2.5 text-caption text-text-secondary text-left whitespace-nowrap overflow-hidden text-ellipsis ${className}`}>
       {children}
-      {fill ? (
-        <span aria-hidden className="absolute right-0 top-2 bottom-2 w-px bg-line-strong/60" />
-      ) : (
-        <span role="separator" aria-label="셀 넓이 조절" onPointerDown={start} className="group/rs absolute -right-1 top-0 z-[1] h-full w-3 cursor-col-resize flex justify-center">
+      {fill ? null : (
+        <span role="separator" aria-label="셀 넓이 조절" onPointerDown={start} className={`group/rs absolute ${handle === 'left' ? '-left-1' : '-right-1'} top-0 z-[1] h-full w-3 cursor-col-resize flex justify-center`}>
           <span className="my-2 w-px bg-line-strong/60 group-hover/rs:my-0 group-hover/rs:w-0.5 group-hover/rs:bg-live" />
         </span>
       )}
