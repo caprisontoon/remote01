@@ -254,13 +254,15 @@ export class ServerBackend extends MockBackend {
   private onEvent(ev: ServerEvent) {
     if (ev.type === 'forceLogout') return this.leave(ev.message);
     if (ev.type === 'alertboxPlaying') {
+      // 방금까지 재생하던 후원은 재생 끝 (시각 없이 순서로 고를 때 건너뛴다)
+      if (this.d.playingIds[0]) this.playedIds.add(this.d.playingIds[0]);
       this.alertboxPlaying = ev.playing;
       this.syncPlaying();
       // 진단: 알림창이 무엇을 재생하는지와 리스트에서 찾은 후원 (재생 중인 후원 강조가 안 될 때 원인 확인)
       const p = ev.playing;
       if (p) {
         const id = this.d.playingIds[0];
-        void this.srv.note?.(`알림창 재생: ${p.codeName || '-'} code_ex=${p.codeEx} time=${p.time || '-'} donate_time=${p.donateTime || '-'} ${p.name} ${p.amount} → 리스트 ${id ? `일치(${id})` : '일치하는 후원 없음'}`);
+        void this.srv.note?.(`알림창 재생: ${p.codeName || '-'} code_ex=${p.codeEx} time=${p.time || '-'} donate_time=${p.donateTime || '-'} ${p.name} ${p.amount} → 리스트 ${id ? `일치(${id})` : '일치하는 후원 없음'} [패킷 항목: ${p.keys ?? '-'}]`);
       } else void this.srv.note?.('알림창 재생 끝');
       return;
     }
@@ -488,6 +490,8 @@ export class ServerBackend extends MockBackend {
   // ------------------------------------------------------------------ 재생 중인 후원 (통합 알림창 싱크, p46)
 
   private alertboxPlaying: AlertboxPlayingInfo | null = null;
+  /** 알림창이 재생을 마친 후원 (시각 없이 순서로 고를 때 건너뛴다) */
+  private playedIds = new Set<string>();
 
   /** 저장된 통합 알림창 주소로 보이지 않는 알림창을 연다 (설정 > 투네이션 연동) */
   private startAlertbox() {
@@ -504,7 +508,7 @@ export class ServerBackend extends MockBackend {
   /** 알림창이 지금 재생 중인 알림 → 후원 리스트 강조 (기존 목업 타이머 대신 실제 알림창을 따른다) */
   private syncPlaying() {
     const p = this.alertboxPlaying;
-    const id = p ? playingDonationId(p, this.d.donations) : null;
+    const id = p ? playingDonationId(p, this.d.donations, this.playedIds) : null;
     // 목업의 재생 타이머가 지우지 않도록 끝 시각을 두지 않는다 (알림창이 끝났다고 알려 줄 때 지운다)
     this.playingUntil = Number.MAX_SAFE_INTEGER;
     const next = id ? [id] : [];

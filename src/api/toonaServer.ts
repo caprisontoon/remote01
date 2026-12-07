@@ -496,6 +496,8 @@ export function maskSecrets(text: string, secrets: (string | undefined)[]): stri
 // ------------------------------------------------------------------ 설치형 메인 프로세스와 주고받는 모양
 
 export interface AlertboxPlayingInfo {
+  /** 진단: 패킷의 맨 위 항목 이름들 */
+  keys?: string;
   time: string;
   donateTime: string;
   replayData: string;
@@ -518,7 +520,11 @@ export function sameTimeKey(a: string, b: string): boolean {
  * 통합 알림창이 재생 중인 알림 → 후원 리스트의 후원 id. 후원과 같은 규칙으로 시각 키를 만든다 (socketToDonation).
  * 시각이 맞는 후원이 없으면 같은 이름·금액(·알림 종류) 후원 중 시각이 가장 가까운 것을 고른다.
  */
-export function playingDonationId(p: AlertboxPlayingInfo, donations: { id: string; nickname?: string; cash?: number; createdAt?: number; server?: { time: string; code?: number; rawName?: string } }[]): string | null {
+export function playingDonationId(
+  p: AlertboxPlayingInfo,
+  donations: { id: string; nickname?: string; cash?: number; createdAt?: number; server?: { time: string; code?: number; rawName?: string } }[],
+  played: ReadonlySet<string> = new Set(),
+): string | null {
   const replay = decodeReplayData(p.replayData);
   const keys = [p.donateTime, str(replay?.donate_time) ?? '', p.time].filter(Boolean);
   for (const k of keys) {
@@ -530,8 +536,11 @@ export function playingDonationId(p: AlertboxPlayingInfo, donations: { id: strin
   const at = keys.map((k) => (/^\d{12,}$/.test(k) ? tickToMs(k) : NaN)).find((x) => Number.isFinite(x));
   const cands = donations.filter((x) => x.server && (x.server.rawName === p.name || x.nickname === p.name) && (!p.amount || x.cash === p.amount) && (!p.codeEx || !x.server.code || x.server.code === p.codeEx));
   if (!cands.length) return null;
-  if (at === undefined) return cands.length === 1 ? cands[0].id : null;
-  return cands.reduce((best, x) => (Math.abs((x.createdAt ?? 0) - at) < Math.abs((best.createdAt ?? 0) - at) ? x : best)).id;
+  if (at !== undefined) return cands.reduce((best, x) => (Math.abs((x.createdAt ?? 0) - at) < Math.abs((best.createdAt ?? 0) - at) ? x : best)).id;
+  // 시각이 없으면: 알림창은 받은 순서대로 재생하므로 아직 재생되지 않은 것 중 가장 오래된 후원
+  const waiting = cands.filter((x) => !played.has(x.id));
+  const pool = waiting.length ? waiting : cands;
+  return pool.reduce((a, b) => ((b.createdAt ?? 0) < (a.createdAt ?? 0) ? b : a)).id;
 }
 
 export type ServerEvent =

@@ -34,10 +34,20 @@ const READ = `(() => {
   const o = a && a.Object;
   if (!o) return { ready: true, playing: null };
   const c = o.content || {};
+  // 알림창이 받는 패킷은 맨 위에 시각이 없고 replay_data(base64 JSON) 안에만 donate_time이 있다 (2026-12-07 연동 기록).
+  // 숫자로 읽으면 끝자리가 바뀌므로 글자 그대로 꺼낸다
+  let rdTime = '';
+  try {
+    const rd = o.replay_data;
+    const text = typeof rd === 'string' ? atob(rd.replace(/-/g, '+').replace(/_/g, '/')) : rd ? JSON.stringify(rd) : '';
+    const m = /"donate_time"\\s*:\\s*"?(\\d+)/.exec(text);
+    if (m) rdTime = m[1];
+  } catch (e) {}
   return { ready: true, playing: {
     time: o.time == null ? '' : String(o.time),
-    donateTime: o.donate_time == null ? '' : String(o.donate_time),
-    replayData: typeof o.replay_data === 'string' ? o.replay_data : '',
+    donateTime: o.donate_time != null ? String(o.donate_time) : rdTime,
+    replayData: '',
+    keys: Object.keys(o).join(','),
     code: Number(o.code) || 0,
     codeEx: Number(o.code_ex) || 0,
     name: c.name == null ? '' : String(c.name),

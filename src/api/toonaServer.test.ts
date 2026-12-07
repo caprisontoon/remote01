@@ -222,3 +222,17 @@ describe('재생 중인 후원 매칭 보강', () => {
     expect(playingDonationId({ ...base, time: t(now - 59_000) }, list)).toBe('old');
   });
 });
+
+describe('재생 중인 후원: 시각이 없으면 받은 순서', () => {
+  it('같은 이름·금액·종류 중 아직 재생되지 않은 가장 오래된 후원', () => {
+    const base = { time: '', donateTime: '', replayData: '', code: 101, codeEx: 700, name: 'dm', amount: 1000, codeName: 'donation' };
+    const list = [
+      { id: 'r3', nickname: 'dm', cash: 1000, createdAt: 3000, server: { time: 't3', code: 700 } },
+      { id: 'r2', nickname: 'dm', cash: 1000, createdAt: 2000, server: { time: 't2', code: 700 } },
+      { id: 'r1', nickname: 'dm', cash: 1000, createdAt: 1000, server: { time: 't1', code: 700 } },
+    ];
+    expect(playingDonationId(base, list)).toBe('r1');
+    expect(playingDonationId(base, list, new Set(['r1']))).toBe('r2');
+    expect(playingDonationId(base, list, new Set(['r1', 'r2']))).toBe('r3');
+  });
+});
