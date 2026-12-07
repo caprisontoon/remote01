@@ -338,6 +338,7 @@ ipcMain.handle('server:disconnect', () => srv().disconnect());
 ipcMain.handle('server:fetch', (_e, what: Parameters<ToonaServer['fetch']>[0]) => srv().fetch(what));
 ipcMain.handle('server:command', (_e, c: Parameters<ToonaServer['command']>[0]) => srv().command(c));
 ipcMain.handle('server:exportLog', () => srv().exportLog(main));
+ipcMain.handle('server:toonaAdAgree', (_e, agree: boolean) => srv().toonaAdAgree(!!agree));
 ipcMain.handle('server:note', (_e, text: string, body?: unknown) => srv().note(String(text).slice(0, 500), body));
 // 실제 방송 채팅 (연결 계정의 트위치·치지직 채널)
 const chat = new ChatHub(

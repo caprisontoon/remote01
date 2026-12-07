@@ -1,10 +1,9 @@
 import { ChevronLeft, ChevronRight, Download } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { api } from '../state/app';
 import { useData } from '../lib/hooks';
 import { openUrl } from '../platform';
 import { Alert, Button, fieldClass } from '../components/ui';
-import { thumb } from '../api/mockData';
 import { Logo } from '../components/Brand';
 import { MaintenanceView, SUPPORT_URL, SuspendedView } from '../components/StatusScreens';
 import { canUseServer, dataSource, switchDataSource } from '../lib/dataSource';
@@ -204,22 +203,34 @@ export function Accounts() {
 
 /** 광고 팝업 (p33): 관리자 배너 연동, 좌우 롤링, 오늘 하루 열지 않음 */
 export function AdPopup() {
-  const banners = useMemo(() => ['2025 투네이션 어워드', '리모컨 2.0 출시', '신규 위젯 안내'].map((t) => ({ title: t, image: thumb(t, 'ad'), url: 'https://toon.at' })), []);
+  // 투네이션 관리자 배너 시스템 이미지 (서버: banner/get/list, 목업: 체험 이미지). 10초마다 다음으로 넘긴다 (기존 앱)
+  const banners = useData((d) => d.banners);
   const [i, setI] = useState(0);
   const [hideToday, setHideToday] = useState(false);
-  const b = banners[i];
+  const n = banners.length;
+  useEffect(() => {
+    if (n < 2) return;
+    const t = setTimeout(() => setI((x) => (x + 1) % n), 10_000);
+    return () => clearTimeout(t);
+  }, [i, n]);
+  if (!n) return null;
+  const b = banners[Math.min(i, n - 1)];
   return (
     <div className="fixed inset-0 z-modal flex items-center justify-center bg-scrim p-4">
-      <div className="pop w-full max-w-sm rounded-card overflow-hidden bg-surface border border-line shadow-float text-text">
+      <div role="dialog" aria-label="광고" className="pop w-full max-w-sm rounded-card overflow-hidden bg-surface border border-line shadow-float text-text">
         <div className="relative">
-          <button className="block w-full" onClick={() => openUrl(b.url)} aria-label={`${b.title} 새 창`}>
-            <img src={b.image} alt={b.title} className="w-full aspect-video object-cover" />
+          <button className="block w-full" onClick={() => b.url && openUrl(b.url)} aria-label="광고 새 창">
+            <img src={b.image} alt="" className="w-full aspect-video object-cover bg-surface-sunken" />
           </button>
-          <button aria-label="이전" onClick={() => setI((i + banners.length - 1) % banners.length)} className="absolute left-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-pill bg-black/40 text-white flex items-center justify-center"><ChevronLeft size={18} /></button>
-          <button aria-label="다음" onClick={() => setI((i + 1) % banners.length)} className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-pill bg-black/40 text-white flex items-center justify-center"><ChevronRight size={18} /></button>
-          <div className="absolute bottom-2 inset-x-0 flex justify-center gap-1.5">
-            {banners.map((_, n) => <span key={n} className={`w-1.5 h-1.5 rounded-pill ${n === i ? 'bg-white' : 'bg-white/40'}`} />)}
-          </div>
+          {n > 1 && (
+            <>
+              <button aria-label="이전" onClick={() => setI((i + n - 1) % n)} className="absolute left-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-pill bg-black/40 text-white flex items-center justify-center"><ChevronLeft size={18} /></button>
+              <button aria-label="다음" onClick={() => setI((i + 1) % n)} className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-pill bg-black/40 text-white flex items-center justify-center"><ChevronRight size={18} /></button>
+              <div className="absolute bottom-2 inset-x-0 flex justify-center gap-1.5">
+                {banners.map((_, k) => <span key={k} className={`w-1.5 h-1.5 rounded-pill ${k === i ? 'bg-white' : 'bg-white/40'}`} />)}
+              </div>
+            </>
+          )}
         </div>
         <div className="flex items-center justify-between px-4 h-11 text-caption border-t border-line">
           <label className="flex items-center gap-1.5 text-text-secondary"><input type="checkbox" className="accent-brand" checked={hideToday} onChange={(e) => setHideToday(e.target.checked)} /> 오늘 하루 열지 않음</label>

@@ -91,6 +91,8 @@ export interface DesktopBridge {
     command(c: ServerCommand): Promise<HttpResult>;
     /** 연동 기록(요청·응답·웹소켓 메시지)을 파일로 저장 */
     exportLog(): Promise<{ ok: boolean; path?: string }>;
+    /** 투네애드 서비스 약관 동의(true)/거절(false) — 광고 서버 */
+    toonaAdAgree?(agree: boolean): Promise<{ ok: boolean; error?: string }>;
     /** 연동 기록에 한 줄 남기기 (원인 확인용) */
     note?(text: string, body?: unknown): Promise<void>;
     /** 실제 방송 채팅 연결 (트위치 IRC·치지직 채팅, 읽기 전용) */

@@ -3,7 +3,7 @@
 //        다른 기기·크리에이터 페이지에서 바뀐 설정 받기.
 // 2단계: 대기 중인 후원(퀘스트·럭키박스·플레이·영상 수락), 투표, 크루 후원, 뽑기(기록·완료·검색·잔여), 투네애드.
 // 공지·알림(종) 목록은 기존 앱과 같이 /service/notice로 받는다.
-import { MockBackend } from './mock';
+import { AD_TERMS_HIDDEN_KEY, MockBackend, adTermsMessage } from './mock';
 import type { DesktopBridge } from '../platform';
 import type { RemoteData } from '../state/data';
 import type { Store } from '../state/store';
@@ -55,6 +55,7 @@ import {
   decodeReplayData,
   configToState,
   isProductionHost,
+  bannersFrom,
   noticesFrom,
   playingDonationId,
   type AlertboxPlayingInfo,
@@ -177,6 +178,8 @@ export class ServerBackend extends MockBackend {
       playingIds: [],
       unseen: { all: 0, game: 0, draw: 0 },
       alarms: [],
+      banners: [],
+      startup: { adTerms: false, delivery: null },
       ads: [],
       chat: [],
       drawBoards: [],
@@ -223,6 +226,7 @@ export class ServerBackend extends MockBackend {
     else this.toast(`리모컨 설정을 받지 못했습니다: ${errText(conf.reason)}`, 'error', 5000);
     void this.loadNotices();
     this.startAlertbox();
+    void this.loadStartupPopups();
     void this.loadVote();
     void this.loadPending();
     void this.loadDraw();
@@ -498,6 +502,79 @@ export class ServerBackend extends MockBackend {
     this.playingUntil = Number.MAX_SAFE_INTEGER;
     const next = id ? [id] : [];
     if (next.join() !== this.d.playingIds.join()) this.set({ playingIds: next });
+  }
+
+  // ------------------------------------------------------------------ 시작 팝업 (기존 앱과 같은 요청)
+
+  /** 언어 설정 (기존 앱: 배너 영역 이름, 기프트 도착 팝업은 한국어일 때만) */
+  private lang(): string {
+    try {
+      return String(JSON.parse(localStorage.getItem('toona.settings') ?? '{}').language ?? 'ko');
+    } catch {
+      return 'ko';
+    }
+  }
+
+  /** 광고 팝업(관리자 배너) · 투네애드 약관 동의 · 기프트 도착 — 로그인 직후 한 번 */
+  private async loadStartupPopups() {
+    await Promise.allSettled([this.loadBanners(), this.loadAdTerms(), this.loadDelivery()]);
+  }
+
+  /** GET /dapi/service/banner/get/list → {code:200, data:{그룹:[{image_path, banner_link}]}} (p34 광고 팝업) */
+  private async loadBanners() {
+    if (Number(localStorage.getItem('toona.adHiddenUntil') ?? 0) > Date.now()) return;
+    const area = this.lang() === 'ko' ? 'streamer_controller' : 'streamer_controller_eng';
+    const r = await this.srv.call({ method: 'GET', path: '/dapi/service/banner/get/list?area_name={area}', vars: { area } });
+    const banners = bannersFrom(r.body);
+    if (banners.length) this.set((s) => ({ banners, session: { ...s.session, showAd: true } }));
+  }
+
+  /** GET /service/advertise/terms/popup/{hash} → {popup:true}이면 투네애드 약관 동의 팝업 ('오늘 하루 열지 않음'이면 건너뜀) */
+  private async loadAdTerms() {
+    if (Number(localStorage.getItem(AD_TERMS_HIDDEN_KEY) ?? 0) > Date.now()) return;
+    const r = await this.srv.call({ method: 'GET', path: '/service/advertise/terms/popup/{hash}' });
+    if ((r.body as { popup?: unknown } | null)?.popup === true) this.set((s) => ({ startup: { ...s.startup, adTerms: true } }));
+  }
+
+  /** 기프트 도착 팝업: 미사용 아이템 > 0, 한국어, 서버의 보지 않기 기간이 아닐 때 (popup_type 5) */
+  private async loadDelivery() {
+    if (this.lang() !== 'ko') return;
+    const num = async (path: string) => {
+      const r = await this.srv.call({ method: 'GET', path });
+      return typeof r.body === 'number' ? r.body : null;
+    };
+    const ready = await num('/streamer/inventory/delivery/ready/{hash}');
+    if (!ready || ready <= 0) return;
+    const [expire, review, block] = await Promise.all([
+      num('/streamer/expire_warn/{hash}'),
+      num('/streamer/inventory/review/writeable/{hash}'),
+      this.srv.call({ method: 'GET', path: '/streamer/popup/v1/check/block_period/{hash}?popup_type=5' }),
+    ]);
+    // 기존 앱: 본문 code가 200 또는 401이면 띄운다 (401 = 보지 않기 기록 없음으로 보임)
+    const code = Number((block.body as { code?: unknown } | null)?.code);
+    if (code !== 200 && code !== 401) return;
+    const host = this.info?.host ?? 'https://toon.at';
+    this.set((s) => ({ startup: { ...s.startup, delivery: { ready, expire: expire ?? 0, review: review ?? 0, inventoryUrl: `${host}/streamer/inventory` } } }));
+  }
+
+  async answerAdTerms(agree: boolean) {
+    const r = (await this.srv.toonaAdAgree?.(agree)) ?? { ok: false, error: '지원하지 않는 버전' };
+    if (!r.ok) {
+      void this.srv.note?.(`투네애드 약관 ${agree ? '동의' : '거절'} 실패: ${r.error ?? ''}`);
+      return { ok: false, message: '투네애드 서비스 약관 동의에 실패하였습니다. 다시 시도해주세요.' };
+    }
+    // 기존 앱: 닫힌 뒤 알림 설정도 바꾼다 (결과는 기록만)
+    void this.srv.call({ method: 'GET', path: '/service/toonaad/alert/change/{hash}/{agree}', vars: { agree: agree ? '1' : '0' } }).catch(() => undefined);
+    this.set((s) => ({ startup: { ...s.startup, adTerms: false } }));
+    return { ok: true, message: adTermsMessage(agree) };
+  }
+
+  closeDelivery(blockDays: 0 | 1 | 7) {
+    if (blockDays) {
+      const path = '/streamer/popup/v1/set/popup_block/{hash}?popup_type=5&block_days={days}';
+      void this.srv.call({ method: 'GET', path, vars: { days: String(blockDays) } }).catch(() => undefined);
+    }
+    super.closeDelivery(blockDays);
   }
 
   // ------------------------------------------------------------------ 공지 · 알림(종)

@@ -3,6 +3,7 @@ import { initialData } from './mock';
 import {
   alertItemToDonation,
   alertListToDonations,
+  bannersFrom,
   configToState,
   decodeReplayData,
   decodeText,
@@ -190,5 +191,16 @@ describe('재생 중인 후원 (통합 알림창 → 후원 id)', () => {
     const rd = Buffer.from(JSON.stringify({ donate_time: 12345 })).toString('base64');
     expect(playingDonationId({ ...base, replayData: rd, time: 'x' }, [...list, { id: 'c', server: { time: '12345' } }])).toBe('c');
     expect(playingDonationId({ ...base, time: 'zzz' }, list)).toBeNull();
+  });
+});
+
+describe('광고 팝업 배너 (banner/get/list)', () => {
+  it('code 200이면 data의 모든 그룹을 이어 붙이고 image_path·banner_link만 쓴다', () => {
+    expect(bannersFrom({ code: 200, data: { top: [{ image_path: 'a.png', banner_link: 'https://x' }], etc: [{ image_path: 'b.png' }, { banner_link: 'no-image' }] } })).toEqual([
+      { image: 'a.png', url: 'https://x' },
+      { image: 'b.png', url: '' },
+    ]);
+    expect(bannersFrom({ code: 500, data: {} })).toEqual([]);
+    expect(bannersFrom(null)).toEqual([]);
   });
 });

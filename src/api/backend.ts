@@ -37,6 +37,12 @@ export interface RemoteBackend {
   /** 이용 정지 화면에서 로그아웃 */
   leaveSuspended(): void;
   dismissAd(hideToday: boolean): void;
+  /** 투네애드 약관 동의(true)/거절(false). 결과 문구를 돌려준다 (실패하면 팝업 유지) */
+  answerAdTerms(agree: boolean): Promise<{ ok: boolean; message: string }>;
+  /** 투네애드 약관 팝업 닫기 (hideToday: 오늘 하루 열지 않음) */
+  closeAdTerms(hideToday: boolean): void;
+  /** 기프트 도착 팝업 닫기 (blockDays: 0 = 그냥 닫기, 1 = 오늘 하루, 7 = 7일 동안 열지 않음) */
+  closeDelivery(blockDays: 0 | 1 | 7): void;
   setNotice(notice: Notice): void;
 
   // 알림

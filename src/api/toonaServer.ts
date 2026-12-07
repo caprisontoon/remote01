@@ -618,3 +618,18 @@ function noticeTime(time: unknown, date: unknown): number {
   const ms = d ? Date.parse(/^\d{4}-\d{2}-\d{2}$/.test(d) ? `${d}T00:00:00` : d.replace(' ', 'T')) : NaN;
   return Number.isFinite(ms) ? ms : 0;
 }
+
+/**
+ * GET /dapi/service/banner/get/list?area_name=… → 광고 팝업 이미지. 기존 앱(getServiceBannerList): code 200이면 data의 모든 키의 배열을
+ * 이어 붙이고 image_path(이미지)·banner_link(누르면 새 창)만 쓴다. 정렬·필터 없음
+ */
+export function bannersFrom(body: unknown): { image: string; url: string }[] {
+  const b = body as { code?: unknown; data?: unknown } | null;
+  if (!b || Number(b.code) !== 200 || !b.data || typeof b.data !== 'object') return [];
+  const groups = Array.isArray(b.data) ? [b.data] : Object.values(b.data as Record<string, unknown>);
+  return groups
+    .flatMap((g) => (Array.isArray(g) ? g : []))
+    .filter((x): x is Record<string, unknown> => !!x && typeof x === 'object')
+    .map((x) => ({ image: str(x.image_path) ?? '', url: str(x.banner_link) ?? '' }))
+    .filter((x) => x.image);
+}
