@@ -75,13 +75,16 @@ export class AlertboxMirror {
 
   private open() {
     this.onState({ state: 'loading' });
+    // 오프스크린 렌더링: 창을 보여 주지 않아도 화면 그리기(requestAnimationFrame)가 계속 돈다.
+    // 숨긴 창(show:false)은 그리기가 멈춰 룰렛처럼 애니메이션이 끝나야 넘어가는 알림이 진행되지 않을 수 있다
     const win = new BrowserWindow({
       show: false,
       width: 960,
       height: 540,
-      webPreferences: { partition: 'persist:toona-alertbox', contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false, autoplayPolicy: 'no-user-gesture-required' },
+      webPreferences: { offscreen: true, partition: 'persist:toona-alertbox', contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false, autoplayPolicy: 'no-user-gesture-required' },
     });
     this.win = win;
+    win.webContents.setFrameRate(30);
     win.webContents.setAudioMuted(true);
     // 알림창 안의 링크·팝업은 열지 않는다
     win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));

@@ -507,15 +507,31 @@ export interface AlertboxPlayingInfo {
 }
 export type AlertboxStateInfo = { state: 'off' } | { state: 'loading' } | { state: 'ready' } | { state: 'error'; message: string };
 
-/** 통합 알림창이 재생 중인 알림 → 후원 리스트의 후원 id. 후원과 같은 규칙으로 시각 키를 만든다 (socketToDonation) */
-export function playingDonationId(p: AlertboxPlayingInfo, donations: { id: string; server?: { time: string } }[]): string | null {
+/** 시각 키 비교: 18자리 틱은 JSON 숫자로 읽히면 끝자리가 바뀌므로, 둘 다 숫자면 같은 double인지 본다 */
+export function sameTimeKey(a: string, b: string): boolean {
+  if (!a || !b) return false;
+  if (a === b) return true;
+  return /^\d{12,}$/.test(a) && /^\d{12,}$/.test(b) && Number(a) === Number(b);
+}
+
+/**
+ * 통합 알림창이 재생 중인 알림 → 후원 리스트의 후원 id. 후원과 같은 규칙으로 시각 키를 만든다 (socketToDonation).
+ * 시각이 맞는 후원이 없으면 같은 이름·금액(·알림 종류) 후원 중 시각이 가장 가까운 것을 고른다.
+ */
+export function playingDonationId(p: AlertboxPlayingInfo, donations: { id: string; nickname?: string; cash?: number; createdAt?: number; server?: { time: string; code?: number; rawName?: string } }[]): string | null {
   const replay = decodeReplayData(p.replayData);
   const keys = [p.donateTime, str(replay?.donate_time) ?? '', p.time].filter(Boolean);
   for (const k of keys) {
-    const d = donations.find((x) => x.server?.time === k);
+    const d = donations.find((x) => x.server?.time && sameTimeKey(x.server.time, k));
     if (d) return d.id;
   }
-  return null;
+  // 이름·금액으로 찾기 (시각 형식이 달라도 같은 후원을 고른다)
+  if (!p.name && !p.amount) return null;
+  const at = keys.map((k) => (/^\d{12,}$/.test(k) ? tickToMs(k) : NaN)).find((x) => Number.isFinite(x));
+  const cands = donations.filter((x) => x.server && (x.server.rawName === p.name || x.nickname === p.name) && (!p.amount || x.cash === p.amount) && (!p.codeEx || !x.server.code || x.server.code === p.codeEx));
+  if (!cands.length) return null;
+  if (at === undefined) return cands.length === 1 ? cands[0].id : null;
+  return cands.reduce((best, x) => (Math.abs((x.createdAt ?? 0) - at) < Math.abs((best.createdAt ?? 0) - at) ? x : best)).id;
 }
 
 export type ServerEvent =

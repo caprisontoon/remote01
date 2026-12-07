@@ -181,11 +181,11 @@ describe('공지 (GET /service/notice)', () => {
 });
 
 describe('재생 중인 후원 (통합 알림창 → 후원 id)', () => {
-  const list = [{ id: 'a', server: { time: '639000000000000001' } }, { id: 'b', server: { time: '639000000000000002' } }];
+  const list = [{ id: 'a', server: { time: '639000000000010001' } }, { id: 'b', server: { time: '639000000000020002' } }];
   const base = { time: '', donateTime: '', replayData: '', code: 101, codeEx: 100, name: 'n', amount: 1000, codeName: 'donation' };
   it('donate_time → time 순서로 같은 시각 키의 후원을 찾는다', () => {
-    expect(playingDonationId({ ...base, donateTime: '639000000000000002', time: '639000000000000009' }, list)).toBe('b');
-    expect(playingDonationId({ ...base, time: '639000000000000001' }, list)).toBe('a');
+    expect(playingDonationId({ ...base, donateTime: '639000000000020002', time: '639000000000090009' }, list)).toBe('b');
+    expect(playingDonationId({ ...base, time: '639000000000010001' }, list)).toBe('a');
   });
   it('replay_data.donate_time도 본다, 없으면 null', () => {
     const rd = Buffer.from(JSON.stringify({ donate_time: 12345 })).toString('base64');
@@ -202,5 +202,23 @@ describe('광고 팝업 배너 (banner/get/list)', () => {
     ]);
     expect(bannersFrom({ code: 500, data: {} })).toEqual([]);
     expect(bannersFrom(null)).toEqual([]);
+  });
+});
+
+describe('재생 중인 후원 매칭 보강', () => {
+  const base = { time: '', donateTime: '', replayData: '', code: 101, codeEx: 700, name: '룰렛러', amount: 1000, codeName: 'donation' };
+  it('18자리 틱의 끝자리가 바뀌어도(숫자로 읽힘) 같은 후원', () => {
+    const list = [{ id: 'r1', server: { time: '639319697403044180' } }];
+    expect(playingDonationId({ ...base, donateTime: String(639319697403044180) }, list)).toBe('r1');
+  });
+  it('시각이 안 맞으면 같은 이름·금액·종류 중 시각이 가장 가까운 후원', () => {
+    const t = (ms: number) => String(ms * 1e4 + 621355968e9);
+    const now = Date.UTC(2026, 11, 7, 3, 0, 0);
+    const list = [
+      { id: 'new', nickname: '룰렛러', cash: 1000, createdAt: now, server: { time: 'x1', code: 700 } },
+      { id: 'old', nickname: '룰렛러', cash: 1000, createdAt: now - 60_000, server: { time: 'x2', code: 700 } },
+      { id: 'other', nickname: '룰렛러', cash: 1000, createdAt: now - 60_000, server: { time: 'x3', code: 100 } },
+    ];
+    expect(playingDonationId({ ...base, time: t(now - 59_000) }, list)).toBe('old');
   });
 });

@@ -255,7 +255,14 @@ export class ServerBackend extends MockBackend {
     if (ev.type === 'forceLogout') return this.leave(ev.message);
     if (ev.type === 'alertboxPlaying') {
       this.alertboxPlaying = ev.playing;
-      return this.syncPlaying();
+      this.syncPlaying();
+      // 진단: 알림창이 무엇을 재생하는지와 리스트에서 찾은 후원 (재생 중인 후원 강조가 안 될 때 원인 확인)
+      const p = ev.playing;
+      if (p) {
+        const id = this.d.playingIds[0];
+        void this.srv.note?.(`알림창 재생: ${p.codeName || '-'} code_ex=${p.codeEx} time=${p.time || '-'} donate_time=${p.donateTime || '-'} ${p.name} ${p.amount} → 리스트 ${id ? `일치(${id})` : '일치하는 후원 없음'}`);
+      } else void this.srv.note?.('알림창 재생 끝');
+      return;
     }
     if (ev.type === 'alertboxState') return void this.set({ alertbox: ev.state });
     if (ev.type === 'chat') return void this.set((s) => ({ chat: [...s.chat.slice(-299), ev.msg] }));
