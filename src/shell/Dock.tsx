@@ -39,15 +39,58 @@ export function Dock() {
   const usageMaster = useData((d) => d.usageMaster);
   const adCount = useData((d) => d.ads.filter((a) => !a.playedAt).length);
   const now = useNow();
-  const [hovered, setHovered] = useState(false);
+  // 압정 off: 실행하면 잠깐 보여 주고(어디 있는지 알 수 있게) 몇 초 뒤 숨는다
+  const [hovered, setHovered] = useState(() => !settingsStore.get().dockPinned);
   const hideTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const navRef = useRef<HTMLElement>(null);
+  const over = useRef(false);
+  const scheduleHide = (ms = 2500) => {
+    clearTimeout(hideTimer.current);
+    hideTimer.current = setTimeout(() => {
+      hideTimer.current = undefined;
+      if (!over.current) setHovered(false);
+    }, ms);
+  };
+  const show = () => {
+    clearTimeout(hideTimer.current);
+    hideTimer.current = undefined;
+    setHovered(true);
+  };
 
   const forcedHidden = !!placing || dragging;
   // Dock 전체 폭(약 650px)보다 창이 좁으면 가로 스크롤. 이때 위로 뜨는 툴팁은 잘리므로 브라우저 기본 툴팁(title)을 쓴다
   const scroll = useViewportWidth() < 680;
   const visible = !forcedHidden && (pinned || hovered);
 
-  useEffect(() => () => clearTimeout(hideTimer.current), []);
+  useEffect(() => {
+    // 실행 직후 처음 보여 준 독을 3초 뒤 숨긴다 (그 사이 마우스를 올리면 그대로)
+    if (hovered) scheduleHide(3000);
+    return () => clearTimeout(hideTimer.current);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // 마우스가 독 바깥에서 움직이는데 독이 떠 있으면 숨긴다 (창 밖으로 빠르게 나가는 등 '벗어남'을 놓친 경우 대비)
+  useEffect(() => {
+    if (pinned || !hovered) return;
+    const onMove = (e: PointerEvent) => {
+      const inside = !!navRef.current?.contains(e.target as Node) || window.innerHeight - e.clientY <= 12;
+      over.current = inside;
+      if (!inside && !hideTimer.current) scheduleHide();
+    };
+    const onLeaveWindow = () => {
+      over.current = false;
+      scheduleHide();
+    };
+    document.addEventListener('pointermove', onMove);
+    document.documentElement.addEventListener('mouseleave', onLeaveWindow);
+    window.addEventListener('blur', onLeaveWindow);
+    return () => {
+      document.removeEventListener('pointermove', onMove);
+      document.documentElement.removeEventListener('mouseleave', onLeaveWindow);
+      window.removeEventListener('blur', onLeaveWindow);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pinned, hovered]);
 
   const isOn = (id: WidgetId) => !!tiles[id] || detached.some((d) => d.id === id) || placing === id;
   const toggle = (id: WidgetId) => {
@@ -68,11 +111,12 @@ export function Dock() {
   return (
     <>
       {/* 압정 off일 때 하단 가장자리에 마우스를 올리면 나타난다 */}
-      {!pinned && !forcedHidden && <div className="fixed inset-x-0 bottom-0 h-3 z-dock" onMouseEnter={() => { clearTimeout(hideTimer.current); setHovered(true); }} />}
+      {!pinned && !forcedHidden && <div className="fixed inset-x-0 bottom-0 h-3 z-dock" onMouseEnter={show} />}
       <nav
+        ref={navRef}
         aria-label="리모컨 Dock"
-        onMouseEnter={() => { clearTimeout(hideTimer.current); setHovered(true); }}
-        onMouseLeave={() => { hideTimer.current = setTimeout(() => setHovered(false), 2500); }}
+        onMouseEnter={() => { over.current = true; show(); }}
+        onMouseLeave={() => { over.current = false; scheduleHide(); }}
         className={`fixed left-1/2 -translate-x-1/2 bottom-2 z-dock max-w-[calc(100vw-16px)] transition-all duration-300 ${visible ? 'translate-y-0 opacity-100' : 'translate-y-[120%] opacity-0 pointer-events-none'}`}
       >
         <div className={`flex items-center gap-1 p-[6px] rounded-widget bg-surface border border-line shadow-float ${scroll ? 'overflow-x-auto [scrollbar-width:none]' : ''}`}>
