@@ -18,6 +18,7 @@ export interface AlertboxPlaying {
   name: string;
   amount: number;
   codeName: string;
+  arrivedAt: number;
 }
 
 export type AlertboxState = { state: 'off' } | { state: 'loading' } | { state: 'ready' } | { state: 'error'; message: string };
@@ -30,6 +31,17 @@ const READ = `(() => {
     if (v && ('manager' in v || 'CurrentAlert' in v)) { vm = v; break; }
   }
   if (!vm) return { ready: false };
+  // 알림창 대기열에 들어오는 알림마다 받은 시각을 붙여 둔다 (보이지 않는 속성이라 알림창 저장값·동작에 영향 없음).
+  // 알림창은 스킵할 때 아직 보여 주지 않은 다음 알림을 버리기도 해 받은 순서만으로는 어긋나므로, 받은 시각으로 리스트와 맞춘다
+  const sm = vm.manager && vm.manager.scheduleManager;
+  if (sm && !sm.__tnStamp) {
+    const stamp = (e) => { try { if (e && typeof e === 'object' && !e.__tnAt) Object.defineProperty(e, '__tnAt', { value: Date.now(), configurable: true }); } catch (x) {} };
+    for (const k of ['push', 'unshift']) {
+      const orig = sm[k];
+      if (typeof orig === 'function') sm[k] = function (e) { stamp(e); return orig.apply(this, arguments); };
+    }
+    sm.__tnStamp = true;
+  }
   const a = vm.CurrentAlert;
   const o = a && a.Object;
   if (!o) return { ready: true, playing: null };
@@ -53,6 +65,7 @@ const READ = `(() => {
     name: c.name == null ? '' : String(c.name),
     amount: Number(c.amount) || 0,
     codeName: a.CodeName ? String(a.CodeName) : '',
+    arrivedAt: Number(o.__tnAt) || 0,
   } };
 })()`;
 

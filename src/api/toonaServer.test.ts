@@ -20,6 +20,7 @@ import {
   socketUrl,
   tickToMs,
   noticesFrom,
+  matchByArrival,
   matchFromQueue,
   playingDonationId,
   wallImageOf,
@@ -232,5 +233,24 @@ describe('재생 중인 후원: 실제 알림창 패킷에는 시각이 없어 �
   it('줄에 없으면(알림창을 열기 전 후원) 고르지 않는다', () => {
     expect(matchFromQueue([], ds, p)).toEqual({ id: null, queue: [] });
     expect(matchFromQueue(['t'], ds, p)).toEqual({ id: null, queue: ['t'] });
+  });
+});
+
+describe('재생 중인 후원: 알림창이 받은 시각으로 맞춘다 (같은 후원 연타 + 스킵)', () => {
+  const p = { time: '', donateTime: '', replayData: '', code: 101, codeEx: 100, name: 'dm', amount: 1000, codeName: 'donation' };
+  const ids = ['t1', 't2', 't3', 't4', 't5'];
+  const ds = [...ids.map((id) => ({ id, nickname: 'dm', cash: 1000, server: { code: 100 } })), { id: 'r1', nickname: 'dm', cash: 1000, server: { code: 700 } }];
+  // 리모컨이 받은 시각: 1초 간격 (r1은 t3과 거의 같은 때)
+  const arrivals = [...ids.map((id, i) => ({ id, at: 10_000 + i * 1000 })), { id: 'r1', at: 12_050 }];
+  it('받은 시각이 가장 가까운 같은 알림 (스킵으로 t2·t3을 건너뛰어도 t4를 정확히)', () => {
+    expect(matchByArrival(arrivals, ds, { ...p, arrivedAt: 10_040 })).toBe('t1');
+    expect(matchByArrival(arrivals, ds, { ...p, arrivedAt: 13_030 })).toBe('t4');
+    expect(matchByArrival(arrivals, ds, { ...p, arrivedAt: 13_980 })).toBe('t5');
+    // 종류가 다르면 시각이 가까워도 고르지 않는다
+    expect(matchByArrival(arrivals, ds, { ...p, codeEx: 700, arrivedAt: 12_000 })).toBe('r1');
+  });
+  it('받은 시각이 없거나 너무 멀면 null', () => {
+    expect(matchByArrival(arrivals, ds, p)).toBeNull();
+    expect(matchByArrival(arrivals, ds, { ...p, arrivedAt: 60_000 })).toBeNull();
   });
 });

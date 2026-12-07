@@ -506,6 +506,8 @@ export interface AlertboxPlayingInfo {
   name: string;
   amount: number;
   codeName: string;
+  /** 알림창이 이 알림을 받은 시각(ms, 이 PC 시계). 알림창 대기열에 들어올 때 리모컨이 표시해 둔다. 없으면 0 */
+  arrivedAt?: number;
 }
 export type AlertboxStateInfo = { state: 'off' } | { state: 'loading' } | { state: 'ready' } | { state: 'error'; message: string };
 
@@ -666,4 +668,29 @@ export function bannersFrom(body: unknown): { image: string; url: string }[] {
     .filter((x): x is Record<string, unknown> => !!x && typeof x === 'object')
     .map((x) => ({ image: str(x.image_path) ?? '', url: str(x.banner_link) ?? '' }))
     .filter((x) => x.image);
+}
+
+/** 알림창과 리모컨이 같은 알림을 받는 시각 차이 허용 범위 (같은 서버가 두 연결에 거의 동시에 보낸다) */
+export const ARRIVAL_WINDOW_MS = 8000;
+
+/**
+ * 받은 시각으로 맞추기: 알림창이 지금 재생하는 알림을 받은 시각(arrivedAt)과 리모컨이 후원을 받은 시각이 가장 가까운,
+ * 같은 알림(종류·후원자·금액)인 후원을 고른다. 받은 순서·건너뛴 개수에 기대지 않아, 같은 후원이 연달아 오고
+ * 중간에 스킵(알림창은 아직 보여 주지 않은 다음 알림을 버리기도 한다)이 있어도 어긋나지 않는다.
+ */
+export function matchByArrival(arrivals: { id: string; at: number }[], donations: QueueDonation[], p: AlertboxPlayingInfo): string | null {
+  if (!p.arrivedAt) return null;
+  const byId = new Map(donations.map((d) => [d.id, d]));
+  let best: string | null = null;
+  let bestGap = ARRIVAL_WINDOW_MS + 1;
+  for (const a of arrivals) {
+    const gap = Math.abs(a.at - p.arrivedAt);
+    if (gap >= bestGap) continue;
+    const d = byId.get(a.id);
+    if (d && sameAlert(d, p)) {
+      best = a.id;
+      bestGap = gap;
+    }
+  }
+  return best;
 }

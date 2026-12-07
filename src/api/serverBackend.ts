@@ -57,6 +57,7 @@ import {
   isProductionHost,
   bannersFrom,
   noticesFrom,
+  matchByArrival,
   matchFromQueue,
   playingDonationId,
   type AlertboxPlayingInfo,
@@ -152,6 +153,8 @@ export class ServerBackend extends MockBackend {
     void this.srv.chatStop();
     void this.srv.alertboxStop?.();
     this.alertboxPlaying = null;
+    this.liveQueue = [];
+    this.liveArrivals = [];
     closeWallpaperWindow();
     clearInterval(this.noticeTimer);
     this.stop();
@@ -262,7 +265,7 @@ export class ServerBackend extends MockBackend {
       const p = ev.playing;
       if (p) {
         const id = this.d.playingIds[0];
-        void this.srv.note?.(`알림창 재생: ${p.codeName || '-'} code_ex=${p.codeEx} time=${p.time || '-'} donate_time=${p.donateTime || '-'} ${p.name} ${p.amount} → 리스트 ${id ? `일치(${id})` : '일치하는 후원 없음'} [패킷 항목: ${p.keys ?? '-'}]`);
+        void this.srv.note?.(`알림창 재생: ${p.codeName || '-'} code_ex=${p.codeEx} time=${p.time || '-'} 받은 시각=${p.arrivedAt ? new Date(p.arrivedAt).toISOString().slice(11, 23) : '-'} ${p.name} ${p.amount} → 리스트 ${id ? `일치(${id})` : '일치하는 후원 없음'} [패킷 항목: ${p.keys ?? '-'}]`);
       } else void this.srv.note?.('알림창 재생 끝');
       return;
     }
@@ -357,6 +360,7 @@ export class ServerBackend extends MockBackend {
       // 재생 중인 후원 표시: 알림창이 열린 뒤 받은 후원을 받은 순서대로 줄 세운다 (알림창도 이 순서로 재생)
       if (this.d.alertbox.state !== 'off') {
         this.liveQueue = [...this.liveQueue, d.id].slice(-200);
+        this.liveArrivals = [...this.liveArrivals, { id: d.id, at: Date.now() }].slice(-300);
         // 알림창이 이 후원을 리모컨보다 먼저 재생하기 시작했을 수 있다
         if (this.alertboxPlaying && !this.d.playingIds.length) this.syncPlaying();
       }
@@ -496,6 +500,8 @@ export class ServerBackend extends MockBackend {
   private alertboxPlaying: AlertboxPlayingInfo | null = null;
   /** 알림창을 연 뒤 실시간으로 받은 후원 (받은 순서, 알림창이 아직 재생하지 않은 것) */
   private liveQueue: string[] = [];
+  /** 같은 후원들을 받은 시각 (알림창이 받은 시각과 맞춘다) */
+  private liveArrivals: { id: string; at: number }[] = [];
 
   /** 저장된 통합 알림창 주소로 보이지 않는 알림창을 연다 (설정 > 투네이션 연동) */
   private startAlertbox() {
@@ -515,8 +521,12 @@ export class ServerBackend extends MockBackend {
     let id: string | null = null;
     if (p) {
       // 패킷에 시각이 있으면 시각으로, 없으면(실제 알림창) 받은 순서로 맞춘다
-      id = playingDonationId(p, this.d.donations);
-      if (!id) {
+      id = playingDonationId(p, this.d.donations) ?? matchByArrival(this.liveArrivals, this.d.donations, p);
+      if (id) {
+        // 받은 순서 줄도 맞춰 둔다 (받은 시각이 없는 알림이 올 때 쓰는 예비 방법)
+        const i = this.liveQueue.indexOf(id);
+        if (i >= 0) this.liveQueue = this.liveQueue.slice(i + 1);
+      } else {
         const r = matchFromQueue(this.liveQueue, this.d.donations, p);
         id = r.id;
         this.liveQueue = r.queue;
