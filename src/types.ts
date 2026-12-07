@@ -25,6 +25,9 @@ export interface Rect {
 
 export type Tiles = Partial<Record<WidgetId, Rect>>;
 
+/** 리모컨 화면 언어 (설정 > 기본 > 언어) */
+export type Language = 'ko' | 'en' | 'ja' | 'zh-TW' | 'zh-CN';
+
 export type DockDirection = 'top' | 'bottom' | 'left' | 'right' | 'center';
 export type CanvasEdge = 'top' | 'bottom' | 'left' | 'right';
 
@@ -345,7 +348,7 @@ export interface Shortcut {
 export interface Settings {
   theme: 'light' | 'dark';
   textScale: 100 | 125 | 150;
-  language: 'ko' | 'en';
+  language: Language;
   showBlockButton: boolean;
   keepVideoOnBlock: boolean;
   shortcuts: Shortcut[];

@@ -113,7 +113,7 @@ export function AlertList({ tab, compact, dense }: { tab: 'all' | 'game'; compac
                     <td className={`px-2.5 ${tab === 'all' ? '' : 'pl-[14px]'}`}>
                       {/* 닉네임과 아이디는 한 줄에 — 좁아지면 아이디부터 말줄임 */}
                       <div className="flex items-baseline gap-1.5 min-w-0">
-                        <span className={`max-w-full truncate shrink-0 font-semibold ${isBlocked ? '' : 'text-text'}`}>{d.nickname}</span>
+                        <span translate="no" className={`max-w-full truncate shrink-0 font-semibold ${isBlocked ? '' : 'text-text'}`}>{d.nickname}</span>
                         <span className="min-w-0 truncate text-micro text-text-tertiary">{d.account}</span>
                       </div>
                     </td>
@@ -181,7 +181,7 @@ function Card({ d, now, blocked, playing, open, onToggle }: { d: Donation; now: 
         </div>
         <div className="mt-1 flex items-baseline justify-between gap-2">
           <div className="flex items-baseline gap-1.5 min-w-0">
-            <span className={`max-w-full truncate shrink-0 font-semibold ${blocked ? '' : 'text-text'}`}>{d.nickname}</span>
+            <span translate="no" className={`max-w-full truncate shrink-0 font-semibold ${blocked ? '' : 'text-text'}`}>{d.nickname}</span>
             <span className="min-w-0 truncate text-micro text-text-tertiary">{d.account}</span>
           </div>
           <Cash value={d.cash} className={`shrink-0 ${blocked ? '' : 'text-text'}`} />

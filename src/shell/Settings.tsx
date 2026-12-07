@@ -4,10 +4,10 @@ import { api, settingsStore } from '../state/app';
 import { uiStore } from '../state/ui';
 import { useStore } from '../state/store';
 import { NARROW_WIDTH, useData, useViewportWidth } from '../lib/hooks';
-import { useT } from '../lib/i18n';
+import { LANGUAGES, useT } from '../lib/i18n';
 import { desktop, isDesktop, openUrl, type UpdateStatus } from '../platform';
 import { APP_VERSION } from '../state/data';
-import type { Shortcut, ShortcutAction } from '../types';
+import type { Language, Shortcut, ShortcutAction } from '../types';
 import { Button, Confirm, IconButton, Modal, Segmented, Toggle, fieldClass } from '../components/ui';
 import { uid } from '../api/mockData';
 import { useInstall } from '../lib/pwa';
@@ -81,9 +81,11 @@ export function BasicSettings() {
       </div>
       <div className={row}>
         <label htmlFor="lang" className="font-semibold">{t('언어')}</label>
-        <select id="lang" value={s.language} onChange={(e) => api.updateSettings({ language: e.target.value as 'ko' | 'en' })} className={`${fieldClass} w-56`}>
-          <option value="ko">한국어</option>
-          <option value="en">English</option>
+        {/* 언어 이름은 그 언어로 쓴다 (번역하지 않음) */}
+        <select id="lang" translate="no" value={s.language} onChange={(e) => api.updateSettings({ language: e.target.value as Language })} className={`${fieldClass} w-56`}>
+          {LANGUAGES.map((l) => (
+            <option key={l.value} value={l.value}>{l.label}</option>
+          ))}
         </select>
       </div>
       <div className="py-3 border-b border-line-subtle space-y-3">
