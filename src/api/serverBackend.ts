@@ -57,6 +57,7 @@ import {
   isProductionHost,
   bannersFrom,
   noticesFrom,
+  matchFromQueue,
   playingDonationId,
   type AlertboxPlayingInfo,
   remotePacketToState,
@@ -254,9 +255,8 @@ export class ServerBackend extends MockBackend {
   private onEvent(ev: ServerEvent) {
     if (ev.type === 'forceLogout') return this.leave(ev.message);
     if (ev.type === 'alertboxPlaying') {
-      // 방금까지 재생하던 후원은 재생 끝 (시각 없이 순서로 고를 때 건너뛴다)
-      if (this.d.playingIds[0]) this.playedIds.add(this.d.playingIds[0]);
       this.alertboxPlaying = ev.playing;
+      this.set({ playingIds: [] });
       this.syncPlaying();
       // 진단: 알림창이 무엇을 재생하는지와 리스트에서 찾은 후원 (재생 중인 후원 강조가 안 될 때 원인 확인)
       const p = ev.playing;
@@ -354,8 +354,12 @@ export class ServerBackend extends MockBackend {
       const d = this.withVote(d0);
       this.received++;
       this.addToList([d], false);
-      // 알림창이 이 후원을 리스트보다 먼저 재생하기 시작했을 수 있다
-      if (this.alertboxPlaying) this.syncPlaying();
+      // 재생 중인 후원 표시: 알림창이 열린 뒤 받은 후원을 받은 순서대로 줄 세운다 (알림창도 이 순서로 재생)
+      if (this.d.alertbox.state !== 'off') {
+        this.liveQueue = [...this.liveQueue, d.id].slice(-200);
+        // 알림창이 이 후원을 리모컨보다 먼저 재생하기 시작했을 수 있다
+        if (this.alertboxPlaying && !this.d.playingIds.length) this.syncPlaying();
+      }
       const live = this.d.live;
       if (live.state === 'connected') this.set({ live: { ...live, received: this.received } });
     }
@@ -490,8 +494,8 @@ export class ServerBackend extends MockBackend {
   // ------------------------------------------------------------------ 재생 중인 후원 (통합 알림창 싱크, p46)
 
   private alertboxPlaying: AlertboxPlayingInfo | null = null;
-  /** 알림창이 재생을 마친 후원 (시각 없이 순서로 고를 때 건너뛴다) */
-  private playedIds = new Set<string>();
+  /** 알림창을 연 뒤 실시간으로 받은 후원 (받은 순서, 알림창이 아직 재생하지 않은 것) */
+  private liveQueue: string[] = [];
 
   /** 저장된 통합 알림창 주소로 보이지 않는 알림창을 연다 (설정 > 투네이션 연동) */
   private startAlertbox() {
@@ -508,7 +512,16 @@ export class ServerBackend extends MockBackend {
   /** 알림창이 지금 재생 중인 알림 → 후원 리스트 강조 (기존 목업 타이머 대신 실제 알림창을 따른다) */
   private syncPlaying() {
     const p = this.alertboxPlaying;
-    const id = p ? playingDonationId(p, this.d.donations, this.playedIds) : null;
+    let id: string | null = null;
+    if (p) {
+      // 패킷에 시각이 있으면 시각으로, 없으면(실제 알림창) 받은 순서로 맞춘다
+      id = playingDonationId(p, this.d.donations);
+      if (!id) {
+        const r = matchFromQueue(this.liveQueue, this.d.donations, p);
+        id = r.id;
+        this.liveQueue = r.queue;
+      }
+    }
     // 목업의 재생 타이머가 지우지 않도록 끝 시각을 두지 않는다 (알림창이 끝났다고 알려 줄 때 지운다)
     this.playingUntil = Number.MAX_SAFE_INTEGER;
     const next = id ? [id] : [];

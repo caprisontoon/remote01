@@ -516,31 +516,40 @@ export function sameTimeKey(a: string, b: string): boolean {
   return /^\d{12,}$/.test(a) && /^\d{12,}$/.test(b) && Number(a) === Number(b);
 }
 
-/**
- * 통합 알림창이 재생 중인 알림 → 후원 리스트의 후원 id. 후원과 같은 규칙으로 시각 키를 만든다 (socketToDonation).
- * 시각이 맞는 후원이 없으면 같은 이름·금액(·알림 종류) 후원 중 시각이 가장 가까운 것을 고른다.
- */
-export function playingDonationId(
-  p: AlertboxPlayingInfo,
-  donations: { id: string; nickname?: string; cash?: number; createdAt?: number; server?: { time: string; code?: number; rawName?: string } }[],
-  played: ReadonlySet<string> = new Set(),
-): string | null {
+/** 통합 알림창이 재생 중인 알림 → 시각 키가 같은 후원 id (패킷에 시각이 있을 때만) */
+export function playingDonationId(p: AlertboxPlayingInfo, donations: { id: string; server?: { time: string } }[]): string | null {
   const replay = decodeReplayData(p.replayData);
   const keys = [p.donateTime, str(replay?.donate_time) ?? '', p.time].filter(Boolean);
   for (const k of keys) {
     const d = donations.find((x) => x.server?.time && sameTimeKey(x.server.time, k));
     if (d) return d.id;
   }
-  // 이름·금액으로 찾기 (시각 형식이 달라도 같은 후원을 고른다)
-  if (!p.name && !p.amount) return null;
-  const at = keys.map((k) => (/^\d{12,}$/.test(k) ? tickToMs(k) : NaN)).find((x) => Number.isFinite(x));
-  const cands = donations.filter((x) => x.server && (x.server.rawName === p.name || x.nickname === p.name) && (!p.amount || x.cash === p.amount) && (!p.codeEx || !x.server.code || x.server.code === p.codeEx));
-  if (!cands.length) return null;
-  if (at !== undefined) return cands.reduce((best, x) => (Math.abs((x.createdAt ?? 0) - at) < Math.abs((best.createdAt ?? 0) - at) ? x : best)).id;
-  // 시각이 없으면 확실할 때(아직 재생되지 않은 후보가 하나)만 고른다. 추측으로 다른 행을 강조하지 않는다
-  // (2.14.2: '가장 오래된 후원'으로 고르자 알림창은 맨 위 룰렛을 재생하는데 아래 룰렛을 강조함)
-  const waiting = cands.filter((x) => !played.has(x.id));
-  return waiting.length === 1 ? waiting[0].id : cands.length === 1 ? cands[0].id : null;
+  return null;
+}
+
+type QueueDonation = { id: string; nickname?: string; cash?: number; server?: { code?: number; rawName?: string } };
+
+/** 알림창이 재생하는 알림과 같은 후원인지: 알림 종류(code_ex)·후원자·금액 */
+export function sameAlert(d: QueueDonation, p: AlertboxPlayingInfo): boolean {
+  if (!d.server) return false;
+  if (p.codeEx && d.server.code && d.server.code !== p.codeEx) return false;
+  if (p.amount && d.cash !== p.amount) return false;
+  return !p.name || d.server.rawName === p.name || d.nickname === p.name;
+}
+
+/**
+ * 받은 순서로 맞추기: 실제 알림창이 받는 패킷에는 시각 등 후원을 구분할 값이 없다(2026-12-07 연동 기록:
+ * 패킷 항목 code·code_ex·intercept·content·tryCount·confVersionOnQueue). 알림창과 리모컨은 같은 패킷을 같은 순서로 받고
+ * 알림창은 받은 순서대로 재생하므로, 리모컨이 알림창을 연 뒤 실시간으로 받은 후원 줄(queue)에서 앞에서부터 같은 알림인 첫 후원을 고른다.
+ * 그 앞의 후원은 알림창이 건너뛴 것(꺼 둔 알림 등)으로 보고 줄에서 뺀다. 못 찾으면 줄은 그대로 두고 null.
+ */
+export function matchFromQueue(queue: string[], donations: QueueDonation[], p: AlertboxPlayingInfo): { id: string | null; queue: string[] } {
+  const byId = new Map(donations.map((d) => [d.id, d]));
+  const i = queue.findIndex((id) => {
+    const d = byId.get(id);
+    return !!d && sameAlert(d, p);
+  });
+  return i < 0 ? { id: null, queue } : { id: queue[i], queue: queue.slice(i + 1) };
 }
 
 export type ServerEvent =

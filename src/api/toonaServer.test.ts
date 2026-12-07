@@ -20,6 +20,7 @@ import {
   socketUrl,
   tickToMs,
   noticesFrom,
+  matchFromQueue,
   playingDonationId,
   wallImageOf,
 } from './toonaServer';
@@ -211,28 +212,25 @@ describe('재생 중인 후원 매칭 보강', () => {
     const list = [{ id: 'r1', server: { time: '639319697403044180' } }];
     expect(playingDonationId({ ...base, donateTime: String(639319697403044180) }, list)).toBe('r1');
   });
-  it('시각이 안 맞으면 같은 이름·금액·종류 중 시각이 가장 가까운 후원', () => {
-    const t = (ms: number) => String(ms * 1e4 + 621355968e9);
-    const now = Date.UTC(2026, 11, 7, 3, 0, 0);
-    const list = [
-      { id: 'new', nickname: '룰렛러', cash: 1000, createdAt: now, server: { time: 'x1', code: 700 } },
-      { id: 'old', nickname: '룰렛러', cash: 1000, createdAt: now - 60_000, server: { time: 'x2', code: 700 } },
-      { id: 'other', nickname: '룰렛러', cash: 1000, createdAt: now - 60_000, server: { time: 'x3', code: 100 } },
-    ];
-    expect(playingDonationId({ ...base, time: t(now - 59_000) }, list)).toBe('old');
-  });
 });
 
-describe('재생 중인 후원: 시각이 없으면 받은 순서', () => {
-  it('시각이 없으면 확실할 때(남은 후보 하나)만 고르고, 여럿이면 강조하지 않는다', () => {
-    const base = { time: '', donateTime: '', replayData: '', code: 101, codeEx: 700, name: 'dm', amount: 1000, codeName: 'donation' };
-    const list = [
-      { id: 'r3', nickname: 'dm', cash: 1000, createdAt: 3000, server: { time: 't3', code: 700 } },
-      { id: 'r2', nickname: 'dm', cash: 1000, createdAt: 2000, server: { time: 't2', code: 700 } },
-      { id: 'r1', nickname: 'dm', cash: 1000, createdAt: 1000, server: { time: 't1', code: 700 } },
-    ];
-    expect(playingDonationId(base, list)).toBeNull();
-    expect(playingDonationId(base, list, new Set(['r1']))).toBeNull();
-    expect(playingDonationId(base, list, new Set(['r1', 'r2']))).toBe('r3');
+describe('재생 중인 후원: 실제 알림창 패킷에는 시각이 없어 받은 순서로 맞춘다', () => {
+  const p = { time: '', donateTime: '', replayData: '', code: 101, codeEx: 700, name: 'dm', amount: 1000, codeName: 'donation' };
+  const ds = [
+    { id: 'old', nickname: 'dm', cash: 1000, server: { code: 700 } }, // 알림창을 열기 전 받은 후원 (줄에 없음)
+    { id: 'a', nickname: 'dm', cash: 1000, server: { code: 700 } },
+    { id: 't', nickname: 'dm', cash: 1000, server: { code: 100 } },
+    { id: 'b', nickname: 'dm', cash: 1000, server: { code: 700 } },
+  ];
+  it('줄 앞에서부터 같은 알림(종류·후원자·금액)인 첫 후원, 앞의 것은 줄에서 뺀다', () => {
+    const r1 = matchFromQueue(['a', 't', 'b'], ds, p);
+    expect(r1).toEqual({ id: 'a', queue: ['t', 'b'] });
+    const r2 = matchFromQueue(r1.queue, ds, p);
+    expect(r2).toEqual({ id: 'b', queue: [] }); // 텍스트(t)는 알림창이 건너뜀
+    expect(matchFromQueue(['t'], ds, { ...p, codeEx: 100 })).toEqual({ id: 't', queue: [] });
+  });
+  it('줄에 없으면(알림창을 열기 전 후원) 고르지 않는다', () => {
+    expect(matchFromQueue([], ds, p)).toEqual({ id: null, queue: [] });
+    expect(matchFromQueue(['t'], ds, p)).toEqual({ id: null, queue: ['t'] });
   });
 });
