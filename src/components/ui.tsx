@@ -113,16 +113,6 @@ export function Tooltip({ label, children, side = 'top' }: { label: string; chil
   );
 }
 
-/** 위젯 안 공통 섹션 제목 */
-export function SectionTitle({ children, right }: { children: ReactNode; right?: ReactNode }) {
-  return (
-    <div className="flex items-center justify-between mb-2">
-      <h3 className="text-caption font-bold text-text-secondary">{children}</h3>
-      {right}
-    </div>
-  );
-}
-
 /**
  * 버튼 아래에 뜨는 팝오버. 문서 맨 위(body)에 그려서 위젯 틀에 잘리지 않고, Dock보다 위에 온다.
  * 바깥을 누르면 닫힌다 (anchor를 누른 경우는 anchor의 onClick이 처리).

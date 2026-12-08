@@ -66,7 +66,7 @@ function Card({ p, now, onOpen }: { p: PendingItem; now: number; onOpen: () => v
     <li className="rounded-card bg-surface-raised border border-line p-3">
       <div className="flex items-center gap-2 min-w-0">
         <KindTag kind={p.kind} />
-        <span className="flex-1 min-w-0 truncate font-semibold text-text">{p.nickname}</span>
+        <span translate="no" className="flex-1 min-w-0 truncate font-semibold text-text">{p.nickname}</span>
         <span className="shrink-0 text-text" title={cashLabel}><Cash value={p.cash} /></span>
       </div>
       <div className="mt-2 flex items-center gap-2 text-caption">
@@ -78,7 +78,7 @@ function Card({ p, now, onOpen }: { p: PendingItem; now: number; onOpen: () => v
       {p.kind === 'video' && (
         <button onClick={onOpen} className="mt-2 w-full flex items-center gap-2 rounded-control border border-line p-1.5 text-left hover:bg-surface-sunken">
           <img src={p.thumbnail} alt="" className="w-16 aspect-video rounded-tag object-cover" />
-          <span className="flex-1 min-w-0 text-caption text-text-body truncate">{p.title}</span>
+          <span translate="no" className="flex-1 min-w-0 text-caption text-text-body truncate">{p.title}</span>
           <span className="text-caption font-semibold text-link shrink-0">{t('미리보기')} ▶</span>
         </button>
       )}

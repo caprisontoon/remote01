@@ -97,7 +97,7 @@ function HeaderBox({ crew, live, children }: { crew: CrewState; live?: boolean; 
             <span className="font-num text-caption text-text-secondary">{mmss(now - crew.liveSince!)}</span>
           </div>
         )}
-        <p className="font-semibold text-text break-keep [overflow-wrap:anywhere]">{ready ? `[${crew.season!.name}] ${crew.title}` : '방송 설정이 필요합니다.'}</p>
+        <p translate={ready ? 'no' : undefined} className="font-semibold text-text break-keep [overflow-wrap:anywhere]">{ready ? `[${crew.season!.name}] ${crew.title}` : '방송 설정이 필요합니다.'}</p>
         <div className="mt-1">
           <SettingsLink />
         </div>
@@ -115,11 +115,11 @@ function BroadcastInfo({ crew }: { crew: CrewState }) {
     <>
       <section className={box}>
         <h3 className="text-caption font-semibold text-text-secondary mb-1">시즌 명</h3>
-        <p className="min-h-[1.25rem] font-semibold text-text">{crew.season?.name ?? ''}</p>
+        <p translate="no" className="min-h-[1.25rem] font-semibold text-text">{crew.season?.name ?? ''}</p>
       </section>
       <section className={box}>
         <h3 className="text-caption font-semibold text-text-secondary mb-1">방송 제목</h3>
-        <p className="min-h-[1.25rem] font-semibold text-text">{crew.title ?? ''}</p>
+        <p translate="no" className="min-h-[1.25rem] font-semibold text-text">{crew.title ?? ''}</p>
         {(crew.event.on || crew.goal.on) && (
           <p className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-caption text-text-secondary">
             {crew.event.on && (
@@ -324,7 +324,7 @@ function Result({ result }: { result: NonNullable<CrewState['result']> }) {
                   <tr key={m.id} className="border-b border-line-subtle text-text-body">
                     <td className="py-1.5 px-2 font-semibold text-text">{m.place}</td>
                     <td className="py-1.5 px-2">{m.rank}</td>
-                    <td className="py-1.5 px-2 font-semibold text-text">{m.name}</td>
+                    <td translate="no" className="py-1.5 px-2 font-semibold text-text">{m.name}</td>
                     <td className="py-1.5 px-2 text-right font-num">{num(m.score)}</td>
                     <td className={`py-1.5 px-2 text-right font-num ${m.contribution < 0 ? 'text-danger' : ''}`}>{num(m.contribution)}</td>
                   </tr>
@@ -376,7 +376,7 @@ function MemberTable({ crew, members, onEdit }: { crew: CrewState; members: Crew
             return (
               <tr key={m.id} className="border-b border-line-subtle text-text-body">
                 <td className="py-1.5 px-2">{m.rank}</td>
-                <td className="py-1.5 px-2 font-semibold text-text">{m.name}</td>
+                <td translate="no" className="py-1.5 px-2 font-semibold text-text">{m.name}</td>
                 <td className="py-1.5 px-2 text-right font-num">
                   {num(m.score)}
                   {editBtn(m, 'score')}

@@ -133,6 +133,8 @@ export function toAccelerator(e: Pick<KeyboardEvent, 'key' | 'code' | 'ctrlKey' 
   let key = e.code.startsWith('Key') ? e.code.slice(3) : e.code.startsWith('Digit') ? e.code.slice(5) : e.code.startsWith('Numpad') ? `num${e.code.slice(6)}` : e.key;
   if (key === ' ') key = 'Space';
   if (key.length === 1) key = key.toUpperCase();
+  // 조합키 없이는 F1~F24만 받는다 (Tab·글자 하나 같은 키를 전역 단축키로 잡으면 다른 프로그램에서도 그 키가 먹지 않는다)
+  if (parts.length === 0 && !/^F\d{1,2}$/.test(key)) return null;
   parts.push(key);
   return parts.join('+');
 }
@@ -171,8 +173,17 @@ export function ShortcutSettings() {
               readOnly
               value={sc.accelerator}
               placeholder="단축키를 입력하세요."
+              title="Ctrl·Alt·Shift와 함께 누르거나 F1~F12 (Esc·Backspace로 지우기)"
               onKeyDown={(e) => {
+                const plain = !e.ctrlKey && !e.altKey && !e.metaKey;
+                // Tab·Shift+Tab은 다음 칸으로 이동 (키보드로도 빠져나갈 수 있게)
+                if (plain && e.key === 'Tab') return;
                 e.preventDefault();
+                // Esc·Backspace·Delete: 입력한 단축키 지우기
+                if (plain && !e.shiftKey && ['Escape', 'Backspace', 'Delete'].includes(e.key)) {
+                  e.stopPropagation();
+                  return update(shortcuts.map((x) => (x.id === sc.id ? { ...x, accelerator: '' } : x)));
+                }
                 const acc = toAccelerator(e.nativeEvent);
                 if (acc) update(shortcuts.map((x) => (x.id === sc.id ? { ...x, accelerator: acc } : x)));
               }}

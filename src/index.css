@@ -208,6 +208,10 @@ textarea,
 .playing-row.playing-row * {
   color: rgb(var(--text-on-brand));
 }
+/* 재생 중인 카드(좁은 화면)의 카드 자체 버튼에 마우스를 올려도 밝은 바탕이 되지 않게 (흰 글자가 안 보임) */
+.playing-row.playing-row button:not(.row-btn):hover {
+  background-color: rgb(var(--brand-hover));
+}
 /* 재생 중인 행의 행 버튼(재생·차단·벽지): 파란 바탕 위에서도 보이게 흰 버튼 + 진한 아이콘 */
 .playing-row.playing-row .row-btn {
   background-color: rgb(var(--surface));

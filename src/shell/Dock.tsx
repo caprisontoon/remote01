@@ -106,7 +106,8 @@ export function Dock() {
 
   // 크루 방송 중: 아이콘 아래 LIVE. 전체 후원이 꺼져 후원을 못 받는 동안은 주황 (위젯을 닫아도 상태가 보이게)
   const crewLabel = crewLiveSince ? `방송 중 ${mmss(now - crewLiveSince)}${usageMaster ? '' : ' · 후원 받기 중지됨'}` : null;
-  const labelOf = (id: WidgetId, title: string) => (id === 'vote' && voteLabel ? `${title} · ${voteLabel}` : id === 'crew' && crewLabel ? `${title} · ${crewLabel}` : title);
+  // 상태 글자는 따로 번역해서 붙인다 (합친 문구는 사전에 없어 한국어로 남는다)
+  const labelOf = (id: WidgetId, title: string) => (id === 'vote' && voteLabel ? `${title} · ${t(voteLabel)}` : id === 'crew' && crewLabel ? `${title} · ${t(crewLabel)}` : title);
 
   return (
     <>

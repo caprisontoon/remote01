@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { layoutStore } from '../state/app';
 import { uiStore } from '../state/ui';
 import { useStore } from '../state/store';
-import { normalize } from '../layout/grid';
+import { normalize, removeTile } from '../layout/grid';
 import { useT } from '../lib/i18n';
 import { Button, IconButton, Modal, fieldClass } from '../components/ui';
 import { uid } from '../api/mockData';
@@ -11,6 +11,14 @@ import { WIDGETS } from '../widgets/meta';
 import type { Tiles, WidgetId } from '../types';
 
 const countOf = (tiles: Tiles) => Object.keys(tiles).length;
+
+/** 프리셋 적용: 지금 독립창으로 떠 있는 위젯은 빼고 놓는다 (캔버스와 창에 같은 위젯이 겹쳐 생기지 않게) */
+function presetTiles(tiles: Tiles): Tiles {
+  const detached = uiStore.get().detached.map((d) => d.id);
+  let next = normalize(tiles);
+  for (const id of detached) if (next[id]) next = removeTile(next, id);
+  return normalize(next);
+}
 const names = (tiles: Tiles) => (Object.keys(tiles) as WidgetId[]).map((id) => WIDGETS[id].title).join(', ');
 
 /** 레이아웃 프리셋 (p12). 위젯 위치·크기를 저장했다가 불러온다. 사이드 모달, 바깥 클릭 시 닫힘. */
@@ -69,7 +77,7 @@ export function PresetsPanel() {
             <ul className="space-y-2">
               {presets.map((p) => (
                 <li key={p.id} className={`group rounded-card border bg-surface-raised p-3 flex items-center gap-2 ${p.id === activePresetId ? 'border-brand' : 'border-line'}`}>
-                  <button className="flex-1 min-w-0 text-left" onClick={() => { layoutStore.set({ tiles: normalize(p.tiles), activePresetId: p.id }); close(); }}>
+                  <button className="flex-1 min-w-0 text-left" onClick={() => { layoutStore.set({ tiles: presetTiles(p.tiles), activePresetId: p.id }); close(); }}>
                     <div className="font-semibold truncate">{p.name}</div>
                     <div className="text-caption text-text-secondary">위젯 {countOf(p.tiles)}개</div>
                   </button>

@@ -9,14 +9,19 @@ import { desktop } from '../platform';
 import type { Preset, Settings, Tiles } from '../types';
 import { DEFAULT_SETTINGS, type RemoteData } from './data';
 import { createStore } from './store';
+import { normalize } from '../layout/grid';
 
 export type Api = RemoteBackend & { updateSettings(patch: Partial<Settings>): void };
 
 type Msg =
   | { type: 'hello' }
-  | { type: 'state'; data: RemoteData; settings: Settings }
-  | { type: 'call'; id: number; method: BackendMethod | 'updateSettings'; args: unknown[] }
-  | { type: 'result'; id: number; value: unknown };
+  // from: 보낸 주 창(리더) — 웹에서 리모컨 탭을 둘 열면 리더가 둘이라, 다른 창은 처음 들은 리더 하나만 따른다
+  | { type: 'state'; data: RemoteData; settings: Settings; from?: string }
+  // 바뀐 항목만 (채팅처럼 자주 바뀌는 값 때문에 매번 전체를 보내면 다른 창이 통째로 다시 그려진다)
+  | { type: 'patch'; data: Partial<RemoteData>; settings?: Settings; from?: string }
+  // id는 창마다 다른 앞머리를 붙인다 (창마다 1부터 세면 다른 창의 결과를 자기 것으로 받는다)
+  | { type: 'call'; id: string; method: BackendMethod | 'updateSettings'; args: unknown[]; to?: string }
+  | { type: 'result'; id: string; value: unknown; error?: string };
 
 export const detachedWidgetId = (() => {
   if (typeof location === 'undefined') return null;
@@ -57,7 +62,9 @@ export interface LayoutState {
   presets: Preset[];
   activePresetId: string | null;
 }
-export const layoutStore = createStore<LayoutState>(load('toona.layout', { tiles: DEFAULT_TILES, presets: [], activePresetId: null }));
+// 저장된 배치가 손상됐으면(겹침·빈 곳) 불러올 때 고친다
+const savedLayout = load<LayoutState>('toona.layout', { tiles: DEFAULT_TILES, presets: [], activePresetId: null });
+export const layoutStore = createStore<LayoutState>({ ...savedLayout, tiles: normalize(savedLayout.tiles ?? DEFAULT_TILES) });
 if (role === 'leader') layoutStore.subscribe(() => save('toona.layout', layoutStore.get()));
 
 // ---------------------------------------------------------------- 창 간 메시지
@@ -92,51 +99,97 @@ if (role === 'leader') {
     }
   }
 
+  const leaderId = Math.random().toString(36).slice(2, 10);
   let queued = false;
-  const broadcast = () => {
+  let full = true;
+  let sentData: RemoteData | null = null;
+  let sentSettings: Settings | null = null;
+  const broadcast = (all = false) => {
+    if (all) full = true;
     if (queued) return;
     queued = true;
     queueMicrotask(() => {
       queued = false;
-      channel.post({ type: 'state', data: dataStore.get(), settings: settingsStore.get() } satisfies Msg);
+      const data = dataStore.get();
+      const settings = settingsStore.get();
+      if (full || !sentData) {
+        channel.post({ type: 'state', data, settings, from: leaderId } satisfies Msg);
+      } else {
+        const patch: Partial<RemoteData> = {};
+        let changed = false;
+        for (const k of Object.keys(data) as (keyof RemoteData)[]) {
+          if (data[k] !== sentData[k]) {
+            (patch as Record<string, unknown>)[k] = data[k];
+            changed = true;
+          }
+        }
+        const settingsChanged = settings !== sentSettings;
+        if (changed || settingsChanged) channel.post({ type: 'patch', data: patch, from: leaderId, ...(settingsChanged ? { settings } : {}) } satisfies Msg);
+      }
+      full = false;
+      sentData = data;
+      sentSettings = settings;
     });
   };
-  dataStore.subscribe(broadcast);
+  dataStore.subscribe(() => broadcast());
   settingsStore.subscribe(() => {
     save('toona.settings', settingsStore.get());
     broadcast();
   });
   channel.on(async (raw) => {
     const msg = raw as Msg;
-    if (msg.type === 'hello') broadcast();
-    if (msg.type === 'call') {
+    // 새 창이 열리면 전체를 한 번 보낸다
+    if (msg.type === 'hello') broadcast(true);
+    // 다른 리더에게 보낸 요청은 처리하지 않는다 (같은 요청이 두 번 실행되지 않게)
+    if (msg.type === 'call' && (!msg.to || msg.to === leaderId)) {
       const fn = (api as unknown as Record<string, (...a: unknown[]) => unknown>)[msg.method];
-      const value = fn ? await fn(...msg.args) : undefined;
-      channel.post({ type: 'result', id: msg.id, value } satisfies Msg);
+      // 실패해도 꼭 답한다 (답이 없으면 그 창의 요청이 영원히 기다린다)
+      try {
+        const value = fn ? await fn(...msg.args) : undefined;
+        channel.post({ type: 'result', id: msg.id, value } satisfies Msg);
+      } catch (e) {
+        channel.post({ type: 'result', id: msg.id, value: undefined, error: e instanceof Error ? e.message : String(e) } satisfies Msg);
+      }
     }
   });
   backend.boot(hasKeepLogin());
 } else {
   let callSeq = 1;
-  const waiting = new Map<number, (v: unknown) => void>();
+  const windowId = Math.random().toString(36).slice(2, 10);
+  const waiting = new Map<string, (v: unknown) => void>();
+  let leader: string | undefined;
+  let heardAt = 0;
   channel.on((raw) => {
     const msg = raw as Msg;
+    if ((msg.type === 'state' || msg.type === 'patch') && msg.from) {
+      // 따르던 리더가 10초 넘게 조용하면(닫힘) 전체 상태를 보낸 새 리더로 바꾼다
+      if (leader && msg.from !== leader && msg.type === 'state' && Date.now() - heardAt > 10_000) leader = undefined;
+      leader ??= msg.from;
+      if (msg.from !== leader) return;
+      heardAt = Date.now();
+    }
     if (msg.type === 'state') {
       dataStore.replace(msg.data);
       settingsStore.replace(msg.settings);
     }
-    if (msg.type === 'result') {
-      waiting.get(msg.id)?.(msg.value);
+    if (msg.type === 'patch') {
+      dataStore.set(msg.data);
+      if (msg.settings) settingsStore.replace(msg.settings);
+    }
+    // 다른 창의 결과는 무시 (id 앞머리가 이 창 것일 때만)
+    if (msg.type === 'result' && waiting.has(msg.id)) {
+      if (msg.error) console.warn(`리모컨 요청 실패: ${msg.error}`);
+      waiting.get(msg.id)!(msg.value);
       waiting.delete(msg.id);
     }
   });
   api = new Proxy({} as Api, {
     get: (_t, method: string) =>
       (...args: unknown[]) => {
-        const id = callSeq++;
+        const id = `${windowId}:${callSeq++}`;
         // onClick={api.method}처럼 쓰면 클릭 이벤트가 인자로 들어온다. 이벤트는 창 사이로 보낼 수 없어(복제 불가) 요청 전체가 실패하므로 뺀다
         const safe = args.map((a) => (isEventLike(a) ? undefined : a));
-        channel.post({ type: 'call', id, method: method as BackendMethod, args: safe } satisfies Msg);
+        channel.post({ type: 'call', id, method: method as BackendMethod, args: safe, to: leader } satisfies Msg);
         return new Promise((resolve) => waiting.set(id, resolve));
       },
   });

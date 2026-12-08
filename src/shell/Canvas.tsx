@@ -3,7 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { api, layoutStore } from '../state/app';
 import { uiStore } from '../state/ui';
 import { useStore } from '../state/store';
-import { insertAtEdge, moveToEdge, previewRect, removeTile, resizableEdges, swapTiles, type MinSize } from '../layout/grid';
+import { insertAtEdge, isValidLayout, moveToEdge, previewRect, removeTile, resizableEdges, swapTiles, type MinSize } from '../layout/grid';
 import { dockInto, organicResize } from '../layout/splitTree';
 import { desktop } from '../platform';
 import type { CanvasEdge, DockDirection, DropTarget, Rect, Tiles, WidgetId } from '../types';
@@ -58,7 +58,10 @@ export function Canvas({ bottomInset }: { bottomInset: number }) {
 
   const min: MinSize = useCallback(() => ({ w: WIDGET_MIN.width / size.w, h: WIDGET_MIN.height / size.h }), [size]);
 
-  const setTiles = (next: Tiles) => layoutStore.set({ tiles: next });
+  // 계산이 겹치거나 캔버스를 벗어난 배치를 만들면 적용·저장하지 않는다 (아주 작은 창 등 극단적인 경우 대비)
+  const setTiles = (next: Tiles) => {
+    if (isValidLayout(next)) layoutStore.set({ tiles: next });
+  };
 
   /** 드롭 적용. 최소 크기를 못 지키면 배치하지 않는다 (p18 최소 사이즈 보호). */
   const place = useCallback(
@@ -82,7 +85,13 @@ export function Canvas({ bottomInset }: { bottomInset: number }) {
   // ESC: 위젯 추가 취소
   useEffect(() => {
     if (!placing) return;
-    const h = (e: KeyboardEvent) => e.key === 'Escape' && uiStore.set({ placing: null });
+    // 끌던 중에 취소하면 끌기 상태도 함께 지운다 (추가 중인 위젯이 사라지며 포인터 캡처·pointerup을 잃기 때문)
+    const h = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      uiStore.set({ placing: null, dragging: false });
+      setDrag(null);
+      setDrop(null);
+    };
     window.addEventListener('keydown', h);
     return () => window.removeEventListener('keydown', h);
   }, [placing]);
@@ -142,13 +151,19 @@ export function Canvas({ bottomInset }: { bottomInset: number }) {
       setDrag({ id, source, x: ev.clientX - box.left, y: ev.clientY - box.top, ox: start.x - frame.left, oy: start.y - frame.top, w: frame.width, h: frame.height, outside });
       setDrop(outside ? null : readDrop(ev.clientX, ev.clientY));
     };
-    const up = (ev: PointerEvent) => {
+    const cleanup = () => {
       target.removeEventListener('pointermove', move);
       target.removeEventListener('pointerup', up);
-      target.removeEventListener('pointercancel', up);
+      target.removeEventListener('pointercancel', cancel);
+      target.removeEventListener('lostpointercapture', cancel);
       uiStore.set({ dragging: false });
       setDrag(null);
       setDrop(null);
+    };
+    // 터치 제스처 등으로 끌기가 끊기면 아무것도 바꾸지 않고 끝낸다 (끊긴 좌표로 분리·배치하지 않게)
+    const cancel = () => cleanup();
+    const up = (ev: PointerEvent) => {
+      cleanup();
       if (!active) return;
       const outside = ev.clientX < 0 || ev.clientY < 0 || ev.clientX > window.innerWidth || ev.clientY > window.innerHeight;
       // 설치형: 캔버스 밖으로 끌어내면 독립창으로 분리 (p19 드레그 아웃). 후원 리스트는 분리 불가.
@@ -181,7 +196,8 @@ export function Canvas({ bottomInset }: { bottomInset: number }) {
     };
     target.addEventListener('pointermove', move);
     target.addEventListener('pointerup', up);
-    target.addEventListener('pointercancel', up);
+    target.addEventListener('pointercancel', cancel);
+    target.addEventListener('lostpointercapture', cancel);
   };
 
   /**
@@ -205,9 +221,13 @@ export function Canvas({ bottomInset }: { bottomInset: number }) {
       setResizing(null);
       target.removeEventListener('pointermove', move);
       target.removeEventListener('pointerup', up);
+      target.removeEventListener('pointercancel', up);
+      target.removeEventListener('lostpointercapture', up);
     };
     target.addEventListener('pointermove', move);
     target.addEventListener('pointerup', up);
+    target.addEventListener('pointercancel', up);
+    target.addEventListener('lostpointercapture', up);
   };
 
   const showIndicators = !!drag || !!placing;
@@ -242,10 +262,10 @@ export function Canvas({ bottomInset }: { bottomInset: number }) {
               </WidgetFrame>
               {!drag && (
                 <>
-                  {edges.top && <div className="absolute -top-1 inset-x-2 h-2 cursor-ns-resize z-10" onPointerDown={(e) => startResize(e, id, 'top')} />}
-                  {edges.bottom && <div className="absolute -bottom-1 inset-x-2 h-2 cursor-ns-resize z-10" onPointerDown={(e) => startResize(e, id, 'bottom')} />}
-                  {edges.left && <div className="absolute -left-1 inset-y-2 w-2 cursor-ew-resize z-10" onPointerDown={(e) => startResize(e, id, 'left')} />}
-                  {edges.right && <div className="absolute -right-1 inset-y-2 w-2 cursor-ew-resize z-10" onPointerDown={(e) => startResize(e, id, 'right')} />}
+                  {edges.top && <div className="absolute -top-1 inset-x-2 h-2 cursor-ns-resize z-10 touch-none" onPointerDown={(e) => startResize(e, id, 'top')} />}
+                  {edges.bottom && <div className="absolute -bottom-1 inset-x-2 h-2 cursor-ns-resize z-10 touch-none" onPointerDown={(e) => startResize(e, id, 'bottom')} />}
+                  {edges.left && <div className="absolute -left-1 inset-y-2 w-2 cursor-ew-resize z-10 touch-none" onPointerDown={(e) => startResize(e, id, 'left')} />}
+                  {edges.right && <div className="absolute -right-1 inset-y-2 w-2 cursor-ew-resize z-10 touch-none" onPointerDown={(e) => startResize(e, id, 'right')} />}
                 </>
               )}
               {showIndicators && !isDragged && (

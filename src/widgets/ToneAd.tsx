@@ -2,7 +2,6 @@ import { HelpCircle, Play, SkipForward } from 'lucide-react';
 import { useState } from 'react';
 import { api } from '../state/app';
 import { useData, useSettings, useWidth } from '../lib/hooks';
-import type { ToneAd as Ad } from '../types';
 import { Badge, Button, Cash, Empty, Modal, Toggle, Tooltip } from '../components/ui';
 
 const mmss = (s: number) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
@@ -16,7 +15,9 @@ const stamp = (ms: number) => {
 export default function ToneAd() {
   const ads = useData((d) => d.ads);
   const autoPlay = useData((d) => d.adAutoPlay);
-  const [detail, setDetail] = useState<Ad | null>(null);
+  // 자세히 보기: 광고 id만 들고 있다가 최신 목록에서 찾는다 (열어 둔 사이 재생·삭제되면 버튼이 맞게 바뀌거나 닫힌다)
+  const [detailId, setDetail] = useState<string | null>(null);
+  const detail = detailId ? ads.find((a) => a.id === detailId) ?? null : null;
   const [open, setOpen] = useState<string | null>(null);
   const [ref, width] = useWidth<HTMLDivElement>();
   const scale = useSettings((s) => s.textScale) / 100;
@@ -75,7 +76,7 @@ export default function ToneAd() {
             </thead>
             <tbody>
               {sorted.map((a) => (
-                <tr key={a.id} onClick={() => setDetail(a)} className={`group h-[46px] cursor-pointer border-b border-line-subtle hover:bg-surface-sunken ${a.playedAt ? 'text-text-tertiary' : 'text-text-body'}`}>
+                <tr key={a.id} tabIndex={0} onClick={() => setDetail(a.id)} onKeyDown={(e) => e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), setDetail(a.id))} className={`group h-[46px] cursor-pointer border-b border-line-subtle hover:bg-surface-sunken ${a.playedAt ? 'text-text-tertiary' : 'text-text-body'}`}>
                   <td className={`pl-[14px] pr-2 truncate font-semibold ${a.playedAt ? '' : 'text-text'}`}>{a.advertiser}</td>
                   <td className={`px-2 text-right ${a.playedAt ? '' : 'text-text'}`}><Cash value={a.cash} /></td>
                   <td className="px-2">
@@ -89,8 +90,8 @@ export default function ToneAd() {
                       '완료'
                     ) : (
                       <>
-                        <span className="group-hover:hidden font-num text-text-tertiary">{mmss(a.durationSec)}</span>
-                        <span className="hidden group-hover:inline-flex gap-1">
+                        <span className="group-hover:hidden group-focus-within:hidden font-num text-text-tertiary">{mmss(a.durationSec)}</span>
+                        <span className="hidden group-hover:inline-flex group-focus-within:inline-flex gap-1">
                           <Tooltip label="재생"><button aria-label="재생" onClick={(e) => { e.stopPropagation(); api.playAd(a.id); }} className="w-7 h-7 rounded-control bg-brand text-text-on-brand hover:bg-brand-hover flex items-center justify-center"><Play size={12} /></button></Tooltip>
                           <Tooltip label="SKIP"><button aria-label="SKIP" onClick={(e) => { e.stopPropagation(); api.skipAd(a.id); }} className="w-7 h-7 rounded-control bg-surface-raised border border-line-strong text-text flex items-center justify-center"><SkipForward size={12} /></button></Tooltip>
                         </span>
