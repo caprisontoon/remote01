@@ -32,6 +32,9 @@ export interface DesktopBridge {
   window: {
     minimize(): void;
     toggleMaximize(): void;
+    /** 지금 창이 최대화됐는지, 바뀔 때 알림 (두 번 클릭·Windows 스냅 등 버튼 밖에서 바뀌어도 맞게) */
+    isMaximized?(): Promise<boolean>;
+    onMaximized?(cb: (maximized: boolean) => void): () => void;
     close(): void;
     setPinned(on: boolean): void;
   };

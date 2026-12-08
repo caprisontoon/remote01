@@ -7,6 +7,7 @@ import { net } from 'electron';
 import WebSocket from 'ws';
 import { chzzkToChat, parseIrc, twitchToChat } from '../src/chat/platforms';
 import type { ChatMsg } from '../src/chat/engine';
+import { dropSocket, sendRequest } from './netUtil';
 
 export type ChatStatus = { platform: 'twitch' | 'chzzk'; state: 'connecting' | 'open' | 'error'; message?: string };
 
@@ -15,33 +16,23 @@ const RETRY_MS = 10_000;
 const TWITCH_IRC = process.env.TOONA_TWITCH_IRC ?? 'wss://irc-ws.chat.twitch.tv:443';
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130 Safari/537.36';
 
-function getJson(url: string): Promise<Record<string, unknown> | null> {
-  return new Promise((resolve) => {
+/** 실패(끊김·시간 초과·JSON 아님)는 모두 null. 어떤 경우에도 10초 안에 끝난다 */
+async function getJson(url: string): Promise<Record<string, unknown> | null> {
+  try {
     const req = net.request({ url, method: 'GET' });
     req.setHeader('User-Agent', UA);
     req.setHeader('Accept', 'application/json');
-    const timer = setTimeout(() => req.abort(), 10_000);
-    req.on('response', (res) => {
-      const chunks: Buffer[] = [];
-      res.on('data', (c) => chunks.push(Buffer.from(c)));
-      res.on('end', () => {
-        clearTimeout(timer);
-        try {
-          resolve(JSON.parse(Buffer.concat(chunks).toString('utf-8')));
-        } catch {
-          resolve(null);
-        }
-      });
-    });
-    req.on('error', () => resolve(null));
-    req.on('abort', () => resolve(null));
-    req.end();
-  });
+    const res = await sendRequest(req, 10_000);
+    return JSON.parse(res.body.toString('utf-8'));
+  } catch {
+    return null;
+  }
 }
 
 export class ChatHub {
-  private sockets: WebSocket[] = [];
-  private timers: NodeJS.Timeout[] = [];
+  /** 지금 살아 있는 소켓·타이머만 담는다 (닫히거나 실행되면 뺀다. 다시 연결할 때마다 쌓이지 않게) */
+  private sockets = new Set<WebSocket>();
+  private timers = new Set<NodeJS.Timeout>();
   private generation = 0;
 
   constructor(
@@ -61,16 +52,22 @@ export class ChatHub {
     this.generation++;
     this.timers.forEach(clearTimeout);
     this.timers.forEach(clearInterval);
-    this.timers = [];
-    for (const s of this.sockets) {
-      s.removeAllListeners();
-      s.terminate();
-    }
-    this.sockets = [];
+    this.timers.clear();
+    // 연결 중인 소켓도 오류 없이 버린다
+    this.sockets.forEach(dropSocket);
+    this.sockets.clear();
+  }
+
+  private later(gen: number, ms: number, fn: () => void) {
+    const t = setTimeout(() => {
+      this.timers.delete(t);
+      if (gen === this.generation) fn();
+    }, ms);
+    this.timers.add(t);
   }
 
   private retry(gen: number, fn: () => void) {
-    this.timers.push(setTimeout(() => gen === this.generation && fn(), RETRY_MS));
+    this.later(gen, RETRY_MS, fn);
   }
 
   // ------------------------------------------------------------------ 트위치
@@ -79,7 +76,7 @@ export class ChatHub {
     const chan = channel.toLowerCase().replace(/^#/, '');
     this.onStatus({ platform: 'twitch', state: 'connecting' });
     const ws = new WebSocket(TWITCH_IRC);
-    this.sockets.push(ws);
+    this.sockets.add(ws);
     ws.on('open', () => {
       ws.send('CAP REQ :twitch.tv/tags twitch.tv/commands');
       ws.send('PASS SCHMOOPIIE');
@@ -100,6 +97,7 @@ export class ChatHub {
       }
     });
     ws.on('close', () => {
+      this.sockets.delete(ws);
       if (gen !== this.generation) return;
       this.onStatus({ platform: 'twitch', state: 'error', message: '트위치 채팅 연결이 끊겼습니다. 10초 뒤 다시 연결합니다.' });
       this.retry(gen, () => this.twitch(channel, gen));
@@ -116,7 +114,7 @@ export class ChatHub {
     if (gen !== this.generation) return;
     if (!cid) {
       this.onStatus({ platform: 'chzzk', state: 'error', message: '치지직 채팅 채널을 찾지 못했습니다 (방송 기록이 없거나 접속 불가). 1분 뒤 다시 시도합니다.' });
-      this.timers.push(setTimeout(() => gen === this.generation && void this.chzzk(channelId, gen), 60_000));
+      this.later(gen, 60_000, () => void this.chzzk(channelId, gen));
       return;
     }
     const tok = await getJson(`https://comm-api.game.naver.com/nng_main/v1/chats/access-token?channelId=${encodeURIComponent(cid)}&chatType=STREAMING`);
@@ -127,12 +125,12 @@ export class ChatHub {
       return this.retry(gen, () => void this.chzzk(channelId, gen));
     }
     const ws = new WebSocket(`wss://kr-ss${1 + (cid.charCodeAt(0) % 10)}.chat.naver.com/chat`, { headers: { 'User-Agent': UA, Origin: 'https://chzzk.naver.com' } });
-    this.sockets.push(ws);
+    this.sockets.add(ws);
     let ping: NodeJS.Timeout | undefined;
     ws.on('open', () => {
       ws.send(JSON.stringify({ ver: '2', cmd: 100, svcid: 'game', cid, bdy: { uid: null, devType: 2001, accTkn, auth: 'READ' }, tid: 1 }));
       ping = setInterval(() => ws.readyState === WebSocket.OPEN && ws.send(JSON.stringify({ ver: '2', cmd: 0 })), 20_000);
-      this.timers.push(ping);
+      this.timers.add(ping);
     });
     ws.on('message', (raw) => {
       let m: { cmd?: number; bdy?: unknown; retCode?: number; sid?: string };
@@ -152,6 +150,8 @@ export class ChatHub {
     });
     ws.on('close', () => {
       clearInterval(ping);
+      if (ping) this.timers.delete(ping);
+      this.sockets.delete(ws);
       if (gen !== this.generation) return;
       this.onStatus({ platform: 'chzzk', state: 'error', message: '치지직 채팅 연결이 끊겼습니다. 10초 뒤 다시 연결합니다.' });
       this.retry(gen, () => void this.chzzk(channelId, gen));

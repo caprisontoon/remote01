@@ -46,8 +46,7 @@ const friendly = (e: unknown) => {
   return m.slice(0, 200);
 };
 
-/** busy: 지금 업데이트를 설치하면 안 되는 이유가 있으면 그 문구 (없으면 null) */
-export function setupUpdater(busy: () => string | null = () => null) {
+export function setupUpdater() {
   // 받을지는 사용자가 정한다 (알림창·설정에서 [업데이트])
   autoUpdater.autoDownload = false;
   autoUpdater.autoInstallOnAppQuit = false;
@@ -67,11 +66,20 @@ export function setupUpdater(busy: () => string | null = () => null) {
   autoUpdater.on('update-downloaded', (info) => {
     send({ state: 'downloaded', version: info.version });
     // 다 받으면 바로 설치하고 다시 켠다 (조용히 설치, 설치 후 실행)
-    setTimeout(() => autoUpdater.quitAndInstall(true, true), 800);
+    setTimeout(() => {
+      try {
+        autoUpdater.quitAndInstall(true, true);
+      } catch (e) {
+        // 설치를 시작하지 못하면 '다 받음'에 멈춰 있지 않게 오류로 바꿔, [업데이트]로 다시 시도할 수 있게 한다
+        send({ state: 'error', message: `업데이트를 설치하지 못했어요: ${friendly(e)}` });
+      }
+    }, 800);
   });
   autoUpdater.on('error', (e) => {
     // 받는 중 오류는 알림창에, [지금 확인]의 오류는 설정에만, 자동 확인의 오류(오프라인 등)는 조용히 넘긴다
     if (status.state === 'downloading' || status.state === 'available') send({ state: 'error', message: friendly(e) });
+    // 설치(quitAndInstall) 실패는 '다 받음' 상태에서 온다. 그대로 두면 화면이 멈춰 있으므로 오류로 바꿔 다시 받기·설치를 할 수 있게 한다
+    else if (status.state === 'downloaded') send({ state: 'error', message: `업데이트를 설치하지 못했어요: ${friendly(e)}` });
     else if (manual || status.state === 'checking') send({ state: 'checkFailed', message: friendly(e) });
     manual = false;
   });
@@ -102,8 +110,6 @@ export function setupUpdater(busy: () => string | null = () => null) {
   });
   ipcMain.handle('update:download', async () => {
     if (!latest || (status.state !== 'available' && status.state !== 'error')) return;
-    const why = busy();
-    if (why) return send({ state: 'error', message: why });
     send({ state: 'downloading', version: latest, percent: 0 });
     try {
       await autoUpdater.downloadUpdate();
