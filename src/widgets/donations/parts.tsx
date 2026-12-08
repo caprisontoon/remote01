@@ -206,11 +206,19 @@ export function ResizableTh({ col, width, min: baseMin = 48, fill, handle = 'rig
     const startTable = table ? parseFloat(table.style.minWidth) || 0 : 0;
     // 왼쪽 손잡이(맨 끝 일시 칸): 왼쪽으로 끌면 넓어진다
     const next = (x: number) => Math.max(min, Math.round(startW + (handle === 'left' ? startX - x : x - startX)));
+    const scroller = table?.parentElement ?? null;
+    let lastTableW = table?.getBoundingClientRect().width ?? 0;
     const move = (ev: PointerEvent) => {
       const w = next(ev.clientX);
       th.style.width = `${w}px`;
       // 표 최소 폭도 같이 늘리고 줄여, 다른 칸이 밀려 줄어들지 않게
       if (table && startTable) table.style.minWidth = `${startTable + (w - startW)}px`;
+      // 왼쪽 손잡이(맨 끝 일시 칸): 표가 위젯보다 넓으면 늘어난 만큼 가로 스크롤도 옮겨, 선이 마우스를 따라오게 한다
+      if (handle === 'left' && table && scroller) {
+        const tw = table.getBoundingClientRect().width;
+        scroller.scrollLeft += tw - lastTableW;
+        lastTableW = tw;
+      }
     };
     const up = (ev: PointerEvent) => {
       document.removeEventListener('pointermove', move);
