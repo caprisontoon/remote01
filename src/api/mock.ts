@@ -191,8 +191,11 @@ export class MockBackend implements RemoteBackend {
       this.set((s) => ({ session: { ...s.session, updateProgress: p } }));
       if (p >= 100) {
         clearInterval(t);
-        setTimeout(() => this.setPhase(safeGet('toona.keepLogin') ? 'ready' : 'login'), 500);
-        if (safeGet('toona.keepLogin')) this.enter('통합 로그인');
+        setTimeout(() => {
+          // 업데이트 화면에서는 점검 확인을 건너뛰므로 화면을 먼저 바꾼 뒤 들어간다 (점검 중이면 점검 화면으로)
+          this.setPhase('login');
+          if (safeGet('toona.keepLogin')) this.enter('통합 로그인');
+        }, 500);
       }
     }, 250);
   }
@@ -367,8 +370,18 @@ export class MockBackend implements RemoteBackend {
     this.set((s) => ({ pending: [...s.pending, p] }));
   }
 
-  /** 리스트에 추가하고, 통합 알림창 재생 큐에 넣는다. 탭별 최근 100건만 유지 (p41 ③). */
+  /** 리스트에 추가하고, 통합 알림창 재생 큐에 넣는다. 탭별 최근 100건만 유지 (p41 ③). 이미 있는 id는 다시 넣지 않는다 */
   protected addToList(items: Donation[], queue: boolean) {
+    // 같은 후원이 웹소켓·HTTP 응답·결과 패킷으로 두 번 와도 한 줄만 둔다
+    const have = new Set(this.d.donations.map((d) => d.id));
+    const fresh: Donation[] = [];
+    for (const d of items) {
+      if (have.has(d.id)) continue;
+      have.add(d.id);
+      fresh.push(d);
+    }
+    if (!fresh.length) return;
+    items = fresh;
     const tab = tabOf(items[0].kind);
     this.set((s) => {
       const merged = [...items, ...s.donations];
@@ -391,21 +404,28 @@ export class MockBackend implements RemoteBackend {
     // 통합 알림창 재생 싱크 (p43): 한 번에 한 묶음씩 재생
     if (this.d.playingIds.length && now >= this.playingUntil) this.set({ playingIds: [] });
     if (!this.d.playingIds.length && this.playQueue.length && !this.d.paused.alert) {
-      const next = this.playQueue.shift()!.split(',');
-      const first = this.d.donations.find((d) => d.id === next[0]);
-      const paused = first?.kind === 'draw' ? this.d.paused.draw : first?.kind === 'drawing' ? this.d.paused.drawing : false;
-      if (paused) {
-        this.playQueue.unshift(next.join(','));
-      } else if (first) {
-        this.playingUntil = now + 6000;
-        this.set({ playingIds: next });
+      const find = (id: string) => this.d.donations.find((d) => d.id === id);
+      const paused = (d: Donation) => (d.kind === 'draw' ? this.d.paused.draw : d.kind === 'drawing' ? this.d.paused.drawing : false);
+      // 일시정지한 종류(뽑기·그림)는 줄에 남겨 두고, 그 뒤의 다른 알림부터 재생한다 (앞에서 막히지 않게)
+      const i = this.playQueue.findIndex((e) => {
+        const f = find(e.split(',')[0]);
+        return !f || !paused(f);
+      });
+      if (i >= 0) {
+        const next = this.playQueue.splice(i, 1)[0].split(',');
+        // 리스트에서 빠진 후원이면 재생하지 않고 버린다
+        if (find(next[0])) {
+          this.playingUntil = now + 6000;
+          this.set({ playingIds: next });
+        }
       }
     }
     this.expirePending(now);
     this.tickVote(now);
   }
 
-  private expirePending(now: number) {
+  /** 목업 대기 후원의 시간 초과 처리 (서버 모드는 서버가 끝내므로 ServerBackend가 막는다) */
+  protected expirePending(now: number) {
     const expired = this.d.pending.filter((p) => p.deadline <= now);
     if (!expired.length) return;
     const toList: Donation[] = [];
@@ -446,14 +466,12 @@ export class MockBackend implements RemoteBackend {
     this.toast(`다시 재생합니다: ${d.nickname} · ${contentText(d).slice(0, 20)}`);
   }
 
-  /** [재생 중으로 맞추기]: 투네이션 서버 연동 + 통합 알림창 주소가 있을 때만 (ServerBackend) */
-  async alignPlaying(_id: string) {
-    this.toast('투네이션 서버에 연결하고 통합 알림창 주소를 넣으면 쓸 수 있습니다.', 'error');
-  }
-
   block(donorId: string) {
     // 영상 상태 유지 OFF → 대기 중이던 영상 후원은 거절 처리되어 리스트로 (p14 ③)
     const rejected = readSettingsKeepVideo() ? [] : this.d.pending.filter((p) => p.kind === 'video' && p.donorId === donorId);
+    // 이미 재생 대기 줄에 들어간 그 후원자의 알림도 재생하지 않는다
+    const byId = new Map(this.d.donations.map((d) => [d.id, d]));
+    this.playQueue = this.playQueue.filter((e) => !e.split(',').some((id) => byId.get(id)?.donorId === donorId));
     this.set((s) => ({
       blockedDonors: s.blockedDonors.includes(donorId) ? s.blockedDonors : [...s.blockedDonors, donorId],
       pending: s.pending.filter((p) => !rejected.includes(p)),

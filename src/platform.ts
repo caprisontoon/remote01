@@ -101,7 +101,6 @@ export interface DesktopBridge {
     /** 재생 중인 후원 표시: 통합 알림창을 보이지 않게 열기 / 닫기 */
     alertboxStart?(url: string): Promise<void>;
     alertboxStop?(): Promise<void>;
-    alertboxAlign?(t: { at: number; codeEx?: number; name?: string; amount?: number }): Promise<{ ok: boolean; reason?: string }>;
     onEvent(cb: (ev: ServerEvent) => void): () => void;
   };
   setShortcuts(list: Shortcut[]): Promise<{ id: string; ok: boolean }[]>;

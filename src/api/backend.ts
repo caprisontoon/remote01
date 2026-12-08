@@ -51,8 +51,6 @@ export interface RemoteBackend {
 
   // 후원 리스트
   replay(donationId: string): void;
-  /** 방송 화면 알림창에서 실제 재생 중인 후원으로 재생 중 표시를 맞춘다 (통합 알림창 싱크) */
-  alignPlaying(donationId: string): Promise<void>;
   block(donorId: string): void;
   unblock(donorId: string): void;
   /** 후원 리스트 [벽지]: 벽지 창을 열고 그 후원을 카드로 보낸다 */
