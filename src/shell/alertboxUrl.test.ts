@@ -1,5 +1,6 @@
+// 통합 알림창 주소 입력 확인(LiveSettings.tsx의 alertboxUrlError) 테스트
 import { describe, expect, it } from 'vitest';
-import { alertboxUrlError } from './Settings';
+import { alertboxUrlError } from './LiveSettings';
 
 describe('통합 알림창 주소 확인', () => {
   const host = 'https://dev.toon.at';

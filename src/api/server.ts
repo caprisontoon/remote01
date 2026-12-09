@@ -2,6 +2,8 @@
 // 실제 서버가 생기면 리모컨은 이 값을 서버에서 받는다. 지금은 목업이라 같은 브라우저의 localStorage를
 // "서버"로 써서, 관리자 웹(/admin/)에서 바꾼 값이 같은 브라우저의 웹 리모컨에 바로 반영된다.
 // (설치형은 저장소가 따로라 실서버 연동 전까지 관리자 웹 설정을 받지 못한다.)
+// 쓰는 곳: 목업 백엔드(mock.ts — 점검·이용 정지 화면), 관리자 웹(adminMock.ts, src/admin/pages/*), 상태 화면(components/StatusScreens.tsx).
+// ※ 이름이 비슷한 serverBackend.ts·server/는 투네이션 서버 연동이고, 이 파일과는 관계없다.
 
 /** 리모컨 이용 환경 */
 export type Client = 'desktop' | 'web' | 'mobile';

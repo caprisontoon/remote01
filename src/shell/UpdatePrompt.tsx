@@ -1,3 +1,4 @@
+// 설치형 자동 업데이트 알림창. 업데이트 상태는 메인 프로세스(electron/updater.ts)가 desktop.updates로 알려 준다.
 import { Download } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { desktop, type UpdateStatus } from '../platform';

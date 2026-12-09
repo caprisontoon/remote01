@@ -1,16 +1,19 @@
+// 후원 리스트 > 뽑기 탭: 뽑기 후원 목록(미완료가 위), 여러 개 골라 완료 처리, 잔여 수량 팝오버, 뽑기 검색.
+// 목록은 dataStore.donations 중 뽑기, 검색은 api.searchDraws(최근 순 최대 1,000건).
 import { Box, ChevronDown, ChevronUp, Search, X } from 'lucide-react';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { api } from '../../state/app';
 import type { DrawSearchQuery } from '../../api/backend';
 import { relativeTime, sortDraws } from '../../lib/donation';
 import { useData, useNow } from '../../lib/hooks';
+import { ymd } from '../../lib/format';
 import { useT } from '../../lib/i18n';
 import type { Donation } from '../../types';
 import { Button, Cash, Confirm, Empty, Modal, Popover, Tooltip, fieldClass } from '../../components/ui';
 import { DrawStock } from '../DrawStock';
 import { ResizableTh, RowButtons, useTableMinWidth } from './parts';
 
-const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+/** 검색 기본값: 최근 한 달, 모든 뽑기, 검색어 없음 */
 const defaultQuery = (): DrawSearchQuery => {
   const to = new Date();
   const from = new Date();
@@ -54,6 +57,10 @@ export function DrawToolbar({ searching, onSearchChange, iconOnly }: { searching
   );
 }
 
+/**
+ * 뽑기 목록 (표 또는 카드). selectable이면 체크해서 [완료 처리]할 수 있다 — 검색 결과에서는 끈다.
+ * 완료 처리할 수 있는 것은 아직 완료하지 않은 항목뿐이다 (open_ = 미완료 목록).
+ */
 function DrawRows({ list, compact, selectable }: { list: Donation[]; compact: boolean; selectable: boolean }) {
   const t = useT();
   const now = useNow(15_000);
@@ -176,8 +183,8 @@ function DrawRows({ list, compact, selectable }: { list: Donation[]; compact: bo
               <td className="px-2.5 truncate" title={d.title}>{d.title}</td>
               <td className={`px-2.5 truncate font-semibold ${d.completed ? '' : 'text-text'}`} title={d.item} translate="no">{d.item}</td>
               <td className="pl-1.5 pr-[14px] text-right">
-                <div className="group-hover:hidden group-focus-within:hidden text-caption text-text-tertiary">{relativeTime(d.createdAt, now)}</div>
-                <div className="hidden group-hover:flex group-focus-within:flex justify-end"><RowButtons d={d} blocked={false} /></div>
+                <div className="group-hover:hidden group-focus-visible:hidden group-has-[:focus-visible]:hidden text-caption text-text-tertiary">{relativeTime(d.createdAt, now)}</div>
+                <div className="hidden group-hover:flex group-focus-visible:flex group-has-[:focus-visible]:flex justify-end"><RowButtons d={d} blocked={false} /></div>
               </td>
             </tr>
           ))}

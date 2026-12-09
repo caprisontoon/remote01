@@ -1,3 +1,5 @@
+// 투표 위젯: 투표가 없으면 만들기 화면(VoteSetup), 진행·정지·예약 중이면 진행 화면(VoteRunning).
+// 상태는 dataStore.vote, 동작은 api.startVote·pauseVote·setVoteTime 등.
 import { CalendarClock, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../state/app';
@@ -6,12 +8,7 @@ import { useT } from '../lib/i18n';
 import { VOTE_ITEM_MAX, VOTE_ITEM_TEXT_MAX, emptyVoteForm, validateVote, voteDurationSeconds, type VoteField } from '../lib/vote';
 import type { VoteForm } from '../types';
 import { Button, Confirm, Toggle, fieldClass } from '../components/ui';
-
-const fmt = (ms: number) => {
-  const d = new Date(ms);
-  const p = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
-};
+import { dateTime as fmt, pad2 } from '../lib/format';
 
 /** 투표 (p74~78) */
 export default function VoteWidget() {
@@ -20,6 +17,7 @@ export default function VoteWidget() {
   return <VoteRunning />;
 }
 
+/** 투표 만들기 (p74~78): 입력 칸을 채우고 [투표 시작]. 입력 확인은 lib/vote.ts, 틀린 칸으로 포커스를 옮긴다 */
 function VoteSetup() {
   const t = useT();
   const presets = useData((d) => d.votePresets);
@@ -267,9 +265,8 @@ function VoteRunning() {
   );
 }
 
-/** 남은 시간 시:분:초 (p78 1-1 '- 01:03:00') */
+/** 남은 시간 시:분:초 (p78 1-1 '- 01:03:00'). lib/format.ts의 mmss와 달리 1시간 미만이어도 시를 붙인다 */
 function hms(ms: number) {
   const s = Math.max(0, Math.ceil(ms / 1000));
-  const p = (n: number) => String(n).padStart(2, '0');
-  return `${p(Math.floor(s / 3600))}:${p(Math.floor(s / 60) % 60)}:${p(s % 60)}`;
+  return `${pad2(Math.floor(s / 3600))}:${pad2(Math.floor(s / 60) % 60)}:${pad2(s % 60)}`;
 }

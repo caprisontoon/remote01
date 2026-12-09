@@ -1,6 +1,8 @@
+// 후원 리스트 > 통합 알림·게임 탭. 넓으면 표(칸 넓이 조절), 좁으면 카드. 필터·정렬은 설정(settingsStore)을 따른다.
+// 재생 중인 후원(dataStore.playingIds)은 파란 행으로 강조하고, 화면 밖에 있으면 [재생 중인 후원] 버튼으로 바로 갈 수 있다.
 import { ArrowUp, ChevronDown, ChevronUp, ExternalLink } from 'lucide-react';
 import { EmoteText } from '../../components/EmoteText';
-import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { contentText, relativeTime, sortDonations, tabOf } from '../../lib/donation';
 import { useData, useNow, useSettings } from '../../lib/hooks';
 import { useT } from '../../lib/i18n';
@@ -12,6 +14,7 @@ import { KindDot, ResizableTh, RowButtons, ThumbPreview, useTableMinWidth } from
 /** 내용 칸이 후원자가 쓴 글 그대로인 후원 (번역하지 않는다) */
 const userText = (d: Donation) => d.kind === 'text' || d.kind === 'mini';
 
+/** 내용 칸에 마우스를 올렸을 때 띄우는 미리보기 (전체 글 또는 썸네일). x·y는 위젯 안 위치 */
 type Hover = { d: Donation; x: number; y: number; mode: 'text' | 'thumb' } | null;
 
 /** 통합 알림·게임 탭 리스트. 넓으면 표, 좁으면 카드(반응형 UI, p50~53). */
@@ -101,7 +104,7 @@ export function AlertList({ tab, compact, dense }: { tab: 'all' | 'game'; compac
                   <tr
                     key={d.id}
                     data-id={d.id}
-                    // 키보드로 행에 가면 행 버튼(재생·차단·벽지)이 나타나 Tab으로 누를 수 있다
+                    // 키보드(Tab)로 행에 가면 행 버튼(재생·차단·벽지)이 나타나 누를 수 있다. 마우스로 누른 뒤에는 남지 않게 focus-visible만 본다
                     tabIndex={0}
                     className={`group h-[46px] border-b border-line-subtle ${
                       isBlocked ? 'muted-row text-text-tertiary' : playing ? 'playing-row' : 'hover:bg-surface-sunken'
@@ -135,8 +138,8 @@ export function AlertList({ tab, compact, dense }: { tab: 'all' | 'game'; compac
                       </div>
                     </td>
                     <td className="pl-1.5 pr-[14px] text-right">
-                      <div className={`${isBlocked ? 'hidden' : 'group-hover:hidden group-focus-within:hidden'} text-caption text-text-tertiary`}>{relativeTime(d.createdAt, now)}</div>
-                      <div className={`${isBlocked ? 'flex' : 'hidden group-hover:flex group-focus-within:flex'} justify-end`}>
+                      <div className={`${isBlocked ? 'hidden' : 'group-hover:hidden group-focus-visible:hidden group-has-[:focus-visible]:hidden'} text-caption text-text-tertiary`}>{relativeTime(d.createdAt, now)}</div>
+                      <div className={`${isBlocked ? 'flex' : 'hidden group-hover:flex group-focus-visible:flex group-has-[:focus-visible]:flex'} justify-end`}>
                         <RowButtons d={d} blocked={isBlocked} />
                       </div>
                     </td>
@@ -207,12 +210,10 @@ function Card({ d, now, blocked, playing, open, onToggle }: { d: Donation; now: 
               </button>
             </div>
           )}
-          <Actions>{<RowButtons d={d} blocked={blocked} compact />}</Actions>
+          <div className="flex flex-wrap gap-1.5"><RowButtons d={d} blocked={blocked} compact /></div>
           {blocked && <p className="text-micro text-text-tertiary">{t('차단')}된 후원자입니다.</p>}
         </div>
       )}
     </li>
   );
 }
-
-const Actions = ({ children }: { children: ReactNode }) => <div className="flex flex-wrap gap-1.5">{children}</div>;

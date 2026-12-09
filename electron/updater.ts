@@ -1,7 +1,7 @@
 // 자동 업데이트: GitHub 릴리스(caprisontoon/remote01)의 latest.yml을 보고 새 버전이 있으면 화면에 알린다.
 // 사용자가 [업데이트]를 누르면 받아서 조용히 설치하고 다시 실행한다. 설치 파일·latest.yml은 .github/workflows/release.yml이 올린다.
 // 설치된 앱(app.isPackaged)에서만 확인한다. 개발 실행(npm run dev:desktop)에서는 확인하지 않는다.
-// 설정 > 업데이트: 지금 확인, 자동으로 확인(켤 때) 켜기/끄기.
+// 설정 > 업데이트: 지금 확인, 자동으로 확인(켤 때) 켜기/끄기. main.ts가 앱 준비 뒤 setupUpdater()를 한 번 부르고, IPC(update:*)는 여기서 등록한다.
 import { BrowserWindow, app, ipcMain } from 'electron';
 import { autoUpdater } from 'electron-updater';
 import fs from 'node:fs';

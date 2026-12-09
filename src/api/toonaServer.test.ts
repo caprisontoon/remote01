@@ -1,3 +1,4 @@
+// toonaServer.ts(1단계 서버 응답 변환·명령 매핑·재생 중인 알림 맞추기) 단위 테스트
 import { describe, expect, it } from 'vitest';
 import { initialData } from './mock';
 import {

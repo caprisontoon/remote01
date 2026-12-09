@@ -1,3 +1,4 @@
+// 투표 입력 규칙 (p78): 기본값, 투표 시간 계산, 필수 입력 확인. 투표 위젯과 테스트(vote.test.ts)가 쓴다.
 import type { VoteForm } from '../types';
 
 export type VoteField = 'name' | 'time' | 'price' | 'freeTickets' | 'items' | 'reserve';

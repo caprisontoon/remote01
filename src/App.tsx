@@ -1,9 +1,16 @@
-import { dataSource } from './lib/dataSource';
+// 리모컨 화면의 맨 위 컴포넌트. 어떤 창인지, 로그인 단계인지, 창 폭이 어떤지에 따라 그릴 화면을 고른다.
+//   벽지 관리창(#/wallpaper) → WallpaperWindow
+//   분리된 위젯 창(#/widget/<id>) → DetachedWidget
+//   로그인 전(스플래시·로그인·점검 등, session.phase) → shell/Entry.tsx의 진입 화면
+//   로그인 후 → 창 폭 768px 이하면 MobileApp, 넘으면 PcRemote(상단 바 + 캔버스 + Dock)
+// 상태는 state/app.ts(dataStore·settingsStore·layoutStore)와 state/ui.ts(uiStore)를 쓰고,
+// 설치형 전용 기능(독립창 목록·전역 단축키·실시간 후원 수신)은 platform.ts의 desktop 브리지로 연결한다.
 import { useEffect, useState } from 'react';
+import { dataSource } from './lib/dataSource';
 import { api, dataStore, detachedWidgetId, isWallpaperWindow, settingsStore } from './state/app';
 import { uiStore } from './state/ui';
 import { useStore } from './state/store';
-import { useData } from './lib/hooks';
+import { MOBILE_MAX_WIDTH, useData } from './lib/hooks';
 import { desktop } from './platform';
 import type { ShortcutAction, WidgetId } from './types';
 import { Toasts } from './components/ui';
@@ -21,8 +28,6 @@ import { UpdatePrompt } from './shell/UpdatePrompt';
 import { listenWebWindows } from './shell/webWindows';
 import { WIDGETS } from './widgets/meta';
 
-const MOBILE_MAX = 768;
-
 /** 테마(다크/라이트)와 텍스트 크기(100/125/150%, p14)를 html에 적용한다. 색은 CSS 변수, 글자는 rem이라 여기 하나로 바뀐다. */
 function useTheme() {
   const theme = useStore(settingsStore, (s) => s.theme);
@@ -37,9 +42,9 @@ function useTheme() {
 
 /** 가로가 768px 이하면 웹 모바일 화면(p88~). 설치형도 창을 좁히면 같은 화면으로 바뀐다 */
 function useIsMobile() {
-  const [mobile, setMobile] = useState(() => window.innerWidth <= MOBILE_MAX);
+  const [mobile, setMobile] = useState(() => window.innerWidth <= MOBILE_MAX_WIDTH);
   useEffect(() => {
-    const h = () => setMobile(window.innerWidth <= MOBILE_MAX);
+    const h = () => setMobile(window.innerWidth <= MOBILE_MAX_WIDTH);
     window.addEventListener('resize', h);
     return () => window.removeEventListener('resize', h);
   }, []);
@@ -86,6 +91,11 @@ export default function App() {
     if (desktop || detachedWidgetId || isWallpaperWindow) return;
     return listenWebWindows();
   }, []);
+
+  // 로그아웃·강제 로그아웃으로 진입 화면에 가면 열려 있던 설정·프리셋 창을 닫는다 (다시 로그인했을 때 저절로 다시 뜨지 않게)
+  useEffect(() => {
+    if (phase !== 'ready') uiStore.set({ settingsOpen: false, presetsOpen: false });
+  }, [phase]);
 
   // 저장된 알림창 키가 있으면 로그인 후 자동 연결
   useEffect(() => {

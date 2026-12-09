@@ -1,3 +1,6 @@
+// 모바일 웹 리모컨 화면 (p88~112). 창 폭이 768px 이하면 App.tsx가 PC 화면 대신 이 화면을 그린다 (설치형 창을 좁혀도 같다).
+// 캔버스 대신 후원 리스트가 전체 화면이고, 다른 위젯·설정은 아래쪽 버튼에서 시트·전체 화면 페이지로 연다.
+// 위젯 본문은 PC와 같은 컴포넌트(widgets/registry.tsx)를 위젯 틀 없이 그린다.
 import { ArrowLeft, ChevronRight, Command, Image, Pause, Settings, SkipForward, X } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { api } from '../state/app';
@@ -9,7 +12,8 @@ import { Badge, Confirm, IconButton } from '../components/ui';
 import { WidgetErrorBoundary } from '../components/ErrorBoundary';
 import { AlarmButton, WindowControls } from '../shell/TitleBar';
 import { Logo } from '../components/Brand';
-import { BasicSettings, InfoSettings, LiveSettings, ShortcutSettings, UpdateSettings } from '../shell/Settings';
+import { BasicSettings, InfoSettings, ShortcutSettings, UpdateSettings } from '../shell/Settings';
+import { LiveSettings } from '../shell/LiveSettings';
 import DonationList from '../widgets/donations/DonationList';
 import QuickControl from '../widgets/QuickControl';
 import { MOBILE_ORDER, WIDGETS } from '../widgets/meta';

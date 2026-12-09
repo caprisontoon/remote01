@@ -121,7 +121,7 @@ const parseJson = (v: unknown): Record<string, unknown> => {
 };
 
 /** 치지직 메시지 속 {:이름:}을 extras.emojis(이름 → 그림 주소)로 바꾼다 */
-export function chzzkFragments(text: string, emojis: Record<string, unknown>): Fragment[] {
+function chzzkFragments(text: string, emojis: Record<string, unknown>): Fragment[] {
   const out: Fragment[] = [];
   for (const part of text.split(/(\{:[^:{}]+:\})/g)) {
     if (!part) continue;

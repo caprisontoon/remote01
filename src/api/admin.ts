@@ -1,3 +1,6 @@
+// 관리자 웹(/admin/) ↔ 서버 연동 인터페이스 (AdminBackend)와 화면이 쓰는 모양(회원·접속 기록·릴리스 등).
+// 지금은 adminMock.ts(MockAdminBackend)가 구현한다. 쓰는 곳: src/admin/backend.ts, src/admin/pages/*.
+// 리모컨 쪽 백엔드(RemoteBackend, backend.ts)와는 따로다.
 import type { Client, Maintenance, MaintenanceInput, Sanction, SanctionReason } from './server';
 
 export interface Member {

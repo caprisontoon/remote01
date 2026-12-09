@@ -1,3 +1,6 @@
+// 후원 리스트 위젯(DonationList)의 탭들이 함께 쓰는 조각:
+// 종류 표시(KindDot·KindTag), 행 버튼(재생·차단·벽지), 썸네일 미리보기, 필터·정렬 버튼, 넓이를 끌어 바꾸는 표 머리글(ResizableTh).
+// 행 버튼은 api(state/app.ts)를 바로 부르고, 필터·정렬·칸 넓이는 settingsStore(이 기기에 저장)에 둔다.
 import { ArrowDownWideNarrow, Ban, Check, ExternalLink, ListFilter, Play, PlusSquare, Undo2, X } from 'lucide-react';
 import { useCallback, useState, type ReactNode } from 'react';
 import { api } from '../../state/app';
@@ -166,10 +169,12 @@ export function SortButton({ iconOnly }: { iconOnly?: boolean }) {
 }
 
 /** 남은 폭을 채우는 칸(내용·상품)의 최소 폭 — 다른 칸을 넓혀도 이보다 좁아지지 않고, 대신 표가 가로로 길어진다 */
-export const FILL_MIN = 160;
+const FILL_MIN = 160;
 
+/** 표 칸 하나의 넓이 규칙. col = 설정(columnWidths)에 저장하는 이름(예: 'all.nick'), fill = 남은 폭을 채우는 칸 */
 type ColSpec = { col: string; width?: number; min?: number; fill?: boolean };
 
+/** 칸의 지금 폭(px): 사용자가 끌어 정한 폭 → 없으면 기본 폭 → 없으면 최소 폭. 기본·최소 폭은 글자 크기에 비례 */
 function colWidth(widths: Record<string, number>, scale: number, c: ColSpec) {
   const min = Math.round((c.min ?? 48) * scale);
   if (c.fill) return Math.round(FILL_MIN * scale);
@@ -191,6 +196,11 @@ export function useTableMinWidth(cols: ColSpec[], fixedPx: number) {
  * 표 머리글 셀 넓이 조절 (v0.21 p38). 폭은 설정에 저장되어 다음 실행에도 유지된다.
  * - 머리글 줄에만 칸 사이 세로선을 보여 준다 (끌 수 있는 곳이라는 표시, 마우스를 올리면 파란색).
  * - 끌어서 넓히면 표 전체가 그만큼 넓어진다 (다른 칸은 그대로). fill 칸은 남은 폭을 채우므로 끌지 않는다.
+ *
+ * 끄는 동안에는 React 상태를 바꾸지 않고 <th>와 <table>의 style을 직접 고친다.
+ * 포인터가 움직일 때마다 설정(columnWidths)을 바꾸면 후원 목록 표 전체가 매번 다시 그려지고, 다른 창에도 설정이 매번 전송돼 끌기가 끊긴다.
+ * 그래서 화면만 바로 고치고, 손을 뗄 때(pointerup) 한 번만 설정에 저장한다 → React가 같은 값으로 다시 그리므로 화면이 맞아떨어진다.
+ * 끌기가 끊기면(pointercancel·캡처 잃음) 저장하지 않고 직접 고친 style을 원래대로 돌린다.
  */
 export function ResizableTh({ col, width, min: baseMin = 48, fill, handle = 'right', children, className = '' }: { col: string; width?: number; min?: number; fill?: boolean; handle?: 'right' | 'left'; children: ReactNode; className?: string }) {
   const widths = useSettings((s) => s.columnWidths);
@@ -228,7 +238,7 @@ export function ResizableTh({ col, width, min: baseMin = 48, fill, handle = 'rig
       handleEl.removeEventListener('pointermove', move);
       handleEl.removeEventListener('pointerup', up);
       handleEl.removeEventListener('pointercancel', cancel);
-      handleEl.removeEventListener('lostpointercapture', cancel);
+      handleEl.removeEventListener('lostpointercapture', lost);
     };
     const up = (ev: PointerEvent) => {
       stop();
@@ -240,11 +250,23 @@ export function ResizableTh({ col, width, min: baseMin = 48, fill, handle = 'rig
       th.style.width = origTh;
       if (table) table.style.minWidth = origTable;
     };
+    // 캡처가 풀려도 버튼이 눌려 있으면 다시 잡고 계속 (Windows에서 손잡이 밖으로 빠르게 끌 때 등)
+    const lost = (ev: PointerEvent) => {
+      if (ev.buttons & 1 && handleEl.isConnected) {
+        try {
+          handleEl.setPointerCapture(e.pointerId);
+          return;
+        } catch {
+          /* 다시 잡을 수 없으면 취소 */
+        }
+      }
+      cancel();
+    };
     handleEl.setPointerCapture(e.pointerId);
     handleEl.addEventListener('pointermove', move);
     handleEl.addEventListener('pointerup', up);
     handleEl.addEventListener('pointercancel', cancel);
-    handleEl.addEventListener('lostpointercapture', cancel);
+    handleEl.addEventListener('lostpointercapture', lost);
   };
   const w = fill ? undefined : colWidth(widths, scale, { col, width, min: baseMin });
   return (

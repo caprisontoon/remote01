@@ -1,3 +1,7 @@
+// 화면 곳곳에서 쓰는 작은 React 훅 모음.
+// - useData / useSettings: 공유 상태(state/app.ts의 dataStore·settingsStore)에서 필요한 값만 골라 구독한다.
+//   고른 값이 바뀔 때만 다시 그려지므로, 위젯은 쓰는 값만 골라 받는 것이 좋다 (state/store.ts의 useStore 참고).
+// - 크기·시각처럼 브라우저에서 계속 바뀌는 값을 따라가는 훅.
 import { useEffect, useRef, useState } from 'react';
 import { dataStore, settingsStore } from '../state/app';
 import type { RemoteData } from '../state/data';
@@ -6,6 +10,9 @@ import type { Settings } from '../types';
 
 export const useData = <S,>(selector: (d: RemoteData) => S) => useStore(dataStore, selector);
 export const useSettings = <S,>(selector: (s: Settings) => S) => useStore(settingsStore, selector);
+
+/** 창 너비가 이 값 이하면 모바일 화면(MobileApp)을 쓴다 (p88~). 웹 창 분리도 이 너비를 넘을 때만 된다 */
+export const MOBILE_MAX_WIDTH = 768;
 
 /** 1초마다 갱신되는 현재 시각 (남은 시간, 상대 시간 표기용). */
 export function useNow(intervalMs = 1000) {
@@ -17,7 +24,10 @@ export function useNow(intervalMs = 1000) {
   return now;
 }
 
-/** 위젯 컨테이너 폭. 폭에 따라 표 ↔ 카드(반응형 UI)로 바꾼다. */
+/**
+ * 위젯 컨테이너 폭. 폭에 따라 표 ↔ 카드(반응형 UI)로 바꾼다.
+ * useSize와 비슷하지만 너비만 본다 — 높이가 바뀔 때(캔버스에서 위젯을 위아래로 늘릴 때)는 다시 그리지 않는다.
+ */
 export function useWidth<T extends HTMLElement>() {
   const ref = useRef<T>(null);
   const [width, setWidth] = useState(0);
@@ -29,20 +39,6 @@ export function useWidth<T extends HTMLElement>() {
   }, []);
   return [ref, width] as const;
 }
-
-/** 창(뷰포트) 너비. 상단 바·Dock이 좁은 창에서 모양을 바꿀 때 쓴다. */
-export function useViewportWidth() {
-  const [w, setW] = useState(() => window.innerWidth);
-  useEffect(() => {
-    const h = () => setW(window.innerWidth);
-    window.addEventListener('resize', h);
-    return () => window.removeEventListener('resize', h);
-  }, []);
-  return w;
-}
-
-/** 이 너비보다 좁으면 상단 바·Dock·설정을 모바일처럼 촘촘한 모양으로 바꾼다 */
-export const NARROW_WIDTH = 560;
 
 /** 요소의 내부 크기(너비·높이)를 따라간다. 위젯이 자기 칸 크기에 맞춰 배치를 고를 때 쓴다. */
 export function useSize<T extends HTMLElement>() {
@@ -65,19 +61,9 @@ export function useOutsideClick<T extends HTMLElement>(onOutside: () => void, ac
     const h = (e: PointerEvent) => {
       if (ref.current && !ref.current.contains(e.target as Node)) onOutside();
     };
+    // capture 단계에서 받는다 — 안쪽 요소가 stopPropagation해도 바깥 클릭 판정은 빠지지 않게
     document.addEventListener('pointerdown', h, true);
     return () => document.removeEventListener('pointerdown', h, true);
   }, [onOutside, active]);
   return ref;
 }
-
-export const mmss = (ms: number) => {
-  // 서버가 마감 시간을 주지 않는 항목(예: 수락 전 퀘스트)은 시간을 표시하지 않는다
-  if (!Number.isFinite(ms)) return '--:--';
-  const s = Math.max(0, Math.ceil(ms / 1000));
-  const h = Math.floor(s / 3600);
-  const m = Math.floor((s % 3600) / 60);
-  const sec = s % 60;
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return h > 0 ? `${pad(h)}:${pad(m)}:${pad(sec)}` : `${pad(m)}:${pad(sec)}`;
-};

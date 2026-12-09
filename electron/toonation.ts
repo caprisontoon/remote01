@@ -1,13 +1,16 @@
-// 투네이션 실시간 후원 수신 (설치형 메인 프로세스).
-// 브라우저 CORS 제약이 없는 메인 프로세스에서 알림창 페이지를 읽고 웹소켓을 연다.
+// 알림창 URL로 실시간 후원 받기 (설치형 메인 프로세스, 목업 모드의 설정 > 투네이션 연동).
+// 로그인 없이 크리에이터의 통합 알림창 주소(키)만으로 운영 서버의 후원 알림을 받는다. 서버 로그인 연동(server/)과는 따로 동작한다.
+//  1. 알림창 페이지(https://toon.at/widget/alertbox/<키>)에서 "payload" 값을 읽는다
+//  2. wss://ws.toon.at/<payload>로 웹소켓을 연다 (12초마다 ping, 끊기면 10초 뒤 다시)
+// 브라우저 CORS 제약이 없는 메인 프로세스에서 한다. main.ts가 toonation:* IPC로 연결한다. 메시지 해석은 src/api/toonation.ts.
 import WebSocket from 'ws';
-import { ALERTBOX_URL, PING_INTERVAL_MS, RECONNECT_MS, TOONATION_WS, extractAlertboxKey, parsePayload, toDonation, type LiveStatus } from '../src/api/toonation';
+import { PING_INTERVAL_MS, RECONNECT_MS, extractAlertboxKey, parsePayload, toDonation, type LiveStatus } from '../src/api/toonation';
 import type { Donation } from '../src/types';
 import { dropSocket } from './netUtil';
+import { ALERTBOX_FEED } from './server/endpoints';
 
-// 테스트용 주소 바꾸기 (실서버 대신 로컬 가짜 서버로 검증할 때만 사용)
-const PAGE_BASE = process.env.TOONA_ALERTBOX_BASE ?? ALERTBOX_URL;
-const WS_BASE = process.env.TOONA_WS_BASE ?? TOONATION_WS;
+const PAGE_BASE = ALERTBOX_FEED.pageBase;
+const WS_BASE = ALERTBOX_FEED.socketBase;
 
 type OpenResult = { ok: true } | { ok: false; error: string };
 
@@ -18,7 +21,7 @@ export class ToonationFeed {
   private key: string | null = null;
   private received = 0;
   private stopped = true;
-  /** 연결 세대. 끊기·새 연결마다 올려, 페이지를 받는 동안 시작된 이전 시도가 소켓을 열지 못하게 한다 */
+  /** 연결 세대. 끊기·새 연결마다 올려, 페이지를 받는 동안 시작된 이전 시도가 소켓을 열지 못하게 한다 (server/realtime.ts 머리말 참고) */
   private gen = 0;
   /** 아직 열리지 않은 소켓의 연결 시도를 끝내는 함수 (끊으면 기다리던 connect도 끝난다) */
   private pendingDone: ((r: OpenResult) => void) | null = null;
@@ -94,7 +97,7 @@ export class ToonationFeed {
     }
 
     return new Promise((resolve) => {
-      const ws = new WebSocket(WS_BASE + payload, { headers: { Origin: 'https://toon.at' } });
+      const ws = new WebSocket(WS_BASE + payload, { headers: { Origin: ALERTBOX_FEED.origin } });
       this.ws = ws;
       let settled = false;
       const settle = (r: OpenResult) => {

@@ -1,3 +1,13 @@
+// 벽지 관리창 — 메인 창과 따로 뜨는 창(#/wallpaper, App.tsx가 이 화면을 고른다).
+// 벽지 = 후원 한 건을 카드로 만들어 방송 화면 위에 배치하는 기능. 이 창은 그 배치 편집기다.
+//
+// 데이터 흐름
+//   - 열 때: api.loadWallpaper()로 서버의 보드(디자인 conf + 배치된 카드 목록)를 받는다.
+//   - 후원 리스트에서 [벽지]를 누르면 dataStore.wallpaperInbox에 들어오고, 이 창이 받아 새 카드로 만든 뒤 받은 목록에서 뺀다.
+//   - 편집(이동·크기·이미지·복사·삭제)은 이 창의 상태(items)에만 하고, [저장]을 눌러야 api.saveWallpaper로 서버에 보낸다.
+//   - 크리에이터 페이지에서 디자인을 바꾸면 dataStore.wallpaperConf로 와서 바로 반영된다.
+// 카드 위치·크기는 서버 형식 그대로 화면에 대한 0~1 비율이고, 계산(이동·크기 조절·저장 요청 만들기)은 lib/wallpaper.ts에 있다.
+// 이 창은 기존 앱 디자인(어두운 배경·고정 색)을 그대로 옮겨서, 리모컨 디자인 토큰 대신 색을 직접 쓴다.
 import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Copy, ExternalLink, Eye, EyeOff, ImageIcon, RotateCcw, Save, Trash2, X } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { api } from '../state/app';
@@ -32,8 +42,10 @@ export function WallpaperWindow() {
   const [error, setError] = useState<string | null>(null);
   const [original, setOriginal] = useState<WallpaperItem[]>([]);
   const [items, setItems] = useState<WallpaperItem[]>([]);
+  /** 이번에 새로 만든 카드(서버에 아직 없는 것). 저장 때 '추가'로 따로 보낸다 */
   const [added, setAdded] = useState<Set<number>>(new Set());
-  // 저장 요청이 끝났을 때의 최신 값 (저장 중에 바뀐 것을 남기려고)
+  // 저장 요청이 끝났을 때의 최신 값 (저장 중에 바뀐 것을 남기려고).
+  // save()는 await 뒤에 실행이 이어지는데, 그 안의 items는 저장을 시작할 때 값에 묶여 있다. ref는 항상 지금 값을 본다.
   const itemsRef = useRef(items);
   itemsRef.current = items;
   const addedRef = useRef(added);
@@ -44,6 +56,7 @@ export function WallpaperWindow() {
   const [dialog, setDialog] = useState<'close' | 'reset' | null>(null);
   const [status, setStatus] = useState<{ text: string; error?: boolean } | null>(null);
   const [saving, setSaving] = useState(false);
+  /** 같은 카드를 같은 자리에서 몇 번 복사했는지 — 복사본을 조금씩 비켜 놓으려고 (copyPosition) */
   const copies = useRef(new Map<string, number>());
   const stageRef = useRef<HTMLDivElement>(null);
   const [stage, setStage] = useState({ w: 1, h: 1 });
@@ -200,7 +213,8 @@ export function WallpaperWindow() {
   };
   const requestClose = () => (dirty ? setDialog('close') : closeWindow());
 
-  // 단축키: Ctrl+S 저장, Delete 선택한 벽지 삭제
+  // 단축키: Ctrl+S 저장, Delete 선택한 벽지 삭제.
+  // 의존성 배열 없이 매번 다시 붙인다 — 처리기가 항상 지금의 dirty·focus·save를 보게 (오래된 값에 묶이지 않게)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
@@ -380,7 +394,12 @@ const HANDLE_POS: Record<Handle, string> = {
   w: 'left-0 top-1/2 cursor-ew-resize',
 };
 
-/** 벽지 카드: 끌어서 이동, 선택하면 8방향 손잡이로 크기 조절. 놓을 때 저장 대기 목록에 반영 */
+/**
+ * 벽지 카드: 끌어서 이동, 선택하면 8방향 손잡이로 크기 조절. 놓을 때 저장 대기 목록에 반영.
+ * 끄는 동안의 위치는 이 카드의 live 상태에만 두고, 손을 뗄 때 바뀌었으면 한 번만 onCommit으로 올린다
+ * (움직일 때마다 부모 목록을 바꾸면 모든 카드가 매번 다시 그려진다. 누르기만 하고 움직이지 않았으면 변경으로 치지 않는다).
+ * 포인터 캡처로 카드 밖으로 빠르게 끌어도 이 카드가 계속 움직임을 받는다.
+ */
 function Card({ item, z, conf, board, stage, focused, onFocus, onCommit }: { item: WallpaperItem; z: number; conf: WallpaperConf; board: WallpaperBoard; stage: { w: number; h: number }; focused: boolean; onFocus: () => void; onCommit: (b: Box) => void }) {
   const box0: Box = { x: item.position.x_coordinate, y: item.position.y_coordinate, w: item.size.width, h: item.size.height };
   const [live, setLive] = useState<Box | null>(null);
@@ -420,7 +439,18 @@ function Card({ item, z, conf, board, stage, focused, onFocus, onCommit }: { ite
       onPointerMove={move}
       onPointerUp={end}
       onPointerCancel={end}
-      onLostPointerCapture={end}
+      onLostPointerCapture={(e) => {
+        // 버튼이 아직 눌려 있으면 다시 잡고 계속 끈다 (Windows에서 빠르게 끌 때 캡처가 풀리기도 한다)
+        if (e.buttons & 1 && drag.current) {
+          try {
+            e.currentTarget.setPointerCapture(e.pointerId);
+            return;
+          } catch {
+            /* 다시 잡을 수 없으면 끝낸다 */
+          }
+        }
+        end();
+      }}
     >
       <CardFace item={item} conf={conf} board={board} w={W} h={H} />
       {focused &&

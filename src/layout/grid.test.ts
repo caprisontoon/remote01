@@ -1,3 +1,4 @@
+// 캔버스 그리드 엔진(layout/grid.ts) 테스트
 import { describe, expect, it } from 'vitest';
 import { insertAtEdge, isValidLayout, moveTile, moveToEdge, removeTile, resizableEdges, splitInto, swapTiles } from './grid';
 import type { Tiles } from '../types';

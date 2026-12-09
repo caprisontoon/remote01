@@ -3,6 +3,8 @@
 「리모컨 개편_상세기획 v0.21」(2026-06-22) 기준으로 만든 리모컨입니다.
 하나의 코드로 세 가지를 만듭니다.
 
+> **개발자는 [`docs/개발자-안내.md`](docs/개발자-안내.md)를 먼저 보세요.** 구조, 실서버에 붙이는 법(로그인 방식 포함), 기능 추가 방법, 테스트, 배포, 꼭 알아야 할 특이한 부분을 모았습니다.
+
 | 결과물 | 내용 | 실행 |
 |---|---|---|
 | **설치형 리모컨** (Electron) | 위젯 조립형 캔버스 + 위젯 독립창 분리/복귀, 자석, 압정, 전역 단축키 | `npm run dev:desktop` |
@@ -28,7 +30,8 @@
 npm install
 npm run dev            # 웹 리모컨 (http://localhost:3000)
 npm run dev:desktop    # 설치형 리모컨 (Vite + Electron)
-npm test               # 단위 테스트 (그리드 엔진, 노출 정책, 투표 검증, 자석)
+npm test               # 단위 테스트
+npm run e2e            # 실제 앱 시험 (가짜 투네이션 서버, e2e/README.md)
 npm run typecheck
 npm run dist:win       # Windows 설치 파일 (Windows에서 실행, 또는 CI 아티팩트)
 # 릴리스: package.json version을 올려 푸시하면 release.yml이 설치 파일을 만들어 GitHub 릴리스 v<version>에 올림
@@ -57,27 +60,25 @@ Windows 설치 파일(NSIS)은 Wine이 필요해 리눅스에서는 만들 수 �
 
 ## 구조
 
+자세한 구조와 데이터 흐름은 [`docs/개발자-안내.md`](docs/개발자-안내.md) 3절에 있습니다. 모든 소스 파일 맨 위에 역할 설명 주석이 있습니다.
+
 ```
-src/
-  types.ts              도메인 타입
-  lib/donation.ts       알림 노출 정책(p39), 시간 표기(p40), 정렬
-  lib/kindColors.ts     후원 종류 색 (hex는 이 파일에만)
-  lib/vote.ts           투표 필수 입력 검증(p78)
-  layout/grid.ts        위젯 그리드 엔진(p18~25): 분할·교환·엣지 삽입·최소 크기
-  layout/splitTree.ts   유기적 리사이즈 (Ground Control 방식: 연쇄 밀어내기·탄성·중첩 비율 유지)
-  api/backend.ts        서버 연동 인터페이스 (RemoteBackend)
-  api/mock.ts           목업 백엔드 + 시뮬레이터 (후원 유입, 통합 알림창 재생 싱크, 타이머)
-  state/app.ts          상태 연결 + 창 간 동기화 (메인 창 = leader, 독립창 = follower)
-  shell/                타이틀바·공지·알림, 캔버스, Dock, 프리셋, 설정, 진입 화면, 독립창
-  widgets/              위젯 11종
-  mobile/MobileApp.tsx  모바일 웹 리모컨
-  api/server.ts         관리자 웹 ↔ 리모컨 공용 규칙: 점검 일정·이용 정지 (목업은 localStorage가 서버 역할)
-  api/admin.ts          관리자 웹 서버 연동 인터페이스 (AdminBackend), api/adminMock.ts 목업
-  admin/                관리자 웹 화면 (진입: admin/index.html)
-electron/
-  main.ts               독립창 분리/복귀, 드레그 인 감지, 자석, 압정, 단축키, 창 상태 저장
-  magnet.ts             자석 스냅·붙은 창 묶음 계산
-  preload.ts            window.toona 브리지
+src/            화면 (React) — 웹·설치형 공용
+  api/          백엔드: backend.ts(인터페이스) · base.ts(공통) · mock.ts(목업) · serverBackend.ts + server/(실서버 기능별)
+  state/        상태 저장소와 창 간 동기화
+  shell/        타이틀바·Dock·캔버스·설정·로그인·벽지·독립창
+  widgets/      위젯 (meta.ts 정보 · registry.tsx 목록)
+  layout/       위젯 배치 엔진
+  lib/          공용 규칙 (후원 노출·투표·크루·다국어 등)
+  locales/      번역 사전 (en·ja·zh-TW·zh-CN)
+  mobile/       모바일 웹 리모컨
+  admin/        관리자 웹
+electron/       설치형 메인 프로세스
+  server/       투네이션 서버 통신 — endpoints.ts(서버 주소·로그인 방식 설정) · login/(방식별) · http · realtime · sessionStore
+  alertboxMirror.ts  재생 중인 후원 싱크용 숨은 알림창
+  main.ts · preload.ts · updater.ts · chat.ts · magnet.ts
+e2e/            가짜 투네이션 서버 + 실제 앱 시험 (npm run e2e)
+scripts/        빌드·개발 실행·번역 확인(i18n-extract.cjs)
 ```
 
 ## 기획서 대응
@@ -95,18 +96,12 @@ electron/
 | 채팅 위젯 (모니터링, 채팅 위젯 프로토타입에서 이식) | `widgets/Chat.tsx`, `chat/*` (`docs/chat/채팅위젯.md`) |
 | p88~112 모바일 웹 | `mobile/MobileApp.tsx` (+ 위젯 공용) |
 
-## 아직 목업인 부분 / 확인이 필요한 부분
+## 데이터 모드와 확인이 필요한 부분
 
-- **서버 연동 (일부)**: 설치형 리모컨은 **설정 > 투네이션 연동**에 통합 알림창 URL을 넣으면 실제 후원을 실시간으로 받습니다
-  (`electron/toonation.ts`, `src/api/toonation.ts`). 알림창 페이지의 payload로 `wss://ws.toon.at/<payload>`에 연결하고
-  12초마다 ping, 끊기면 10초 뒤 재연결, `code 101` = 후원. 프로토콜은 공개된 커뮤니티 구현 기준이며 공식 문서는 아닙니다.
-  - 아직 목업: 로그인, 일시정지·스킵·차단 등 **제어**, 대기 중인 후원, 투표·크루·투네애드, 뽑기·게임 탭. 제어 API가 확인되면 `RemoteBackend` 구현체로 붙입니다.
-  - 후원 메시지 `content` 필드 이름(name/amount/message/account 등)은 여러 후보를 받아들이도록 했고, 실제 메시지로 확정이 필요합니다. 연결 후 설정 화면의 **받은 원본 메시지 보기**로 확인할 수 있습니다.
-  - 로컬 검증: `TOONA_ALERTBOX_BASE`, `TOONA_WS_BASE` 환경 변수로 가짜 서버에 붙여 시험할 수 있습니다.
+- **목업**(기본): 가상 데이터로 화면과 동작을 확인합니다. 웹 리모컨은 항상 목업입니다.
+- **투네이션 서버**(설치형): 설정 > 투네이션 연동에서 전환하고 로그인하면 실제 후원 목록·제어·대기 중인 후원·투표·크루·뽑기·투네애드·벽지·공지·채팅이 서버와 동작합니다. 기본 서버는 개발 서버(dev.toon.at)이며, 실서버로 바꾸는 법은 개발자 안내 4절에 있습니다.
+- 실서비스 전에 확인할 것(아이디·비밀번호 로그인, SNS 로그인, 재생 중인 후원 싱크 방식, 릴리스·코드 서명 등)은 개발자 안내 11절에 모았습니다.
 - **기획서 미정 사항**
-  - 벽지: 정의가 없어 [벽지 등록]한 후원을 모아 보는 창으로 임시 구현 (`shell/Wallpaper.tsx`)
   - 위젯·리모컨 최소 크기: Ground Control 기준 (리모컨 750×600, 위젯은 그룹 크기의 10%·하한 80×40px, 독립창 150×150)
-  - 로그인 유지 기간, 앱 이름/로고: 임시 값
   - p34 점검 화면 설명이 업데이트 팝업 문구로 되어 있음 → [새로 고침] 버튼만 구현
   - p64 영상 후원 메모("자동 재생 ON일 때만 대기")는 p14·p72와 반대 → p14·p72 기준(자동 재생 **OFF**일 때 대기)으로 구현
-- **자동 업데이트**: 업데이트 화면 UI만 있고 실제 업데이트 서버 연동은 없습니다.

@@ -1,3 +1,5 @@
+// 위젯 정보: 이름·설명·Dock 아이콘·최소 크기·Dock/모바일 목록 순서.
+// 컴포넌트를 불러오지 않아 어디서든 가볍게 쓸 수 있다 (컴포넌트 연결은 registry.tsx).
 import {
   Box,
   Clapperboard,

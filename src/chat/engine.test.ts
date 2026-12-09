@@ -1,3 +1,4 @@
+// 채팅 위젯 엔진(chat/engine.ts) 테스트
 import { describe, expect, it } from 'vitest';
 import { clampChatSize, createChatMock, filteredReason, msgHtml, scopeOf, visible, type ChatMsg } from './engine';
 

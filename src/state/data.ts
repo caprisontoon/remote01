@@ -1,3 +1,6 @@
+// 공유 상태의 모양(타입)과 기본값.
+// RemoteData = 백엔드(목업 또는 투네이션 서버)가 채우는 데이터, Settings 기본값 = 처음 실행할 때의 설정.
+// 실제 스토어를 만들고 창 사이에 나누는 일은 state/app.ts가 한다. 여기에 항목을 더하면 api/mock.ts의 initialData()도 함께 채운다.
 import type { WallpaperConf, WallpaperEntry } from '../lib/wallpaper';
 import type { AlertboxStateInfo } from '../api/toonaServer';
 import type {

@@ -1,8 +1,8 @@
-import type { Donation, DonationKind } from '../types';
-
 // 벽지 (기존 설치형 리모컨의 '벽지 관리창'을 옮김. 분석: docs/server/벽지.md)
 // 벽지 = 후원 한 건을 카드로 만들어 방송 화면 위에 배치하는 기능. 리모컨은 배치 편집기이고,
 // 디자인(conf: 레이아웃·글꼴·색·이미지 목록)은 크리에이터 페이지(/streamer/widget_wallpaper)에서 정한다.
+// 이 파일은 서버 형식·이미지 주소·카드 이동/크기 계산·저장 요청 만들기 같은 순수 계산만 한다 (화면은 shell/Wallpaper.tsx, 테스트는 wallpaper.test.ts).
+import type { Donation, DonationKind } from '../types';
 
 /** 디자인 설정 (서버 conf). 리모컨은 읽기만 한다 */
 export interface WallpaperConf {
@@ -108,7 +108,7 @@ export const DEFAULT_WALLPAPER_CONF: WallpaperConf = {
 };
 
 /** 벽지에 넣을 수 있는 알림 종류 (기존 앱 Wallpaperable). 후원 캐시가 0보다 커야 한다 */
-export const WALLPAPERABLE = [100, 111, 112, 1200, 1301, 1302, 1303, 200, 300, 400, 500, 600, 601, 700, 701, 800, 900, 1100, 2000, 2201, 1400, 2200, 1600];
+const WALLPAPERABLE = [100, 111, 112, 1200, 1301, 1302, 1303, 200, 300, 400, 500, 600, 601, 700, 701, 800, 900, 1100, 2000, 2201, 1400, 2200, 1600];
 
 const ALERT_TYPE: Record<number, string> = {
   100: 'text',
@@ -131,12 +131,12 @@ const ALERT_TYPE: Record<number, string> = {
   1400: 'signature',
   1600: 'crew',
 };
-export const alertTypeOf = (code: number) => ALERT_TYPE[code] ?? 'text';
+const alertTypeOf = (code: number) => ALERT_TYPE[code] ?? 'text';
 
 export const canWallpaper = (code: number, cash: number) => WALLPAPERABLE.includes(code) && cash > 0;
 
 /** 후원 정보 (기존 앱 onAddWallpaper의 donation_information) */
-export function donationInfo(o: { code: number; alertType?: string; timeRaw: string | number; cash: number; name: string }): WallpaperDonationInfo {
+function donationInfo(o: { code: number; alertType?: string; timeRaw: string | number; cash: number; name: string }): WallpaperDonationInfo {
   const type = o.alertType ?? alertTypeOf(o.code);
   return {
     donation_log_time: type === 'quest' ? 0 : o.timeRaw,
@@ -165,8 +165,8 @@ export function entryImage(e: Pick<WallpaperEntry, 'extraImage' | 'signatureImag
   return own ?? custom;
 }
 
-export const NEW_POSITION = { x_coordinate: 0.375, y_coordinate: 0.375 };
-export const NEW_SIZE = { width: 0.2, height: 0.22 };
+const NEW_POSITION = { x_coordinate: 0.375, y_coordinate: 0.375 };
+const NEW_SIZE = { width: 0.2, height: 0.22 };
 
 /** 후원 → 새 카드 (가운데 근처, 너비 0.2 · 높이 0.22) */
 export function itemFromEntry(e: WallpaperEntry, conf: WallpaperConf | null, now = Date.now(), seq = 0): WallpaperItem {
@@ -255,7 +255,7 @@ export const sortByUpdate = (items: WallpaperItem[]) => [...items].sort((a, b) =
 
 /** 크기 최소값 (기존 앱): 너비 max(0.125, 136px), 높이 0.125 */
 export const minWidthRatio = (stageWidth: number) => Math.max(0.125, stageWidth > 0 ? 136 / stageWidth : 0.125);
-export const MIN_HEIGHT_RATIO = 0.125;
+const MIN_HEIGHT_RATIO = 0.125;
 
 export type Handle = 'n' | 's' | 'e' | 'w' | 'ne' | 'nw' | 'se' | 'sw';
 

@@ -1,14 +1,18 @@
+// 투네애드 위젯: 집행할 광고 목록과 재생·SKIP, 광고 자동 재생 켜기/끄기 (dataStore.ads·adAutoPlay).
+// 위젯이 넓으면 표, 좁으면(460px 미만, 텍스트 크기에 비례) 눌러서 펼치는 목록으로 보인다.
 import { HelpCircle, Play, SkipForward } from 'lucide-react';
 import { useState } from 'react';
 import { api } from '../state/app';
 import { useData, useSettings, useWidth } from '../lib/hooks';
 import { Badge, Button, Cash, Empty, Modal, Toggle, Tooltip } from '../components/ui';
+import { pad2 } from '../lib/format';
 
-const mmss = (s: number) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+/** 광고 길이(초) → 분:초. 광고는 1시간을 넘지 않아 시는 붙이지 않는다 */
+const mmss = (s: number) => `${pad2(Math.floor(s / 60))}:${pad2(s % 60)}`;
+/** 재생한 시각: 2026:01:13 9:05 (시는 두 자리로 채우지 않는다) */
 const stamp = (ms: number) => {
   const d = new Date(ms);
-  const p = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}:${p(d.getMonth() + 1)}:${p(d.getDate())} ${d.getHours()}:${p(d.getMinutes())}`;
+  return `${d.getFullYear()}:${pad2(d.getMonth() + 1)}:${pad2(d.getDate())} ${d.getHours()}:${pad2(d.getMinutes())}`;
 };
 
 /** 투네애드 (p81~84). 집행하지 않은 광고 수를 배지로, 집행 완료된 행은 회색으로. */
@@ -90,8 +94,8 @@ export default function ToneAd() {
                       '완료'
                     ) : (
                       <>
-                        <span className="group-hover:hidden group-focus-within:hidden font-num text-text-tertiary">{mmss(a.durationSec)}</span>
-                        <span className="hidden group-hover:inline-flex group-focus-within:inline-flex gap-1">
+                        <span className="group-hover:hidden group-focus-visible:hidden group-has-[:focus-visible]:hidden font-num text-text-tertiary">{mmss(a.durationSec)}</span>
+                        <span className="hidden group-hover:inline-flex group-focus-visible:inline-flex group-has-[:focus-visible]:inline-flex gap-1">
                           <Tooltip label="재생"><button aria-label="재생" onClick={(e) => { e.stopPropagation(); api.playAd(a.id); }} className="w-7 h-7 rounded-control bg-brand text-text-on-brand hover:bg-brand-hover flex items-center justify-center"><Play size={12} /></button></Tooltip>
                           <Tooltip label="SKIP"><button aria-label="SKIP" onClick={(e) => { e.stopPropagation(); api.skipAd(a.id); }} className="w-7 h-7 rounded-control bg-surface-raised border border-line-strong text-text flex items-center justify-center"><SkipForward size={12} /></button></Tooltip>
                         </span>

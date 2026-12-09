@@ -1,3 +1,4 @@
+// 후원 표시 규칙(lib/donation.ts) 테스트
 import { describe, expect, it } from 'vitest';
 import { contentText, relativeTime, rowActions, sortDraws, tabOf } from './donation';
 import type { Donation } from '../types';

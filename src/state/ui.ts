@@ -1,3 +1,5 @@
+// 창 하나 안에서만 쓰는 화면 상태 (uiStore). 저장하지 않고, 다른 창과 나누지도 않는다.
+// 공유·저장하는 상태(후원 목록·설정·배치)는 state/app.ts에 있다.
 import type { WidgetId } from '../types';
 import { createStore } from './store';
 

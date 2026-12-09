@@ -1,3 +1,4 @@
+// toonation.ts(기존 알림창 키 실시간 후원 수신) 단위 테스트
 import { describe, expect, it } from 'vitest';
 import { extractAlertboxKey, maskAccount, parsePayload, toDonation } from './toonation';
 

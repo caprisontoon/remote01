@@ -1,3 +1,5 @@
+// 분리된 위젯 창 (#/widget/<id>). 위젯 하나만 틀에 넣어 창 가득 그린다.
+// 이 창은 상태를 직접 갖지 않고 메인 창에서 받는다(state/app.ts의 follower) — 그래서 메인 창과 같은 데이터·테마가 보인다.
 import { useStore } from '../state/store';
 import { uiStore } from '../state/ui';
 import { useData } from '../lib/hooks';
@@ -44,16 +46,30 @@ export function DetachedWidget({ id }: { id: WidgetId }) {
       ended = true;
       el.removeEventListener('pointermove', move);
       el.removeEventListener('pointerup', up);
-      el.removeEventListener('pointercancel', cancel);
-      el.removeEventListener('lostpointercapture', cancel);
+      el.removeEventListener('pointercancel', lost);
+      el.removeEventListener('lostpointercapture', lost);
       desktop!.widgets.dragEnd(x, y);
     };
     const up = (ev: PointerEvent) => finish(ev.screenX, ev.screenY);
     const cancel = () => finish(last.x, last.y);
+    // Windows에서는 창이 마우스를 따라 움직이는 동안 포인터 캡처가 풀리기도 한다.
+    // 그때 끌기를 끝내 버리면 창이 자석 위치까지 따라오지 못하므로, 버튼이 아직 눌려 있으면 다시 잡고 계속한다
+    const lost = (ev: PointerEvent) => {
+      if (ev.buttons & 1) {
+        try {
+          el.setPointerCapture(e.pointerId);
+          return;
+        } catch {
+          /* 다시 잡을 수 없으면 끝낸다 */
+        }
+      }
+      cancel();
+    };
     el.addEventListener('pointermove', move);
     el.addEventListener('pointerup', up);
-    el.addEventListener('pointercancel', cancel);
-    el.addEventListener('lostpointercapture', cancel);
+    // 마우스로 끄는 중이면 '취소' 신호도 캡처가 풀린 것과 똑같이 다룬다 (버튼이 눌려 있으면 계속)
+    el.addEventListener('pointercancel', lost);
+    el.addEventListener('lostpointercapture', lost);
   };
 
   return (

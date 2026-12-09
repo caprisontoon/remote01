@@ -1,3 +1,4 @@
+// 투표 입력 규칙(lib/vote.ts) 테스트
 import { describe, expect, it } from 'vitest';
 import { emptyVoteForm, validateVote, voteDurationSeconds } from './vote';
 

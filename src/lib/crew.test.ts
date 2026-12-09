@@ -1,3 +1,4 @@
+// 크루 후원 규칙(lib/crew.ts) 테스트
 import { describe, expect, it } from 'vitest';
 import type { CrewMember, CrewState } from '../types';
 import {

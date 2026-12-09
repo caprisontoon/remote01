@@ -1,10 +1,14 @@
+// PC 리모컨 하단 Dock (p10): 압정(Dock 고정) · 벽지 창 열기 · 위젯 켜기/끄기 아이콘.
+// 위젯 아이콘을 누르면 캔버스에 있으면 닫고(layoutStore), 분리 창이면 창을 닫고, 없으면 "추가 중"(uiStore.placing)으로 띄운다.
+// 아이콘 아래 점·배지·작은 글자로 위젯 상태(대기 중인 후원 수, 투표 진행, 크루 방송 중, 퀵 제어 일시 정지)를 보여 준다.
 import { Image, Pin } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { api, layoutStore, settingsStore } from '../state/app';
 import { uiStore } from '../state/ui';
 import { useStore } from '../state/store';
 import { removeTile } from '../layout/grid';
-import { mmss, useData, useNow, useViewportWidth } from '../lib/hooks';
+import { mmss } from '../lib/format';
+import { useData, useNow } from '../lib/hooks';
 import { useT } from '../lib/i18n';
 import { desktop, openWallpaperWindow } from '../platform';
 import { closeWidgetWindow } from './webWindows';
@@ -58,8 +62,6 @@ export function Dock() {
   };
 
   const forcedHidden = !!placing || dragging;
-  // Dock 전체 폭(약 650px)보다 창이 좁으면 가로 스크롤. 이때 위로 뜨는 툴팁은 잘리므로 브라우저 기본 툴팁(title)을 쓴다
-  const scroll = useViewportWidth() < 680;
   const visible = !forcedHidden && (pinned || hovered);
 
   useEffect(() => {
@@ -120,16 +122,17 @@ export function Dock() {
         onMouseLeave={() => { over.current = false; scheduleHide(); }}
         className={`fixed left-1/2 -translate-x-1/2 bottom-2 z-dock max-w-[calc(100vw-16px)] transition-all duration-300 ${visible ? 'translate-y-0 opacity-100' : 'translate-y-[120%] opacity-0 pointer-events-none'}`}
       >
-        <div className={`flex items-center gap-1 p-[6px] rounded-widget bg-surface border border-line shadow-float ${scroll ? 'overflow-x-auto [scrollbar-width:none]' : ''}`}>
+        {/* Dock 전체 폭은 약 650px. 이 Dock은 창 폭이 768px을 넘을 때만(PC 화면) 보이므로 가로 스크롤 없이 한 줄로 다 들어간다 */}
+        <div className="flex items-center gap-1 p-[6px] rounded-widget bg-surface border border-line shadow-float">
           <Tooltip label={pinned ? 'Dock 고정 해제' : 'Dock 고정'}>
-            <button aria-label="Dock 압정" title={scroll ? (pinned ? 'Dock 고정 해제' : 'Dock 고정') : undefined} aria-pressed={pinned} onClick={() => api.updateSettings({ dockPinned: !pinned })} className={`relative shrink-0 w-[44px] h-[44px] rounded-dock-item flex items-center justify-center ${pinned ? DOCK_ON : DOCK_OFF}`}>
+            <button aria-label="Dock 압정" aria-pressed={pinned} onClick={() => api.updateSettings({ dockPinned: !pinned })} className={`relative shrink-0 w-[44px] h-[44px] rounded-dock-item flex items-center justify-center ${pinned ? DOCK_ON : DOCK_OFF}`}>
               {/* 켜짐 표시는 위젯과 같은 규칙 (DOCK_ON + 아래 live 점) */}
               <Pin size={18} className={pinned ? 'fill-current' : ''} />
               {pinned && <span className="absolute bottom-1 left-1/2 -translate-x-1/2 w-1 h-1 rounded-pill bg-live" />}
             </button>
           </Tooltip>
           <Tooltip label={t('벽지')}>
-            <button aria-label={t('벽지')} title={scroll ? t('벽지') : undefined} onClick={() => openWallpaperWindow()} className="shrink-0 w-[44px] h-[44px] rounded-dock-item flex items-center justify-center text-text-tertiary hover:text-text hover:bg-surface-raised">
+            <button aria-label={t('벽지')} onClick={() => openWallpaperWindow()} className="shrink-0 w-[44px] h-[44px] rounded-dock-item flex items-center justify-center text-text-tertiary hover:text-text hover:bg-surface-raised">
               <Image size={18} />
             </button>
           </Tooltip>
@@ -144,7 +147,6 @@ export function Dock() {
               <Tooltip key={id} label={labelOf(id, t(meta.title))}>
                 <button
                   aria-label={labelOf(id, t(meta.title))}
-                  title={scroll ? labelOf(id, t(meta.title)) : undefined}
                   aria-pressed={on}
                   disabled={!!placing && placing !== id}
                   onClick={() => toggle(id)}

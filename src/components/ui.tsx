@@ -1,3 +1,6 @@
+// 리모컨 화면 공통 부품: 모달·확인창·토스트·툴팁·팝오버·금액 표시 등.
+// 상태(dataStore·api)에 기대는 부품은 여기, 상태 없이 관리자 웹과 함께 쓰는 기본 컨트롤은 primitives.tsx에 있다.
+// 리모컨 코드는 이 파일 하나만 불러오면 되도록 primitives의 부품도 다시 내보낸다.
 import { X } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
@@ -72,7 +75,7 @@ export function Alert({ title, message, onClose }: { title: string; message: str
 }
 
 /** 5만 캐시 이상은 warning 색으로 강조 (토큰 문서 §2 amount) */
-export const BIG_CASH = 50_000;
+const BIG_CASH = 50_000;
 
 /** 금액: font-num 600, 5만 이상 warning */
 export function Cash({ value, className = '' }: { value: number; className?: string }) {

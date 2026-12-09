@@ -1,6 +1,7 @@
 // 메인 프로세스의 네트워크 공통 처리.
 //  - sendRequest: net.request 응답을 끝까지 모아 정확히 한 번만 끝낸다 (성공·실패·시간 초과·중간 끊김)
 //  - dropSocket: 웹소켓을 조용히 버린다 (연결 중인 소켓을 끊어도 처리 안 된 오류가 나지 않게)
+// 서버 요청(server/http.ts)·실시간(server/realtime.ts)·채팅(chat.ts)·알림창 후원(toonation.ts)이 함께 쓴다.
 import type WebSocket from 'ws';
 
 /** net.request의 ClientRequest 중 여기서 쓰는 부분 (테스트에서 가짜 객체로 바꿀 수 있게) */

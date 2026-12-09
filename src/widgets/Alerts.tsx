@@ -1,3 +1,4 @@
+// 후원 알림 위젯: 후원 종류별로 통합 알림창에 알림을 띄울지 켜고 끈다 (dataStore.alerts, api.setAlert).
 import { api } from '../state/app';
 import { useData } from '../lib/hooks';
 import type { AlertKey } from '../types';

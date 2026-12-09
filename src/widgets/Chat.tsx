@@ -1,3 +1,5 @@
+// 채팅 위젯: 방송 채팅을 모니터링용으로 보여 준다 (dataStore.chat). 채팅 한 줄 HTML·표시 규칙은 chat/engine.ts.
+// 채팅이 자주 들어와도 가볍도록 React가 목록을 그리지 않고, 새 줄만 DOM에 직접 덧붙인다 (아래 useLayoutEffect).
 import { Minus, Plus, RotateCcw } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { api } from '../state/app';

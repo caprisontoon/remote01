@@ -1,3 +1,4 @@
+// 번역 규칙(lib/i18n.ts의 translate) 테스트
 import { describe, expect, it } from 'vitest';
 import { translate } from './i18n';
 import en from '../locales/en';
@@ -38,5 +39,13 @@ describe('자리 표시 패턴이 일반 문장을 잘못 바꾸지 않는다', 
   });
   it('줄바꿈을 지킨다', () => {
     expect(translate('후원 리스트\n후원 리스트', 'en')).toBe(`${en['후원 리스트']}\n${en['후원 리스트']}`);
+  });
+});
+
+describe('앱이 붙이는 결과 글자', () => {
+  it('퀘스트·플레이 결과(– 성공·오답)는 제목이 한글이어도 번역', () => {
+    expect(translate('5연킬 달성하기 – 성공', 'en')).toBe('5연킬 달성하기 – Success');
+    // 기본 제목 '객관식'은 사전에 있어 함께 번역된다
+    expect(translate('객관식 – 오답', 'en')).toBe(`${en['객관식']} – Wrong`);
   });
 });

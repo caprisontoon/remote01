@@ -1,5 +1,6 @@
+// 주소 안전 규칙(urlRules.ts) 시험: 서버 주소·웹소켓 주소·범용 요청 경로가 허용 범위를 벗어나지 않는지.
 import { describe, expect, it } from 'vitest';
-import { isAllowedCallUrl, isAllowedSocketBase, normalizeHost } from './toonaServer';
+import { isAllowedCallUrl, isAllowedSocketBase, normalizeHost } from './urlRules';
 
 describe('normalizeHost', () => {
   it('keeps https hosts', () => {

@@ -1,16 +1,18 @@
-// 투네이션 서버(개발 서버 dev.toon.at 등) 연동: 응답 → 리모컨 상태 변환과 명령 매핑.
+// 투네이션 서버(개발 서버 dev.toon.at 등) 연동 1단계: 응답 → 리모컨 상태 변환과 명령 매핑 (순수 함수, 테스트 가능).
 // 기존 설치형 리모컨(toonation-controller 1.66.0)을 분석해 확인한 규칙을 그대로 옮겼다 (docs/analysis/기존-설치형-리모컨-분석.md).
-// 통신 자체는 설치형 메인 프로세스(electron/toonaServer.ts)가 하고, 여기는 순수 함수만 둔다 (테스트 가능).
+// 통신 자체는 설치형 메인 프로세스(electron/server/)가 하고, 여기는 순수 함수와 주고받는 모양(타입)만 둔다.
+// 쓰는 곳: 서버 백엔드(serverBackend.ts, server/*.ts), 설치형 메인 프로세스(electron/server/), 로그인·설정 화면.
+// 차례: 경로 → 값 변환 → 후원(알림 목록·웹소켓) → 리모컨 설정(받기·remote 패킷) → 접속·로그인 세션 → 메인 프로세스와 주고받는 모양 → 공지·배너 → 재생 중인 알림 맞추기
+// 2단계 위젯(대기 후원·투표·크루·뽑기·투네애드·게임)의 변환은 serverWidgets.ts에 있다.
 import type { AlertKey, Donation, DonationKind, QuickKind, ServerRef, UsageKey, VolumeKey } from '../types';
 import { maskAccount } from './toonation';
+import { num, str } from './parse';
 
-export const DEFAULT_SERVER_HOST = 'https://dev.toon.at';
-
-/** API 경로 (기존 앱 renderer의 엔드포인트 표). {hash} = 로그인 세션의 알림창 해시 */
+/**
+ * API 경로 (기존 앱 renderer의 엔드포인트 표). {hash} = 로그인 세션의 알림창 해시.
+ * 서버 주소(호스트)와 로그인 경로는 설치형 쪽 electron/server/endpoints.ts에 모여 있다.
+ */
 export const PATHS = {
-  loginPage: '/streamer/login',
-  loginSession: '/service/login/session',
-  controllerPage: '/widget/controller/{hash}',
   alertList: '/service/alertlist/{hash}',
   blockList: '/service/blocklist/{hash}',
   notice: '/service/notice',
@@ -95,13 +97,8 @@ export function replayDonateTime(raw: unknown): string | undefined {
   return /"donate_time"\s*:\s*"?(\d+)/.exec(replayText(raw))?.[1];
 }
 
-const num = (v: unknown, fallback = 0) => {
-  const n = typeof v === 'number' ? v : typeof v === 'string' ? Number(v.replace(/,/g, '')) : NaN;
-  return Number.isFinite(n) ? n : fallback;
-};
-const str = (v: unknown) => (typeof v === 'string' ? v : typeof v === 'number' ? String(v) : undefined);
 
-// ------------------------------------------------------------------ 후원 종류
+// ------------------------------------------------------------------ 후원 (종류 · 알림 목록 · 웹소켓 알림 → 리스트 행)
 
 /** 후원 종류 code_ex (기존 앱 LU 표) → 리모컨 종류 */
 const CODE_EX_KIND: Record<number, DonationKind> = {
@@ -140,8 +137,6 @@ export function replayTypeOf(replay: Record<string, unknown> | null): 1 | 2 | nu
   }
   return REPLAY_TYPE2_CODE.includes(num(replay.code, NaN)) ? 2 : 1;
 }
-
-export type { ServerRef };
 
 function videoExtra(replay: Record<string, unknown> | null, content?: Record<string, unknown>): Partial<Donation> {
   const v = (replay?.video_info ?? content?.video_info) as Record<string, unknown> | undefined;
@@ -441,6 +436,8 @@ export function remotePacketToState(code: number, value: unknown, cur: ControlSt
   }
 }
 
+// ------------------------------------------------------------------ 접속 · 로그인 세션 (설치형 메인 프로세스와 로그인 화면이 쓴다)
+
 /** 웹소켓 종료 코드 */
 export const CLOSE_REASON: Record<number, string> = {
   4001: '다른 곳에서 로그아웃되었습니다.',
@@ -468,7 +465,7 @@ export interface ServerSession {
   linktag?: string;
   jwt?: string;
   /** apikey: 2.6.x까지의 API 키 로그인 (이전에 저장된 세션 호환용) */
-  method: 'web' | 'apikey' | 'controller';
+  method: 'web' | 'apikey' | 'controller' | 'password';
   /** 연결된 방송 채널 (채팅 연결에 쓴다): 트위치 로그인 이름, 치지직 채널 ID, 유튜브 채널 ID */
   channels?: { twitch?: string; chzzk?: string; youtube?: string };
 }
@@ -540,50 +537,6 @@ export interface AlertboxPlayingInfo {
 }
 export type AlertboxStateInfo = { state: 'off' } | { state: 'loading' } | { state: 'ready' } | { state: 'error'; message: string };
 
-/** 시각 키 비교: 18자리 틱은 JSON 숫자로 읽히면 끝자리가 바뀌므로, 둘 다 숫자면 같은 double인지 본다 */
-export function sameTimeKey(a: string, b: string): boolean {
-  if (!a || !b) return false;
-  if (a === b) return true;
-  return /^\d{12,}$/.test(a) && /^\d{12,}$/.test(b) && Number(a) === Number(b);
-}
-
-/** 통합 알림창이 재생 중인 알림 → 시각 키가 같은 후원 id (패킷에 시각이 있을 때만) */
-export function playingDonationId(p: AlertboxPlayingInfo, donations: { id: string; server?: { time: string } }[]): string | null {
-  const keys = [p.donateTime, replayDonateTime(p.replayData) ?? '', p.time].filter(Boolean);
-  for (const k of keys) {
-    const d = donations.find((x) => x.server?.time && sameTimeKey(x.server.time, k));
-    if (d) return d.id;
-  }
-  return null;
-}
-
-type QueueDonation = { id: string; nickname?: string; cash?: number; server?: { code?: number; rawName?: string } };
-
-/** 알림창이 재생하는 알림과 같은 후원인지: 알림 종류(code_ex, 없으면 code)·후원자·금액 */
-export function sameAlert(d: QueueDonation, p: AlertboxPlayingInfo): boolean {
-  if (!d.server) return false;
-  // 플랫폼 알림은 code_ex 없이 code만 온다 (후원의 server.code도 같은 규칙: code_ex || code). 같은 이름의 팔로우·비트가 섞이지 않게 비교한다
-  const kind = p.codeEx || p.code;
-  if (kind && d.server.code && d.server.code !== kind) return false;
-  if (p.amount && d.cash !== p.amount) return false;
-  return !p.name || d.server.rawName === p.name || d.nickname === p.name;
-}
-
-/**
- * 받은 순서로 맞추기: 실제 알림창이 받는 패킷에는 시각 등 후원을 구분할 값이 없다(2026-12-07 연동 기록:
- * 패킷 항목 code·code_ex·intercept·content·tryCount·confVersionOnQueue). 알림창과 리모컨은 같은 패킷을 같은 순서로 받고
- * 알림창은 받은 순서대로 재생하므로, 리모컨이 알림창을 연 뒤 실시간으로 받은 후원 줄(queue)에서 앞에서부터 같은 알림인 첫 후원을 고른다.
- * 그 앞의 후원은 알림창이 건너뛴 것(꺼 둔 알림 등)으로 보고 줄에서 뺀다. 못 찾으면 줄은 그대로 두고 null.
- */
-export function matchFromQueue(queue: string[], donations: QueueDonation[], p: AlertboxPlayingInfo): { id: string | null; queue: string[] } {
-  const byId = new Map(donations.map((d) => [d.id, d]));
-  const i = queue.findIndex((id) => {
-    const d = byId.get(id);
-    return !!d && sameAlert(d, p);
-  });
-  return i < 0 ? { id: null, queue } : { id: queue[i], queue: queue.slice(i + 1) };
-}
-
 export type ServerEvent =
   | { type: 'chat'; msg: import('../chat/engine').ChatMsg }
   | { type: 'chatStatus'; status: { platform: 'twitch' | 'chzzk'; state: 'connecting' | 'open' | 'error'; message?: string } }
@@ -642,7 +595,6 @@ export interface ServerCall {
 
 export type LoginResult = { ok: true } | { ok: false; error: string };
 
-
 // ------------------------------------------------------------------ 공지 (GET /service/notice, 기존 앱 RequestNotice)
 
 export interface ServerNotice {
@@ -698,6 +650,52 @@ export function bannersFrom(body: unknown): { image: string; url: string }[] {
     .filter((x): x is Record<string, unknown> => !!x && typeof x === 'object')
     .map((x) => ({ image: str(x.image_path) ?? '', url: str(x.banner_link) ?? '' }))
     .filter((x) => x.image);
+}
+
+// ------------------------------------------------------------------ 재생 중인 알림 맞추기 (통합 알림창 → 후원 리스트 강조, server/playing.ts가 쓴다)
+
+/** 시각 키 비교: 18자리 틱은 JSON 숫자로 읽히면 끝자리가 바뀌므로, 둘 다 숫자면 같은 double인지 본다 */
+export function sameTimeKey(a: string, b: string): boolean {
+  if (!a || !b) return false;
+  if (a === b) return true;
+  return /^\d{12,}$/.test(a) && /^\d{12,}$/.test(b) && Number(a) === Number(b);
+}
+
+/** 통합 알림창이 재생 중인 알림 → 시각 키가 같은 후원 id (패킷에 시각이 있을 때만) */
+export function playingDonationId(p: AlertboxPlayingInfo, donations: { id: string; server?: { time: string } }[]): string | null {
+  const keys = [p.donateTime, replayDonateTime(p.replayData) ?? '', p.time].filter(Boolean);
+  for (const k of keys) {
+    const d = donations.find((x) => x.server?.time && sameTimeKey(x.server.time, k));
+    if (d) return d.id;
+  }
+  return null;
+}
+
+type QueueDonation = { id: string; nickname?: string; cash?: number; server?: { code?: number; rawName?: string } };
+
+/** 알림창이 재생하는 알림과 같은 후원인지: 알림 종류(code_ex, 없으면 code)·후원자·금액 */
+export function sameAlert(d: QueueDonation, p: AlertboxPlayingInfo): boolean {
+  if (!d.server) return false;
+  // 플랫폼 알림은 code_ex 없이 code만 온다 (후원의 server.code도 같은 규칙: code_ex || code). 같은 이름의 팔로우·비트가 섞이지 않게 비교한다
+  const kind = p.codeEx || p.code;
+  if (kind && d.server.code && d.server.code !== kind) return false;
+  if (p.amount && d.cash !== p.amount) return false;
+  return !p.name || d.server.rawName === p.name || d.nickname === p.name;
+}
+
+/**
+ * 받은 순서로 맞추기: 실제 알림창이 받는 패킷에는 시각 등 후원을 구분할 값이 없다(2026-12-07 연동 기록:
+ * 패킷 항목 code·code_ex·intercept·content·tryCount·confVersionOnQueue). 알림창과 리모컨은 같은 패킷을 같은 순서로 받고
+ * 알림창은 받은 순서대로 재생하므로, 리모컨이 알림창을 연 뒤 실시간으로 받은 후원 줄(queue)에서 앞에서부터 같은 알림인 첫 후원을 고른다.
+ * 그 앞의 후원은 알림창이 건너뛴 것(꺼 둔 알림 등)으로 보고 줄에서 뺀다. 못 찾으면 줄은 그대로 두고 null.
+ */
+export function matchFromQueue(queue: string[], donations: QueueDonation[], p: AlertboxPlayingInfo): { id: string | null; queue: string[] } {
+  const byId = new Map(donations.map((d) => [d.id, d]));
+  const i = queue.findIndex((id) => {
+    const d = byId.get(id);
+    return !!d && sameAlert(d, p);
+  });
+  return i < 0 ? { id: null, queue } : { id: queue[i], queue: queue.slice(i + 1) };
 }
 
 /** 알림창과 리모컨이 같은 알림을 받는 시각 차이 허용 범위 (같은 서버가 두 연결에 거의 동시에 보낸다) */

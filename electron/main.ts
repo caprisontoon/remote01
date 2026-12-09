@@ -1,14 +1,21 @@
-// 설치형 리모컨(Electron) 메인 프로세스.
+// 설치형 리모컨(Electron) 메인 프로세스의 시작점. package.json의 main(dist-electron/main.cjs)으로 빌드된다.
 // 웹 리모컨과 같은 화면(dist)을 띄우고, 설치형 전용 기능을 맡는다:
-// 위젯 독립창 분리/복귀, 자석 기능, 압정(항상 위), 전역 단축키, 창 상태 저장.
+//  - 창: 메인 창, 위젯 독립창 분리/복귀, 자석 기능, 압정(항상 위), 벽지 관리창, 창 위치 저장
+//  - 전역 단축키, 창 사이 상태 전달(sync)
+//  - 투네이션 연동: 서버 로그인·요청·실시간(server/), 알림창 URL 실시간 후원(toonation.ts),
+//    방송 채팅(chat.ts), 재생 중인 후원 표시(alertboxMirror.ts), 자동 업데이트(updater.ts)
+// 화면과는 preload.ts가 내보내는 window.toona(IPC)로만 주고받는다. IPC 이름은 preload.ts와 같아야 한다.
 import { BrowserWindow, app, globalShortcut, ipcMain, screen, session, shell, type IpcMainEvent, type Rectangle, type Session } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { attachedGroup, snap, type Box } from './magnet';
+import { anchorTo, attachedGroup, placeAt, snap, type Anchor, type Box } from './magnet';
 import { isMostlyVisible } from './screenBounds';
+import { logWindow, scaleAt, watchDisplays, windowLogSnapshot } from './windowLog';
 import { ToonationFeed } from './toonation';
-import { PARTITION as SERVER_PARTITION, ToonaServer } from './toonaServer';
+import { ToonaServer } from './server/toonaServer';
+import { SERVER_PARTITION } from './server/sessionStore';
+import { YOUTUBE_EMBED_REFERER } from './server/endpoints';
 import { ALERTBOX_PARTITION, AlertboxMirror } from './alertboxMirror';
 import { ChatHub } from './chat';
 import { setupUpdater } from './updater';
@@ -54,7 +61,9 @@ function saveState() {
 
 let main: BrowserWindow | null = null;
 /** keepInState: 앱 종료로 닫힐 때만 true — 다음 실행에서 복원한다 (p26 리모컨 종료 시 상태 저장) */
-const detached = new Map<string, { win: BrowserWindow; info: DetachedInfo; keepInState: boolean }>();
+/** holdSizeUntil: 이 시각까지는 프로그램이 옮기는 중이라, 크기가 바뀌면 사용자가 바꾼 게 아니라 보고 되돌린다 (moveWidget 설명) */
+type DetachedEntry = { win: BrowserWindow; info: DetachedInfo; keepInState: boolean; holdSizeUntil: number; restores: number };
+const detached = new Map<string, DetachedEntry>();
 
 const preload = path.join(__dirname, 'preload.cjs');
 const INDEX_FILE = path.join(__dirname, '../dist/index.html');
@@ -128,7 +137,7 @@ const webPreferences = { preload, contextIsolation: true, nodeIntegration: false
 
 function createMain() {
   main = new BrowserWindow({
-    ...onScreen(state.main, { width: 1280, height: 800 }),
+    ...onScreen(state.main, state.main ?? { width: 1280, height: 800 }),
     minWidth: MAIN_MIN.width,
     minHeight: MAIN_MIN.height,
     frame: false,
@@ -138,32 +147,69 @@ function createMain() {
     webPreferences,
   });
   if (state.maximized) main.maximize();
+  logWindow('메인 창 열림', 'main', { bounds: main.getBounds(), saved: state.main, maximized: state.maximized, scale: scaleAt(main.getBounds()) });
   guardNavigation(main);
   reportMaximized(main);
   load(main);
   main.once('ready-to-show', () => main?.show());
   main.webContents.once('did-finish-load', restoreDetached);
 
+  // 메인 창을 옮기면 붙어 있는 위젯 창도 함께 이동 (p27).
+  // 함께 옮길 창(carry)은 한 번 끌기를 시작할 때만 정하고, 각 창이 메인 창의 어느 모서리에 붙어 있었는지(anchor)를
+  // 기억해 그 모서리를 따라 놓는다. 듀얼 모니터에서 배율이 다른 화면으로 넘어가면 메인 창의 크기·위치가 몇 px씩
+  // 바뀌는데, 움직일 때마다 '맞닿았는지'를 다시 따지면 그 순간 자석이 떨어졌다 (2.17.2)
   let last = main.getBounds();
+  let carry: { id: string; anchor: Anchor; size: { width: number; height: number } }[] | null = null;
+  let carryTimer: ReturnType<typeof setTimeout> | undefined;
+  const placeCarried = (m: Box) => {
+    for (const c of carry ?? []) {
+      const entry = detached.get(c.id);
+      if (!entry) continue; // 옮기는 중에 닫힌 창
+      // 크기는 고정해서 옮긴다 (Windows 배율에서 위치만 되풀이해 바꾸면 창이 조금씩 커지는 문제 방지)
+      moveWidget(entry, placeAt(m, c.anchor, c.size));
+    }
+  };
+  // 끌기가 끝나면 마지막으로 한 번 더 정확히 맞춰 둔다 (모니터를 넘으며 생긴 오차 정리)
+  const endCarry = () => {
+    clearTimeout(carryTimer);
+    if (!main || !carry) return;
+    const m = main.getBounds();
+    placeCarried(m);
+    logWindow('메인 창 이동 끝', 'main', {
+      bounds: m,
+      scale: scaleAt(m),
+      widgets: carry.map((c) => ({ id: c.id, want: detached.get(c.id)?.info.bounds, got: detached.get(c.id)?.win.getBounds() })),
+    });
+    carry = null;
+    saveState();
+  };
   main.on('move', () => {
     if (!main || main.isMaximized() || main.isMinimized()) return;
     const now = main.getBounds();
-    const dx = now.x - last.x;
-    const dy = now.y - last.y;
-    if (dx || dy) {
-      // 메인 창을 옮기면 붙어 있는 위젯 창도 함께 이동 (p27)
+    if (!carry && (now.x !== last.x || now.y !== last.y)) {
       const boxes = new Map<string, Box>([...detached].map(([id, d]) => [id, d.win.getBounds()]));
-      for (const id of attachedGroup(last, boxes)) {
-        const w = detached.get(id)!.win;
-        const wb = w.getBounds();
-        w.setPosition(wb.x + dx, wb.y + dy);
-        detached.get(id)!.info.bounds = w.getBounds();
-      }
+      // 크기는 옮기기 시작할 때 값으로 고정한다 (모니터를 넘으며 바뀐 크기를 따라가지 않게)
+      carry = attachedGroup(last, boxes).map((id) => ({ id, anchor: anchorTo(last, boxes.get(id)!), size: stableSize(detached.get(id)!) }));
+      if (carry.length) logWindow('메인 창 이동 시작 (붙은 창 함께)', 'main', { from: last, scale: scaleAt(last), carry });
     }
+    if (carry) placeCarried(now);
+    // 'moved'(끌기 끝)가 오지 않는 경우를 대비해, 0.4초 동안 움직임이 없어도 끝난 것으로 본다
+    clearTimeout(carryTimer);
+    carryTimer = setTimeout(endCarry, 400);
     last = now;
     rememberMain();
   });
-  main.on('resize', rememberMain);
+  main.on('moved', endCarry);
+  main.on('resize', () => {
+    // 배율이 다른 모니터로 넘어가면 Windows가 창 크기도 바꾼다. 옮기는 중이면 붙은 창도 새 모서리에 맞춘다
+    if (main && carry) {
+      const b = main.getBounds();
+      if (b.width !== last.width || b.height !== last.height) logWindow('메인 창 크기 바뀜 (옮기는 중, 모니터 배율 때문일 수 있음)', 'main', { from: last, to: b, scale: scaleAt(b) });
+      placeCarried(b);
+    }
+    if (main) last = main.getBounds();
+    rememberMain();
+  });
   main.on('close', () => {
     rememberMain();
     // 메인을 닫으면 독립창도 닫되, 다음 실행에서 복원할 수 있게 상태는 남긴다
@@ -191,13 +237,59 @@ function notifyWidgets() {
   for (const w of BrowserWindow.getAllWindows()) w.webContents.send('widgets:changed', list);
 }
 
-function createDetached(id: string, info: DetachedInfo) {
+/**
+ * 위젯 창의 크기: 저장해 둔 크기와 실제 크기가 2px 안이면 저장한 크기를 쓴다 (Windows 배율의 반올림 오차가 쌓이지 않게).
+ * 그보다 크게 다르면 Windows 스냅(Win+방향키) 등으로 크기 조절 신호 없이 바뀐 것이라 실제 크기를 쓰고 저장한다.
+ */
+function stableSize(entry: DetachedEntry): { width: number; height: number } {
+  const b = entry.win.getBounds();
+  const s = entry.info.bounds;
+  if (s && Math.abs(b.width - s.width) <= 2 && Math.abs(b.height - s.height) <= 2) return { width: s.width, height: s.height };
+  // 프로그램이 옮긴 직후에 달라진 크기는 모니터 배율 때문이므로 받아들이지 않는다
+  if (s && Date.now() < entry.holdSizeUntil) return { width: s.width, height: s.height };
+  logWindow('위젯 크기 받아들임 (크기 조절 신호 없이 바뀜)', idOfEntry(entry), { saved: s, now: b, scale: scaleAt(b) });
+  entry.info.bounds = { ...(s ?? b), width: b.width, height: b.height };
+  return { width: b.width, height: b.height };
+}
+
+/** 프로그램이 위젯 창을 옮긴 뒤 이 시간(ms) 동안은 크기가 바뀌어도 되돌린다 */
+const HOLD_SIZE_MS = 600;
+const differs = (a: { width: number; height: number }, b: { width: number; height: number }) =>
+  Math.abs(a.width - b.width) > 2 || Math.abs(a.height - b.height) > 2;
+
+/**
+ * 프로그램이 위젯 창을 옮긴다 (메인 창 따라가기 · 헤더 끌기). 크기는 rect 그대로 고정한다.
+ * 배율이 다른 듀얼 모니터(예: 100% ↔ 150%)를 넘는 순간, Windows가 창 크기를 새 배율에 맞춰 바꾸면서
+ * 위젯 창이 커지거나 작아지는 문제가 있었다 (2.17.3). 그래서
+ * - 지정한 크기와 다르게 놓이면 한 번 더 지정해 바로잡고,
+ * - 옮긴 직후 잠깐(HOLD_SIZE_MS) 동안 생기는 크기 변화는 사용자가 바꾼 게 아니므로 되돌린다 (createDetached의 'resize').
+ */
+function moveWidget(entry: DetachedEntry, rect: Box) {
+  entry.holdSizeUntil = Date.now() + HOLD_SIZE_MS;
+  entry.restores = 0;
+  entry.info.bounds = { x: rect.x, y: rect.y, width: rect.width, height: rect.height };
+  entry.win.setBounds(entry.info.bounds);
+  const got = entry.win.getBounds();
+  if (differs(got, rect)) {
+    entry.win.setBounds(entry.info.bounds);
+    logWindow('위젯 크기 바로잡음 (지정한 크기와 다르게 놓임)', idOfEntry(entry), { want: rect, got, after: entry.win.getBounds(), scale: scaleAt(got) });
+  }
+}
+
+/** 기록용: 위젯 창의 id */
+function idOfEntry(entry: DetachedEntry): string | undefined {
+  return [...detached].find(([, d]) => d === entry)?.[0];
+}
+
+/** restore: 지난 실행에서 저장한 창을 다시 여는 것 (화면 밖이면 가운데로). 새로 분리할 때는 놓은 자리 그대로 연다 */
+function createDetached(id: string, info: DetachedInfo, restore = false) {
   if (detached.has(id)) {
     detached.get(id)!.win.focus();
     return;
   }
+  const place = restore ? onScreen(info.bounds, info.bounds) : info.bounds;
   const win = new BrowserWindow({
-    ...onScreen(info.bounds, info.bounds),
+    ...place,
     minWidth: WIDGET_MIN.width,
     minHeight: WIDGET_MIN.height,
     frame: false,
@@ -209,15 +301,34 @@ function createDetached(id: string, info: DetachedInfo) {
   reportMaximized(win);
   load(win, `/widget/${id}`);
   if (info.pinned) win.setAlwaysOnTop(true, 'floating');
-  // 화면 밖이라 가운데로 옮겨 열었으면 그 위치를 저장한다
-  info.bounds = win.getBounds();
-  const entry = { win, info, keepInState: false };
+  // 화면 밖이라 가운데로 옮겨 열었을 때만 그 위치를 저장한다.
+  // (열자마자 늘 getBounds()로 덮어쓰면 Windows 배율에서 1px씩 커진 크기가 저장돼, 열 때마다 창이 커진다)
+  if (place.x === undefined) info.bounds = { ...win.getBounds(), width: place.width ?? info.bounds.width, height: place.height ?? info.bounds.height };
+  const entry: DetachedEntry = { win, info, keepInState: false, holdSizeUntil: 0, restores: 0 };
+  logWindow(restore ? '위젯 창 다시 열림 (지난 실행)' : '위젯 창 분리', id, { want: place, got: win.getBounds(), scale: scaleAt(win.getBounds()) });
   detached.set(id, entry);
   state.detached[id] = info;
   saveState();
-  win.on('moved', () => { entry.info.bounds = win.getBounds(); saveState(); });
-  win.on('resized', () => { entry.info.bounds = win.getBounds(); saveState(); });
+  // 옮겼을 때는 위치만, 크기를 바꿨을 때만 크기를 저장한다 (옮기기만 해도 크기가 조금씩 달라져 쌓이지 않게)
+  win.on('moved', () => { entry.info.bounds = { ...entry.info.bounds, x: win.getBounds().x, y: win.getBounds().y }; saveState(); });
+  win.on('resized', () => {
+    if (Date.now() < entry.holdSizeUntil) return; // 모니터 배율 때문에 바뀐 크기는 저장하지 않는다
+    logWindow('위젯 크기 바꿈 (사용자)', id, { from: entry.info.bounds, to: win.getBounds() });
+    entry.info.bounds = win.getBounds();
+    saveState();
+  });
+  // 옮긴 직후 모니터 배율 때문에 크기가 바뀌면 원래 크기로 되돌린다 (moveWidget 설명). 서로 되돌리기를 반복하지 않게 3번까지만
+  win.on('resize', () => {
+    if (Date.now() >= entry.holdSizeUntil || entry.restores >= 3) return;
+    if (!differs(win.getBounds(), entry.info.bounds)) return;
+    entry.restores++;
+    logWindow('위젯 크기 되돌림 (옮긴 직후 바뀜, 모니터 배율 때문일 수 있음)', id, { saved: entry.info.bounds, now: win.getBounds(), scale: scaleAt(win.getBounds()), count: entry.restores });
+    setImmediate(() => {
+      if (!win.isDestroyed()) win.setBounds(entry.info.bounds);
+    });
+  });
   win.on('closed', () => {
+    logWindow('위젯 창 닫힘', id);
     detached.delete(id);
     if (!entry.keepInState) delete state.detached[id];
     saveState();
@@ -234,7 +345,7 @@ function showMain() {
 }
 
 function restoreDetached() {
-  for (const [id, info] of Object.entries(state.detached)) createDetached(id, info);
+  for (const [id, info] of Object.entries(state.detached)) createDetached(id, info, true);
 }
 
 // ---------------------------------------------------------------- IPC
@@ -298,7 +409,18 @@ ipcMain.on('widgets:setPinned', (_e, id: string, on: boolean) => {
 ipcMain.handle('widgets:list', () => [...detached].map(([id, d]) => ({ id, pinned: d.info.pinned })));
 
 // 독립창 헤더 드래그: 창 이동 + 자석 + 메인 창 위로 끌어오기(드레그 인)
-let drag: { id: string; offX: number; offY: number; overMain: boolean } | null = null;
+/** 끄는 중인 위젯 창. 크기(w·h)는 끌기 시작 때 값으로 고정한다 (아래 dragMove 설명) */
+let drag: { id: string; offX: number; offY: number; w: number; h: number; overMain: boolean } | null = null;
+
+/**
+ * 끌기 중인 마우스 위치(화면 좌표). Windows에서는 메인 프로세스가 직접 읽는다.
+ * 배율이 다른 듀얼 모니터에서는 위젯 창이 보내 주는 좌표(screenX/Y)와 창 위치(getBounds)의 기준이 어긋나,
+ * 다른 모니터로 넘어간 창은 마우스를 제대로 따라오지 못하고 자석도 약해진 것처럼 보였다 (2.17.2).
+ * 다른 OS(그리고 자동 시험)에서는 창이 보내 준 좌표를 그대로 쓴다.
+ */
+function cursorAt(sx: number, sy: number) {
+  return process.platform === 'win32' ? screen.getCursorScreenPoint() : { x: sx, y: sy };
+}
 
 function mainContentPoint(sx: number, sy: number) {
   if (!main || main.isMinimized()) return null;
@@ -307,19 +429,26 @@ function mainContentPoint(sx: number, sy: number) {
   return { clientX: sx - c.x, clientY: sy - c.y };
 }
 
-ipcMain.on('widgets:dragStart', (e, sx: number, sy: number) => {
+ipcMain.on('widgets:dragStart', (e, x: number, y: number) => {
+  const { x: sx, y: sy } = cursorAt(x, y);
   const id = detachedIdOf(e);
   if (!id) return;
-  const b = detached.get(id)!.win.getBounds();
-  drag = { id, offX: sx - b.x, offY: sy - b.y, overMain: false };
-});
-ipcMain.on('widgets:dragMove', (e, sx: number, sy: number) => {
-  if (!drag || detachedIdOf(e) !== drag.id) return;
-  const d = detached.get(drag.id)!;
+  const d = detached.get(id)!;
   const b = d.win.getBounds();
+  // 크기는 저장해 둔 값을 기준으로 고정한다 (Windows 배율에서 읽을 때마다 1px씩 커질 수 있어, 끌 때마다 쌓이지 않게)
+  const size = stableSize(d);
+  drag = { id, offX: sx - b.x, offY: sy - b.y, w: size.width, h: size.height, overMain: false };
+  logWindow('위젯 끌기 시작', id, { bounds: b, size, cursor: { x: sx, y: sy }, fromPage: { x, y }, scale: scaleAt(b) });
+});
+ipcMain.on('widgets:dragMove', (e, x: number, y: number) => {
+  if (!drag || detachedIdOf(e) !== drag.id) return;
+  const { x: sx, y: sy } = cursorAt(x, y);
+  const d = detached.get(drag.id)!;
   const others: Box[] = [main?.getBounds(), ...[...detached].filter(([k]) => k !== drag!.id).map(([, x]) => x.win.getBounds())].filter((x): x is Rectangle => !!x);
-  const next = snap({ x: Math.round(sx - drag.offX), y: Math.round(sy - drag.offY), width: b.width, height: b.height }, others);
-  d.win.setPosition(next.x, next.y);
+  const next = snap({ x: Math.round(sx - drag.offX), y: Math.round(sy - drag.offY), width: drag.w, height: drag.h }, others);
+  // 위치만 바꾸되 크기도 함께 지정한다. Windows 배율(125% 등)에서는 setPosition·getBounds를 되풀이하면
+  // 반올림 때문에 창이 1px씩 커지는 문제가 있어, 끌기 시작 때 크기로 고정한다
+  moveWidget(d, { x: next.x, y: next.y, width: drag.w, height: drag.h });
   const p = mainContentPoint(sx, sy);
   if (p) {
     main!.webContents.send('widgets:dragOver', { id: drag.id, ...p });
@@ -329,14 +458,18 @@ ipcMain.on('widgets:dragMove', (e, sx: number, sy: number) => {
     drag.overMain = false;
   }
 });
-ipcMain.on('widgets:dragEnd', (e, sx: number, sy: number) => {
+ipcMain.on('widgets:dragEnd', (e, x: number, y: number) => {
   if (!drag || detachedIdOf(e) !== drag.id) return;
+  const { x: sx, y: sy } = cursorAt(x, y);
   const p = mainContentPoint(sx, sy);
   if (p) main!.webContents.send('widgets:drop', { id: drag.id, ...p });
   else if (drag.overMain) main?.webContents.send('widgets:dragOver', null);
   const d = detached.get(drag.id);
   if (d) {
-    d.info.bounds = d.win.getBounds();
+    const b = d.win.getBounds();
+    const glued = !!main && attachedGroup(main.getBounds(), new Map([[drag.id, b as Box]])).length > 0;
+    logWindow(p ? '위젯 끌기 끝 (메인 창으로 되돌림)' : '위젯 끌기 끝', drag.id, { bounds: b, want: d.info.bounds, gluedToMain: glued, cursor: { x: sx, y: sy }, scale: scaleAt(b) });
+    d.info.bounds = { ...d.info.bounds, x: b.x, y: b.y };
     saveState();
   }
   drag = null;
@@ -390,15 +523,30 @@ ipcMain.handle('server:info', () => srv().info());
 ipcMain.handle('server:configure', (_e, host: string, wsBase: string, apiHost?: string) => srv().configure(host, wsBase, apiHost));
 ipcMain.handle('server:call', (_e, c: Parameters<ToonaServer['call']>[0]) => srv().call(c, main));
 ipcMain.handle('server:fetchText', (_e, url: string) => srv().fetchText(url));
-ipcMain.handle('server:loginWeb', () => srv().loginWithWeb(main));
+// 로그인: 로그인 화면은 켜진 방법(endpoints.ts LOGIN_METHODS)만 server:login으로 부른다
+ipcMain.handle('server:loginMethods', () => srv().loginMethods());
+ipcMain.handle('server:login', (_e, method: string, input?: unknown) => srv().login(String(method), input, main));
+// 예전 이름 (화면 호환). 설정 화면의 '웹 리모컨 주소로 연결'은 LOGIN_METHODS와 관계없이 쓸 수 있어야 해서 켜짐 확인을 하지 않는다
+ipcMain.handle('server:loginWeb', () => srv().login('web', undefined, main, false));
+ipcMain.handle('server:loginController', (_e, url: string) => srv().login('controller', url, main, false));
 ipcMain.handle('server:refreshChannels', () => srv().refreshChannels());
-ipcMain.handle('server:loginController', (_e, url: string) => srv().loginWithController(url));
 ipcMain.handle('server:logout', () => srv().logout());
 ipcMain.handle('server:connect', () => srv().connect());
 ipcMain.handle('server:disconnect', () => srv().disconnect());
 ipcMain.handle('server:fetch', (_e, what: Parameters<ToonaServer['fetch']>[0]) => srv().fetch(what));
 ipcMain.handle('server:command', (_e, c: Parameters<ToonaServer['command']>[0]) => srv().command(c));
-ipcMain.handle('server:exportLog', () => srv().exportLog(main));
+ipcMain.handle('server:exportLog', () => srv().exportLog(main, { windows: windowsSnapshot() }));
+
+/** 연동 기록 파일에 함께 넣는 창 기록: 지금 창 위치들 + 모니터 + 최근 창 변화 (windowLog.ts) */
+function windowsSnapshot() {
+  const mb = main?.getBounds();
+  const boxes = new Map<string, Box>([...detached].map(([id, d]) => [id, d.win.getBounds()]));
+  return windowLogSnapshot({
+    main: main && mb ? { bounds: mb, maximized: main.isMaximized(), scale: scaleAt(mb) } : null,
+    widgets: Object.fromEntries([...detached].map(([id, d]) => [id, { bounds: boxes.get(id), saved: d.info.bounds, pinned: d.info.pinned, scale: scaleAt(d.win.getBounds()) }])),
+    gluedToMain: mb ? attachedGroup(mb, boxes) : [],
+  });
+}
 ipcMain.handle('server:toonaAdAgree', (_e, agree: boolean) => srv().toonaAdAgree(!!agree));
 ipcMain.handle('server:note', (_e, text: string, body?: unknown) => srv().note(String(text).slice(0, 500), body));
 // 실제 방송 채팅 (연결 계정의 트위치·치지직 채널)
@@ -432,7 +580,7 @@ if (!app.requestSingleInstanceLock()) {
   app.whenReady().then(() => {
     // 영상 후원 미리보기: 유튜브 embed는 Referer가 없으면(file:// 페이지) 재생을 막으므로 embed 요청에만 붙인다
     session.defaultSession.webRequest.onBeforeSendHeaders({ urls: ['https://www.youtube.com/embed/*', 'https://www.youtube-nocookie.com/embed/*'] }, (d, cb) => {
-      if (!d.requestHeaders.Referer) d.requestHeaders.Referer = 'https://toon.at/';
+      if (!d.requestHeaders.Referer) d.requestHeaders.Referer = YOUTUBE_EMBED_REFERER;
       cb({ requestHeaders: d.requestHeaders });
     });
     // 권한: 기본 세션은 영상 후원 미리보기(유튜브 embed)의 전체 화면만, 로그인 창·통합 알림창은 아무것도 허용하지 않는다
@@ -440,6 +588,7 @@ if (!app.requestSingleInstanceLock()) {
     limitPermissions(session.fromPartition(SERVER_PARTITION), []);
     limitPermissions(session.fromPartition(ALERTBOX_PARTITION), []);
     state = readState();
+    watchDisplays();
     createMain();
     setupUpdater();
   });

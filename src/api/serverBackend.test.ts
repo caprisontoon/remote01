@@ -1,6 +1,7 @@
+// ServerBackend 통합 테스트: 가짜 서버(fakeServer)로 로그인 흐름·웹소켓·목록 합치기·목업 동작이 새지 않는지 확인한다.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createStore } from '../state/store';
-import { initialData } from './mock';
+import { MockBackend, initialData } from './mock';
 import { ServerBackend } from './serverBackend';
 import type { DesktopBridge } from '../platform';
 import type { HttpResult, ServerCall, ServerEvent, ServerFetch } from './toonaServer';
@@ -32,7 +33,7 @@ function fakeServer() {
       return () => undefined;
     },
   } as unknown as Srv;
-  return { srv, h, emit: (data: unknown) => emit({ type: 'message', data }) };
+  return { srv, h, emit: (data: unknown) => emit({ type: 'message', data }), emitEvent: (ev: ServerEvent) => emit(ev) };
 }
 
 const flush = async () => {
@@ -128,5 +129,37 @@ describe('ServerBackend: 목록 응답과 웹소켓', () => {
     await flush();
     expect(store.get().donations).toHaveLength(0);
     expect(srv.alertboxStart).not.toHaveBeenCalled();
+  });
+});
+
+describe('ServerBackend: 목업 동작이 새지 않는다', () => {
+  it('MockBackend를 물려받지 않는다', async () => {
+    const { b } = await setup();
+    expect(b).not.toBeInstanceOf(MockBackend);
+    b.logout();
+  });
+
+  it('재생 중인 후원 강조는 목업 재생 타이머로 지워지지 않고, 알림창이 끝났다고 할 때 지운다', async () => {
+    const { store, b, emit, emitEvent } = await setup();
+    store.set({ alertbox: { state: 'ready' } });
+    emit({ code: 101, code_ex: 100, donate_time: '639000000000000005', content: { name: 'n', account: 'acc5', amount: 3000 } });
+    const id = 'srv-639000000000000005-acc5';
+    emitEvent({ type: 'alertboxPlaying', playing: { time: '', donateTime: '639000000000000005', replayData: '', code: 101, codeEx: 100, name: 'n', amount: 3000, codeName: '' } });
+    expect(store.get().playingIds).toEqual([id]);
+    vi.advanceTimersByTime(30_000);
+    expect(store.get().playingIds).toEqual([id]);
+    emitEvent({ type: 'alertboxPlaying', playing: null });
+    expect(store.get().playingIds).toEqual([]);
+    b.logout();
+  });
+
+  it('로그인 뒤 가상 후원·대기 후원·채팅을 만들지 않는다', async () => {
+    const { store, b } = await setup();
+    await flush();
+    vi.advanceTimersByTime(60_000);
+    expect(store.get().donations).toHaveLength(0);
+    expect(store.get().pending).toHaveLength(0);
+    expect(store.get().chat).toHaveLength(0);
+    b.logout();
   });
 });

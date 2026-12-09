@@ -37,7 +37,7 @@ interface Platform {
   roles: Role[];
 }
 
-export const PF: Record<string, Platform> = {
+const PF: Record<string, Platform> = {
   youtube: {
     name: 'YouTube', icon: '▶', bg: '#ff0033', fg: '#fff', userColor: false, viewers: 1240,
     roles: [
@@ -97,7 +97,7 @@ export const PF: Record<string, Platform> = {
     ],
   },
 };
-export const PF_ORDER = ['youtube', 'chear', 'kick', 'chzzk', 'twitch'];
+const PF_ORDER = ['youtube', 'chear', 'kick', 'chzzk', 'twitch'];
 PF_ORDER.forEach((p) => PF[p].roles.forEach((r) => {
   const u = (BADGE_IMG[p] || {})[r.k];
   if (u) r.img = u;

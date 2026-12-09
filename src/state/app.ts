@@ -1,9 +1,12 @@
 // 앱 전체 상태 연결.
 // 메인 창(leader)이 백엔드와 상태를 갖고, 분리된 위젯 창(follower)은 상태를 받아 그리고 동작만 요청한다.
 // 그래서 분리된 창도 메인 창과 같은 데이터·테마를 실시간으로 공유한다 (p19 독립창 속성 유지).
+// 백엔드: 데이터 연결이 '투네이션 서버'면 ServerBackend(api/serverBackend.ts), 아니면 MockBackend(api/mock.ts).
+// 화면은 어느 쪽인지 몰라도 된다 — 모두 api.xxx(RemoteBackend, api/backend.ts)로 부른다.
 import type { BackendMethod, RemoteBackend } from '../api/backend';
 import { MockBackend, initialData } from '../api/mock';
 import { ServerBackend } from '../api/serverBackend';
+import { KEEP_LOGIN_KEY, SETTINGS_KEY, safeGet } from '../api/localStore';
 import { dataSource } from '../lib/dataSource';
 import { desktop } from '../platform';
 import type { Preset, Settings, Tiles } from '../types';
@@ -49,7 +52,7 @@ function save(key: string, value: unknown) {
 }
 
 export const dataStore = createStore<RemoteData>(initialData());
-export const settingsStore = createStore<Settings>(load('toona.settings', DEFAULT_SETTINGS));
+export const settingsStore = createStore<Settings>(load(SETTINGS_KEY, DEFAULT_SETTINGS));
 
 /** 초기 노출 위젯: 후원 리스트, 퀵 제어 (p20) */
 export const DEFAULT_TILES: Tiles = {
@@ -90,7 +93,7 @@ if (role === 'leader') {
   const backend = dataSource === 'server' && desktop?.server ? new ServerBackend(dataStore, desktop.server) : new MockBackend(dataStore);
   const updateSettings = (patch: Partial<Settings>) => settingsStore.set(patch);
   api = Object.assign(backend, { updateSettings }) as unknown as Api;
-  // bind: 컴포넌트에서 api.method를 떼어 써도 동작하도록 (상속한 메서드 포함)
+  // bind: 컴포넌트에서 api.method를 떼어 써도 동작하도록 (BaseBackend에서 물려받은 메서드 포함)
   for (let proto = Object.getPrototypeOf(backend); proto && proto !== Object.prototype; proto = Object.getPrototypeOf(proto)) {
     for (const key of Object.getOwnPropertyNames(proto)) {
       if (key === 'constructor' || Object.prototype.hasOwnProperty.call(api, key)) continue;
@@ -100,6 +103,8 @@ if (role === 'leader') {
   }
 
   const leaderId = Math.random().toString(36).slice(2, 10);
+  // 웹: 이 창이 연 위젯 팝업이 (다른 리모컨 탭이 아니라) 이 창을 따르도록 id를 알려 둔다 (팔로워가 window.opener로 읽는다)
+  if (typeof window !== 'undefined') (window as unknown as { __toonaLeaderId?: string }).__toonaLeaderId = leaderId;
   let queued = false;
   let full = true;
   let sentData: RemoteData | null = null;
@@ -133,7 +138,7 @@ if (role === 'leader') {
   };
   dataStore.subscribe(() => broadcast());
   settingsStore.subscribe(() => {
-    save('toona.settings', settingsStore.get());
+    save(SETTINGS_KEY, settingsStore.get());
     broadcast();
   });
   channel.on(async (raw) => {
@@ -157,8 +162,15 @@ if (role === 'leader') {
   let callSeq = 1;
   const windowId = Math.random().toString(36).slice(2, 10);
   const waiting = new Map<string, (v: unknown) => void>();
-  let leader: string | undefined;
-  let heardAt = 0;
+  // 따를 리더: 웹 팝업이면 이 창을 연 리모컨 탭으로 정한다. 모르면(설치형 등) 처음 상태를 보낸 리더를 따른다
+  let leader: string | undefined = (() => {
+    try {
+      return typeof window === 'undefined' ? undefined : (window.opener as { __toonaLeaderId?: string } | null)?.__toonaLeaderId;
+    } catch {
+      return undefined;
+    }
+  })();
+  let heardAt = leader ? Date.now() : 0;
   channel.on((raw) => {
     const msg = raw as Msg;
     if ((msg.type === 'state' || msg.type === 'patch') && msg.from) {
@@ -202,11 +214,7 @@ function isEventLike(a: unknown): boolean {
 }
 
 function hasKeepLogin() {
-  try {
-    return localStorage.getItem('toona.keepLogin') === '1';
-  } catch {
-    return false;
-  }
+  return safeGet(KEEP_LOGIN_KEY) === '1';
 }
 
 export { api };

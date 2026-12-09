@@ -1,3 +1,4 @@
+// 관리자 웹 > 제재 내역: 이용 정지 기록 목록. 상태별 탭·검색, 정지 중인 건은 바로 해제할 수 있다.
 import { useState } from 'react';
 import type { SanctionRow } from '../../api/admin';
 import { SANCTION_REASON_LABEL, SANCTION_STATUS_LABEL, formatDateTime, sanctionStatus, type SanctionStatus } from '../../api/server';

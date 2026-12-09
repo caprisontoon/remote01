@@ -1,7 +1,10 @@
+// 크루 후원 위젯: 크루 방송 준비 → 방송 중(점수·기여도 수정, 내역) → 종료 결과 화면.
+// 상태는 dataStore.crew, 동작은 api.startCrew·endCrew·adjustCrew 등. 시작 가능 여부 같은 규칙은 lib/crew.ts에 모았다.
 import { Download, ExternalLink, Flame, History, Minus, Plus, Target } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { api } from '../state/app';
-import { useData, useNow, mmss } from '../lib/hooks';
+import { useData, useNow } from '../lib/hooks';
+import { dateTime as fmt, mmss } from '../lib/format';
 import { desktop, openUrl } from '../platform';
 import { dataSource } from '../lib/dataSource';
 import type { CrewLog, CrewMember, CrewState } from '../types';
@@ -31,14 +34,9 @@ function settingsUrl(): Promise<string> {
   serverHost ??= desktop.server.info().then((i) => i.host).catch(() => 'https://toon.at');
   return serverHost.then((h) => `${h}${SETTINGS_PATH}`);
 }
-/** 2026-01-13 17:36:39 (p83) */
-const fmt = (ms: number) => {
-  const d = new Date(ms);
-  const p = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
-};
 const num = (n: number) => n.toLocaleString('ko-KR');
 
+/** 크루 위젯·후원 사용 위젯이 함께 보는 값 묶음 (판단 규칙은 lib/crew.ts) */
 function useGate(): CrewGate {
   const crew = useData((d) => d.crew);
   const usageMaster = useData((d) => d.usageMaster);

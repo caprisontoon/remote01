@@ -1,3 +1,4 @@
+// 관리자 웹 > 회원 관리: 회원 검색·필터·목록. 행을 누르면 회원 상세(MemberDrawer)가 열리고 주소(#/members/<번호>)에 남는다.
 import { Search } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { MemberQuery, MemberSearchField, MemberStatusFilter } from '../../api/admin';

@@ -7,11 +7,17 @@
 //   4) 크기가 바뀐 그룹 안의 위젯들은 비율을 유지한 채 함께 커지고 작아진다
 //   5) 각 패널은 자기 그룹 크기의 10%까지 줄어든다 (react-resizable-panels minSize 10)
 // 우리 캔버스는 항상 길로틴 분할이라, 타일 사각형에서 같은 그룹 트리를 다시 만들 수 있다.
+//
+// 저장은 트리가 아니라 평평한 사각형 목록(Tiles)으로 한다. 경계를 끌 때마다
+//   Tiles → buildTree(그룹 트리) → 그룹 안 크기 조정(adjustSizes) → 비율대로 다시 배치(place/enforceMins) → leaves(Tiles)
+// 순서로 트리를 잠깐 만들었다 버린다. 그래서 저장 형식·다른 배치 연산(grid.ts)은 트리를 몰라도 된다.
 
 import type { CanvasEdge, DockDirection, Rect, Tiles, WidgetId } from '../types';
 import { splitInto, type MinSize } from './grid';
 
+/** 비교 오차 (트리 계산 안쪽은 grid.ts보다 더 촘촘하게 본다) */
 const E = 1e-6;
+/** x = 가로 방향(열로 나눔, 너비가 바뀜), y = 세로 방향(행으로 나눔, 높이가 바뀜) */
 type Axis = 'x' | 'y';
 
 export type SplitNode =

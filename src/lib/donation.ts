@@ -1,3 +1,5 @@
+// 후원 표시 규칙 (기획서 p39~45): 종류 이름, 필터 항목, 탭 나누기, 행 버튼 노출, 내용 칸 글자, 상대 시간, 정렬, 금액 표기.
+// React를 모르는 순수 함수라 후원 리스트·백엔드(api/)·테스트(donation.test.ts)가 함께 쓴다.
 import type { Donation, DonationKind, ListTab, SortOrder } from '../types';
 
 export const KIND_LABEL: Record<DonationKind, string> = {
@@ -90,7 +92,7 @@ export function rowActions(d: Pick<Donation, 'kind' | 'result'>): RowActions {
 }
 
 /** 게임 후원 내용. 수량은 복수 상품일 때만 노출 (p44 ②). */
-export function gameContent(d: Donation): string {
+function gameContent(d: Donation): string {
   if (!d.game) return d.text ?? '';
   const g = d.game;
   const qty = d.quantity && d.quantity > 1 ? ` ${d.quantity}개` : '';

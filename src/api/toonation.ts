@@ -6,6 +6,9 @@
 //   3) 약 12초마다 ping, 끊기면 10초 뒤 재연결
 //   4) 메시지 JSON { code, content } — code 101 = 후원
 // ※ content 안의 필드 이름은 공식 문서가 없어 여러 후보를 모두 확인한다 (실서버 메시지로 확정 필요).
+// 쓰는 곳: 설치형 메인 프로세스(electron/toonation.ts)가 연결하고, 목업 모드의 '실시간 후원 받기'(설정)가 결과를 받는다
+// (App.tsx → api.setLiveStatus·ingestLive). 서버 모드는 이 연결 대신 serverBackend.ts의 웹소켓을 쓴다.
+// maskAccount는 서버 변환(toonaServer.ts, serverWidgets.ts)도 쓴다.
 import type { Donation, DonationKind } from '../types';
 
 export const TOONATION_WS = 'wss://ws.toon.at/';

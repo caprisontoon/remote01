@@ -1,3 +1,4 @@
+// 작은 스토어(state/store.ts)의 얕은 비교 테스트
 import { describe, expect, it } from 'vitest';
 import { shallowEqual } from './store';
 
