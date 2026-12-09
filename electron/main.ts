@@ -160,10 +160,12 @@ function createMain() {
       // 메인 창을 옮기면 붙어 있는 위젯 창도 함께 이동 (p27)
       const boxes = new Map<string, Box>([...detached].map(([id, d]) => [id, d.win.getBounds()]));
       for (const id of attachedGroup(last, boxes)) {
-        const w = detached.get(id)!.win;
-        const wb = w.getBounds();
-        w.setPosition(wb.x + dx, wb.y + dy);
-        detached.get(id)!.info.bounds = w.getBounds();
+        const entry = detached.get(id)!;
+        // 크기는 저장해 둔 값으로 고정 (Windows 배율에서 setPosition을 되풀이하면 창이 조금씩 커지는 문제 방지)
+        const wb = entry.win.getBounds();
+        const size = entry.info.bounds ?? wb;
+        entry.win.setBounds({ x: wb.x + dx, y: wb.y + dy, width: size.width, height: size.height });
+        entry.info.bounds = { x: wb.x + dx, y: wb.y + dy, width: size.width, height: size.height };
       }
     }
     last = now;
@@ -202,8 +204,9 @@ function createDetached(id: string, info: DetachedInfo) {
     detached.get(id)!.win.focus();
     return;
   }
+  const place = onScreen(info.bounds, info.bounds);
   const win = new BrowserWindow({
-    ...onScreen(info.bounds, info.bounds),
+    ...place,
     minWidth: WIDGET_MIN.width,
     minHeight: WIDGET_MIN.height,
     frame: false,
@@ -215,13 +218,15 @@ function createDetached(id: string, info: DetachedInfo) {
   reportMaximized(win);
   load(win, `/widget/${id}`);
   if (info.pinned) win.setAlwaysOnTop(true, 'floating');
-  // 화면 밖이라 가운데로 옮겨 열었으면 그 위치를 저장한다
-  info.bounds = win.getBounds();
+  // 화면 밖이라 가운데로 옮겨 열었을 때만 그 위치를 저장한다.
+  // (열자마자 늘 getBounds()로 덮어쓰면 Windows 배율에서 1px씩 커진 크기가 저장돼, 열 때마다 창이 커진다)
+  if (place.x === undefined) info.bounds = { ...win.getBounds(), width: place.width ?? info.bounds.width, height: place.height ?? info.bounds.height };
   const entry = { win, info, keepInState: false };
   detached.set(id, entry);
   state.detached[id] = info;
   saveState();
-  win.on('moved', () => { entry.info.bounds = win.getBounds(); saveState(); });
+  // 옮겼을 때는 위치만, 크기를 바꿨을 때만 크기를 저장한다 (옮기기만 해도 크기가 조금씩 달라져 쌓이지 않게)
+  win.on('moved', () => { entry.info.bounds = { ...entry.info.bounds, x: win.getBounds().x, y: win.getBounds().y }; saveState(); });
   win.on('resized', () => { entry.info.bounds = win.getBounds(); saveState(); });
   win.on('closed', () => {
     detached.delete(id);
@@ -304,7 +309,8 @@ ipcMain.on('widgets:setPinned', (_e, id: string, on: boolean) => {
 ipcMain.handle('widgets:list', () => [...detached].map(([id, d]) => ({ id, pinned: d.info.pinned })));
 
 // 독립창 헤더 드래그: 창 이동 + 자석 + 메인 창 위로 끌어오기(드레그 인)
-let drag: { id: string; offX: number; offY: number; overMain: boolean } | null = null;
+/** 끄는 중인 위젯 창. 크기(w·h)는 끌기 시작 때 값으로 고정한다 (아래 dragMove 설명) */
+let drag: { id: string; offX: number; offY: number; w: number; h: number; overMain: boolean } | null = null;
 
 function mainContentPoint(sx: number, sy: number) {
   if (!main || main.isMinimized()) return null;
@@ -317,15 +323,16 @@ ipcMain.on('widgets:dragStart', (e, sx: number, sy: number) => {
   const id = detachedIdOf(e);
   if (!id) return;
   const b = detached.get(id)!.win.getBounds();
-  drag = { id, offX: sx - b.x, offY: sy - b.y, overMain: false };
+  drag = { id, offX: sx - b.x, offY: sy - b.y, w: b.width, h: b.height, overMain: false };
 });
 ipcMain.on('widgets:dragMove', (e, sx: number, sy: number) => {
   if (!drag || detachedIdOf(e) !== drag.id) return;
   const d = detached.get(drag.id)!;
-  const b = d.win.getBounds();
   const others: Box[] = [main?.getBounds(), ...[...detached].filter(([k]) => k !== drag!.id).map(([, x]) => x.win.getBounds())].filter((x): x is Rectangle => !!x);
-  const next = snap({ x: Math.round(sx - drag.offX), y: Math.round(sy - drag.offY), width: b.width, height: b.height }, others);
-  d.win.setPosition(next.x, next.y);
+  const next = snap({ x: Math.round(sx - drag.offX), y: Math.round(sy - drag.offY), width: drag.w, height: drag.h }, others);
+  // 위치만 바꾸되 크기도 함께 지정한다. Windows 배율(125% 등)에서는 setPosition·getBounds를 되풀이하면
+  // 반올림 때문에 창이 1px씩 커지는 문제가 있어, 끌기 시작 때 크기로 고정한다
+  d.win.setBounds({ x: next.x, y: next.y, width: drag.w, height: drag.h });
   const p = mainContentPoint(sx, sy);
   if (p) {
     main!.webContents.send('widgets:dragOver', { id: drag.id, ...p });
@@ -342,7 +349,8 @@ ipcMain.on('widgets:dragEnd', (e, sx: number, sy: number) => {
   else if (drag.overMain) main?.webContents.send('widgets:dragOver', null);
   const d = detached.get(drag.id);
   if (d) {
-    d.info.bounds = d.win.getBounds();
+    const b = d.win.getBounds();
+    d.info.bounds = { ...d.info.bounds, x: b.x, y: b.y };
     saveState();
   }
   drag = null;

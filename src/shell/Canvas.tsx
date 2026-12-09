@@ -11,7 +11,7 @@
 //   4) 위젯 추가: Dock에서 고른 위젯(uiStore.placing)이 가운데 떠 있고, 제목줄을 끌어 인디케이터에 놓는다.
 //
 // 포인터 캡처(setPointerCapture): 끄는 동안 포인터가 손잡이 밖·창 밖으로 나가도 그 요소가 계속 이벤트를 받게 한다.
-// 그래서 pointermove/up을 window가 아니라 잡은 요소에 붙이고, 캡처를 잃으면(lostpointercapture) 끌기를 끝낸다.
+// 그래서 pointermove/up을 window가 아니라 잡은 요소에 붙인다. 캡처를 잃으면 버튼이 눌려 있는 동안은 다시 잡고(keepCapture), 아니면 끌기를 끝낸다.
 import { ArrowLeftRight, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, PanelBottom, PanelLeft, PanelRight, PanelTop } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { api, layoutStore } from '../state/app';
@@ -59,6 +59,23 @@ function readDrop(clientX: number, clientY: number): DropTarget | null {
 
 /** 포인터가 창(뷰포트) 밖에 있는지 — 밖에서 놓으면 창 분리 */
 const isOutsideWindow = (ev: PointerEvent) => ev.clientX < 0 || ev.clientY < 0 || ev.clientX > window.innerWidth || ev.clientY > window.innerHeight;
+
+/**
+ * 포인터 캡처를 잃었을 때: 마우스 버튼이 아직 눌려 있고 요소가 화면에 있으면 다시 잡고 끌기를 계속한다.
+ * (Windows 설치형에서는 창 밖으로 끌어내거나 창이 움직이는 동안 캡처가 풀리기도 한다 — 그때 끌기를 끝내면 분리·자석이 안 된다)
+ * 다시 잡을 수 없으면(버튼을 뗐거나 요소가 사라짐) onEnd로 끝낸다.
+ */
+function keepCapture(el: HTMLElement, pointerId: number, ev: PointerEvent, onEnd: () => void) {
+  if (ev.buttons & 1 && el.isConnected) {
+    try {
+      el.setPointerCapture(pointerId);
+      return;
+    } catch {
+      /* 다시 잡을 수 없으면 끝낸다 */
+    }
+  }
+  onEnd();
+}
 
 export function Canvas({ bottomInset }: { bottomInset: number }) {
   const tiles = useStore(layoutStore, (s) => s.tiles);
@@ -180,13 +197,14 @@ export function Canvas({ bottomInset }: { bottomInset: number }) {
       target.removeEventListener('pointermove', move);
       target.removeEventListener('pointerup', up);
       target.removeEventListener('pointercancel', cancel);
-      target.removeEventListener('lostpointercapture', cancel);
+      target.removeEventListener('lostpointercapture', lost);
       uiStore.set({ dragging: false });
       setDrag(null);
       setDrop(null);
     };
     // 터치 제스처 등으로 끌기가 끊기면 아무것도 바꾸지 않고 끝낸다 (끊긴 좌표로 분리·배치하지 않게)
     const cancel = () => cleanup();
+    const lost = (ev: PointerEvent) => keepCapture(target, e.pointerId, ev, cancel);
     const up = (ev: PointerEvent) => {
       cleanup();
       if (!active) return;
@@ -223,7 +241,7 @@ export function Canvas({ bottomInset }: { bottomInset: number }) {
     target.addEventListener('pointermove', move);
     target.addEventListener('pointerup', up);
     target.addEventListener('pointercancel', cancel);
-    target.addEventListener('lostpointercapture', cancel);
+    target.addEventListener('lostpointercapture', lost);
   };
 
   /**
@@ -249,12 +267,13 @@ export function Canvas({ bottomInset }: { bottomInset: number }) {
       target.removeEventListener('pointermove', move);
       target.removeEventListener('pointerup', up);
       target.removeEventListener('pointercancel', up);
-      target.removeEventListener('lostpointercapture', up);
+      target.removeEventListener('lostpointercapture', lost);
     };
+    const lost = (ev: PointerEvent) => keepCapture(target, e.pointerId, ev, up);
     target.addEventListener('pointermove', move);
     target.addEventListener('pointerup', up);
     target.addEventListener('pointercancel', up);
-    target.addEventListener('lostpointercapture', up);
+    target.addEventListener('lostpointercapture', lost);
   };
 
   // 인디케이터는 끄는 중이거나 추가 중인 위젯이 있을 때만. 가운데(위치 교환)는 캔버스 위젯을 옮길 때만 쓸 수 있다

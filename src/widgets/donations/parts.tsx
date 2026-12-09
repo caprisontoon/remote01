@@ -238,7 +238,7 @@ export function ResizableTh({ col, width, min: baseMin = 48, fill, handle = 'rig
       handleEl.removeEventListener('pointermove', move);
       handleEl.removeEventListener('pointerup', up);
       handleEl.removeEventListener('pointercancel', cancel);
-      handleEl.removeEventListener('lostpointercapture', cancel);
+      handleEl.removeEventListener('lostpointercapture', lost);
     };
     const up = (ev: PointerEvent) => {
       stop();
@@ -250,11 +250,23 @@ export function ResizableTh({ col, width, min: baseMin = 48, fill, handle = 'rig
       th.style.width = origTh;
       if (table) table.style.minWidth = origTable;
     };
+    // 캡처가 풀려도 버튼이 눌려 있으면 다시 잡고 계속 (Windows에서 손잡이 밖으로 빠르게 끌 때 등)
+    const lost = (ev: PointerEvent) => {
+      if (ev.buttons & 1 && handleEl.isConnected) {
+        try {
+          handleEl.setPointerCapture(e.pointerId);
+          return;
+        } catch {
+          /* 다시 잡을 수 없으면 취소 */
+        }
+      }
+      cancel();
+    };
     handleEl.setPointerCapture(e.pointerId);
     handleEl.addEventListener('pointermove', move);
     handleEl.addEventListener('pointerup', up);
     handleEl.addEventListener('pointercancel', cancel);
-    handleEl.addEventListener('lostpointercapture', cancel);
+    handleEl.addEventListener('lostpointercapture', lost);
   };
   const w = fill ? undefined : colWidth(widths, scale, { col, width, min: baseMin });
   return (

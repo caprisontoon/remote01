@@ -47,15 +47,28 @@ export function DetachedWidget({ id }: { id: WidgetId }) {
       el.removeEventListener('pointermove', move);
       el.removeEventListener('pointerup', up);
       el.removeEventListener('pointercancel', cancel);
-      el.removeEventListener('lostpointercapture', cancel);
+      el.removeEventListener('lostpointercapture', lost);
       desktop!.widgets.dragEnd(x, y);
     };
     const up = (ev: PointerEvent) => finish(ev.screenX, ev.screenY);
     const cancel = () => finish(last.x, last.y);
+    // Windows에서는 창이 마우스를 따라 움직이는 동안 포인터 캡처가 풀리기도 한다.
+    // 그때 끌기를 끝내 버리면 창이 자석 위치까지 따라오지 못하므로, 버튼이 아직 눌려 있으면 다시 잡고 계속한다
+    const lost = (ev: PointerEvent) => {
+      if (ev.buttons & 1) {
+        try {
+          el.setPointerCapture(e.pointerId);
+          return;
+        } catch {
+          /* 다시 잡을 수 없으면 끝낸다 */
+        }
+      }
+      cancel();
+    };
     el.addEventListener('pointermove', move);
     el.addEventListener('pointerup', up);
     el.addEventListener('pointercancel', cancel);
-    el.addEventListener('lostpointercapture', cancel);
+    el.addEventListener('lostpointercapture', lost);
   };
 
   return (

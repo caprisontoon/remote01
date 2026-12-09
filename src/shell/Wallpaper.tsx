@@ -439,7 +439,18 @@ function Card({ item, z, conf, board, stage, focused, onFocus, onCommit }: { ite
       onPointerMove={move}
       onPointerUp={end}
       onPointerCancel={end}
-      onLostPointerCapture={end}
+      onLostPointerCapture={(e) => {
+        // 버튼이 아직 눌려 있으면 다시 잡고 계속 끈다 (Windows에서 빠르게 끌 때 캡처가 풀리기도 한다)
+        if (e.buttons & 1 && drag.current) {
+          try {
+            e.currentTarget.setPointerCapture(e.pointerId);
+            return;
+          } catch {
+            /* 다시 잡을 수 없으면 끝낸다 */
+          }
+        }
+        end();
+      }}
     >
       <CardFace item={item} conf={conf} board={board} w={W} h={H} />
       {focused &&
