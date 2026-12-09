@@ -23,6 +23,8 @@ import {
   matchByArrival,
   matchFromQueue,
   playingDonationId,
+  replayDonateTime,
+  sameAlert,
   wallImageOf,
 } from './toonaServer';
 
@@ -252,5 +254,42 @@ describe('재생 중인 후원: 알림창이 받은 시각으로 맞춘다 (같�
   it('받은 시각이 없거나 너무 멀면 null', () => {
     expect(matchByArrival(arrivals, ds, p)).toBeNull();
     expect(matchByArrival(arrivals, ds, { ...p, arrivedAt: 60_000 })).toBeNull();
+  });
+});
+
+describe('18자리 시각 키는 글자 그대로 (숫자로 읽으면 끝자리가 바뀐다)', () => {
+  // replay_data 원본 JSON에 숫자로 들어 있는 donate_time
+  const rawB64 = (json: string) => Buffer.from(json).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const rd = rawB64('{"code_ex":100,"donate_time":639319697403044183}');
+  it('replay_data 글자에서 donate_time을 꺼낸다', () => {
+    expect(String(639319697403044183)).not.toBe('639319697403044183'); // 숫자로 읽으면 이렇게 바뀐다
+    expect(replayDonateTime(rd)).toBe('639319697403044183');
+    expect(replayDonateTime(rawB64('{"donate_time":"639319697403044183"}'))).toBe('639319697403044183');
+    expect(replayDonateTime('!!!')).toBeUndefined();
+  });
+  it('웹소켓 후원: 숫자 donate_time 대신 replay_data 글자를 쓴다 (id·다시 재생 시각)', () => {
+    const d = socketToDonation({ code: 101, code_ex: 100, donate_time: 639319697403044183, replay_data: rd, content: { name: '닉', account: 'abc', amount: 1000 } });
+    expect(d?.server.time).toBe('639319697403044183');
+    expect(d?.id).toBe('srv-639319697403044183-abc');
+  });
+  it('맨 위 글자 시각이 있으면 그것을 쓰고, 2^53을 넘는 숫자뿐이면 시각 키를 비운다', () => {
+    expect(socketToDonation({ code: 101, code_ex: 100, donate_time: '639319697403044183', time: 639319697403044183, content: { name: 'a', amount: 1 } })?.server.time).toBe('639319697403044183');
+    const d = socketToDonation({ code: 101, code_ex: 100, time: 639319697403044183, content: { name: 'a', account: 'x', amount: 1 } });
+    expect(d?.server.time).toBe('');
+    expect(d?.createdAt).toBe(tickToMs(639319697403044183)); // 표시 시각은 밀리초면 충분
+  });
+  it('알림 목록: 숫자 time이면 replay_data의 donate_time 글자', () => {
+    const d = alertItemToDonation({ time: 639319697403044183, alert_type: 100, name: 'a', acc: 'x', replay_data: rd });
+    expect(d.server.time).toBe('639319697403044183');
+  });
+});
+
+describe('같은 알림인지 (sameAlert): code_ex가 0인 플랫폼 알림은 code로 종류를 본다', () => {
+  const p = { time: '', donateTime: '', replayData: '', code: 107, codeEx: 0, name: 'twitchuser', amount: 0, codeName: 'bits' };
+  it('같은 이름의 팔로우(103)와 비트(107)를 섞지 않는다', () => {
+    expect(sameAlert({ id: 'f', nickname: 'twitchuser', cash: 0, server: { code: 103 } }, p)).toBe(false);
+    expect(sameAlert({ id: 'b', nickname: 'twitchuser', cash: 0, server: { code: 107 } }, p)).toBe(true);
+    const ds = [{ id: 'f', nickname: 'twitchuser', cash: 0, server: { code: 103 } }, { id: 'b', nickname: 'twitchuser', cash: 0, server: { code: 107 } }];
+    expect(matchFromQueue(['f', 'b'], ds, p)).toEqual({ id: 'b', queue: [] });
   });
 });

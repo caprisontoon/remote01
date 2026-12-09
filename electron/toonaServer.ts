@@ -11,6 +11,7 @@ import nacl from 'tweetnacl';
 import fs from 'node:fs';
 import path from 'node:path';
 import WebSocket from 'ws';
+import { NetTimeoutError, dropSocket, sendRequest } from './netUtil';
 import {
   CLOSE_REASON,
   DEFAULT_SERVER_HOST,
@@ -32,7 +33,7 @@ import {
   type ServerSession,
 } from '../src/api/toonaServer';
 
-const PARTITION = 'persist:toona-server';
+export const PARTITION = 'persist:toona-server';
 /** 로그인 직후 세션 확인: 바로 한 번, 그 뒤 잠깐씩 기다리며 다시 (모두 약 11초) */
 /** 기록용: 응답 모양만 (값은 남기지 않는다) */
 function describeBody(b: unknown): string {
@@ -79,6 +80,10 @@ export class ToonaServer {
   private saved: Saved = { host: DEFAULT_SERVER_HOST, wsBase: '' };
   private sess: ServerSession | null = null;
   private ws: WebSocket | null = null;
+  /** 연결 중(아직 열리지 않은) 소켓과 그 시도를 끝내는 함수. 끊기·로그아웃 때 함께 멈춘다 */
+  private pending: { ws: WebSocket; done: (ok: boolean) => void } | null = null;
+  /** 실시간 연결 세대. 끊기·새 연결마다 올려, 늦게 열린 이전 소켓이 끼어들지 못하게 한다 */
+  private socketGen = 0;
   private pingTimer: NodeJS.Timeout | undefined;
   private retryTimer: NodeJS.Timeout | undefined;
   private missedPongs = 0;
@@ -88,12 +93,23 @@ export class ToonaServer {
   /** 로그아웃 때 지우는 쿠키·저장소 정리. 끝나기 전에 다시 로그인하면 새 로그인 쿠키까지 지워지므로 기다린다 */
   private clearing: Promise<void> | null = null;
 
-  constructor(private emit: (ev: ServerEvent) => void) {
+  /** onLogout: 로그아웃(주소 변경 포함) 때 메인 프로세스의 채팅·알림창 미러도 멈추게 한다 */
+  constructor(
+    private emit: (ev: ServerEvent) => void,
+    private onLogout: () => void = () => undefined,
+  ) {
     try {
       this.saved = { ...this.saved, ...JSON.parse(fs.readFileSync(this.file, 'utf-8')) };
     } catch {
       /* 처음 실행 */
     }
+    // 예전에 저장된 주소가 지금 규칙(https, 이 PC의 http만 예외)에 맞지 않으면 기본 서버로 되돌리고 세션은 버린다
+    if (normalizeHost(this.saved.host) !== this.saved.host) {
+      this.saved.host = DEFAULT_SERVER_HOST;
+      delete this.saved.session;
+      delete this.saved.wsDetected;
+    }
+    if (this.saved.apiHost && normalizeHost(this.saved.apiHost) !== this.saved.apiHost) delete this.saved.apiHost;
     if (this.saved.session) {
       try {
         const raw = safeStorage.isEncryptionAvailable() ? safeStorage.decryptString(Buffer.from(this.saved.session, 'base64')) : Buffer.from(this.saved.session, 'base64').toString();
@@ -171,16 +187,27 @@ export class ToonaServer {
 
   /** 서버 주소 바꾸기. 주소가 바뀌면 로그인 세션은 지운다 */
   configure(host: string, wsBase: string, apiHost?: string) {
-    const h = normalizeHost(host) ?? DEFAULT_SERVER_HOST;
+    // 해시·토큰이 평문으로 나가지 않게 https만 받는다 (이 PC의 테스트 서버 http://127.0.0.1 등은 예외)
+    const h = host.trim() ? normalizeHost(host) : DEFAULT_SERVER_HOST;
+    if (!h) throw new Error('서버 주소는 https:// 주소여야 합니다.');
     const w = wsBase.trim().replace(/\/+$/, '');
-    if (w && !/^wss?:\/\//.test(w)) throw new Error('웹소켓 주소는 wss:// 로 시작해야 합니다.');
+    if (w && !isAllowedSocketBase(w)) throw new Error('웹소켓 주소는 wss:// 로 시작해야 합니다.');
+    const api = apiHost === undefined ? undefined : apiHost.trim() ? normalizeHost(apiHost) : '';
+    if (api === null) throw new Error('통합 API 주소는 https:// 주소여야 합니다.');
+    const prevApi = this.apiBase();
     if (h !== this.saved.host) {
       this.logout();
       delete this.saved.wsDetected;
     }
     this.saved.host = h;
     this.saved.wsBase = w;
-    if (apiHost !== undefined) this.saved.apiHost = normalizeHost(apiHost) ?? '';
+    if (api !== undefined) this.saved.apiHost = api;
+    // 통합 API 주소만 바뀌어도 로그인 토큰을 새 주소로 그냥 보내지 않도록 로그아웃한다.
+    // 화면은 새로고침하지 않으므로 강제 로그아웃으로 알려 다시 로그인하게 한다
+    if (this.sess?.jwt && this.apiBase() !== prevApi) {
+      this.logout();
+      this.emit({ type: 'forceLogout', message: '통합 API 주소가 바뀌어 로그아웃했습니다. 다시 로그인해 주세요.' });
+    }
     this.persist();
     return this.info();
   }
@@ -207,25 +234,13 @@ export class ToonaServer {
   async toonaAdAgree(agree: boolean): Promise<{ ok: boolean; error?: string }> {
     if (!this.sess) return { ok: false, error: '로그인이 필요합니다.' };
     const adHost = toonaAdHost(this.saved.host);
-    const send = (method: 'GET' | 'PUT', url: string, headers: Record<string, string> = {}) =>
-      new Promise<{ status: number; text: string }>((resolve, reject) => {
-        const req = net.request({ url, method });
-        for (const [k, v] of Object.entries(headers)) req.setHeader(k, v);
-        const timer = setTimeout(() => req.abort(), 15_000);
-        req.on('response', (res) => {
-          const chunks: Buffer[] = [];
-          res.on('data', (c) => chunks.push(Buffer.from(c)));
-          res.on('end', () => {
-            clearTimeout(timer);
-            resolve({ status: res.statusCode, text: Buffer.concat(chunks).toString('utf-8') });
-          });
-        });
-        req.on('error', (e) => {
-          clearTimeout(timer);
-          reject(e);
-        });
-        req.end();
-      });
+    // 15초 안에 응답이 없으면 실패로 끝낸다 (중간에 끊겨도 반드시 끝난다)
+    const send = async (method: 'GET' | 'PUT', url: string, headers: Record<string, string> = {}) => {
+      const req = net.request({ url, method });
+      for (const [k, v] of Object.entries(headers)) req.setHeader(k, v);
+      const r = await sendRequest(req, 15_000);
+      return { status: r.status, text: r.body.toString('utf-8') };
+    };
     try {
       const pk = await send('GET', `${adHost}/system/pubkey`);
       this.record('http', `GET ${adHost}/system/pubkey → ${pk.status}`);
@@ -297,48 +312,36 @@ export class ToonaServer {
     if (!url.startsWith(`${this.saved.host}/`) && !url.startsWith(`${this.apiBase()}/`)) return Promise.reject(new Error(`허용되지 않은 주소: ${url}`));
     const method = o.method ?? (o.form || o.json !== undefined ? 'POST' : 'GET');
     const body = o.json !== undefined ? JSON.stringify(o.json) : o.form ? encodeForm(o.form) : undefined;
-    return new Promise((resolve, reject) => {
-      const req = net.request({ url, method, session: this.ses, useSessionCookies: true });
-      req.setHeader('Content-Type', o.json !== undefined ? 'application/json; charset=UTF-8' : 'application/x-www-form-urlencoded; charset=UTF-8');
-      req.setHeader('Accept', o.binary ? '*/*' : 'application/json, text/plain, */*');
-      if (this.sess?.jwt && !o.noAuth) req.setHeader('Authorization', `Bearer ${this.sess.jwt}`);
-      for (const [k, v] of Object.entries(o.headers ?? {})) req.setHeader(k, v);
-      const timer = setTimeout(() => req.abort(), 15_000);
-      req.on('response', (res) => {
-        const chunks: Buffer[] = [];
-        res.on('data', (c) => chunks.push(Buffer.from(c)));
-        res.on('end', () => {
-          clearTimeout(timer);
-          const buf = Buffer.concat(chunks);
-          if (o.binary && res.statusCode === 200) {
-            const cd = String(res.headers['content-disposition'] ?? '');
-            const fileName = /filename\*=UTF-8''([^;]+)/i.exec(cd)?.[1] ?? /filename="?([^";]+)"?/i.exec(cd)?.[1];
-            this.record('http', `${method} ${url} → ${res.statusCode} (파일 ${buf.length}바이트)`);
-            return resolve({ status: res.statusCode, body: null, buffer: buf, fileName: fileName ? decodeURIComponent(fileName) : undefined });
-          }
-          const text = buf.toString('utf-8');
-          let parsed: unknown = text;
-          try {
-            parsed = text ? JSON.parse(text) : null;
-          } catch {
-            /* HTML 등은 문자열 그대로 */
-          }
-          this.record('http', `${method} ${url} → ${res.statusCode}${body ? ` (보냄: ${body.slice(0, 2000)})` : ''}`, parsed);
-          resolve({ status: res.statusCode, body: parsed });
-        });
-      });
-      req.on('error', (err) => {
-        clearTimeout(timer);
-        this.record('http', `${method} ${url} → 오류 ${err.message}`);
-        reject(err);
-      });
-      req.on('abort', () => {
-        clearTimeout(timer);
-        this.record('http', `${method} ${url} → 시간 초과`);
-        reject(new Error('서버 응답이 없습니다 (15초).'));
-      });
-      req.end(body);
-    });
+    return (async () => {
+      let res;
+      try {
+        const req = net.request({ url, method, session: this.ses, useSessionCookies: true });
+        req.setHeader('Content-Type', o.json !== undefined ? 'application/json; charset=UTF-8' : 'application/x-www-form-urlencoded; charset=UTF-8');
+        req.setHeader('Accept', o.binary ? '*/*' : 'application/json, text/plain, */*');
+        if (this.sess?.jwt && !o.noAuth) req.setHeader('Authorization', `Bearer ${this.sess.jwt}`);
+        for (const [k, v] of Object.entries(o.headers ?? {})) req.setHeader(k, v);
+        res = await sendRequest(req, 15_000, body);
+      } catch (err) {
+        this.record('http', `${method} ${url} → ${err instanceof NetTimeoutError ? '시간 초과' : `오류 ${(err as Error).message}`}`);
+        throw err;
+      }
+      const buf = res.body;
+      if (o.binary && res.status === 200) {
+        const cd = String(res.headers['content-disposition'] ?? '');
+        const fileName = /filename\*=UTF-8''([^;]+)/i.exec(cd)?.[1] ?? /filename="?([^";]+)"?/i.exec(cd)?.[1];
+        this.record('http', `${method} ${url} → ${res.status} (파일 ${buf.length}바이트)`);
+        return { status: res.status, body: null, buffer: buf, fileName: fileName ? decodeURIComponent(fileName) : undefined };
+      }
+      const text = buf.toString('utf-8');
+      let parsed: unknown = text;
+      try {
+        parsed = text ? JSON.parse(text) : null;
+      } catch {
+        /* HTML 등은 문자열 그대로 */
+      }
+      this.record('http', `${method} ${url} → ${res.status}${body ? ` (보냄: ${body.slice(0, 2000)})` : ''}`, parsed);
+      return { status: res.status, body: parsed };
+    })();
   }
 
   /** 투네이션 도메인의 텍스트 받기 (그림 후원 획 데이터 등). 쿠키·토큰은 보내지 않는다 */
@@ -351,22 +354,15 @@ export class ToonaServer {
     }
     const sameServer = u.origin === new URL(this.saved.host).origin;
     if (!sameServer && (u.protocol !== 'https:' || !/(^|\.)(toon\.at|toona\.xyz)$/.test(u.hostname))) return Promise.resolve(null);
-    return new Promise((resolve) => {
-      const req = net.request({ url: u.toString(), method: 'GET' });
-      const timer = setTimeout(() => req.abort(), 15_000);
-      req.on('response', (res) => {
-        const chunks: Buffer[] = [];
-        res.on('data', (c) => chunks.push(Buffer.from(c)));
-        res.on('end', () => {
-          clearTimeout(timer);
-          this.record('http', `GET ${u.origin}${u.pathname} → ${res.statusCode} (${chunks.reduce((n, c) => n + c.length, 0)}바이트)`);
-          resolve(res.statusCode === 200 ? Buffer.concat(chunks).toString('utf-8') : null);
-        });
-      });
-      req.on('error', () => resolve(null));
-      req.on('abort', () => resolve(null));
-      req.end();
-    });
+    return (async () => {
+      try {
+        const res = await sendRequest(net.request({ url: u.toString(), method: 'GET' }), 15_000);
+        this.record('http', `GET ${u.origin}${u.pathname} → ${res.status} (${res.body.length}바이트)`);
+        return res.status === 200 ? res.body.toString('utf-8') : null;
+      } catch {
+        return null;
+      }
+    })();
   }
 
   /**
@@ -375,9 +371,10 @@ export class ToonaServer {
    */
   async call(c: ServerCall, parent: BrowserWindow | null): Promise<HttpResult & { saved?: string }> {
     if (!this.sess) throw new Error('로그인이 필요합니다.');
-    if (!CALL_PREFIXES.some((p) => c.path.startsWith(p))) throw new Error(`허용되지 않은 경로: ${c.path}`);
     const base = c.base === 'api' ? this.apiBase() : this.saved.host;
     const url = base + fillPath(c.path, { hash: this.sess.hash, ...(c.vars ?? {}) });
+    // 접두어는 주소를 정리한 뒤(/service/../x, %2e%2e 등을 푼 뒤)의 최종 경로로 확인한다. 실제 요청도 이 정리된 경로로 간다
+    if (!isAllowedCallUrl(url, base)) throw new Error(`허용되지 않은 경로: ${c.path}`);
     // 폼 값 '{hash}'는 세션 해시로 채운다 (렌더러는 해시를 모른다)
     const form = c.form ? Object.fromEntries(Object.entries(c.form).map(([k, v]) => [k, v === '{hash}' ? this.sess!.hash : v])) : undefined;
     let r = await this.request(url, { method: c.method, form, json: c.json, binary: !!c.download });
@@ -608,7 +605,8 @@ export class ToonaServer {
       win.webContents.on('did-navigate-in-page', (_e, url) => void check(url));
       win.webContents.on('did-fail-load', (_e, code, desc, url, isMain) => {
         if (isMain && code !== -3) {
-          this.record('info', `로그인 창 불러오기 실패: ${desc} (${url})`);
+          // 주소의 쿼리(OAuth code·state 등)는 내보내는 연동 기록에 남기지 않는다
+          this.record('info', `로그인 창 불러오기 실패: ${desc} (${hostAndPath(url)})`);
           let failed = host.host;
           try {
             failed = new URL(url).host || host.host;
@@ -627,6 +625,7 @@ export class ToonaServer {
   async loginWithController(input: string): Promise<LoginResult> {
     const c = parseControllerUrl(input);
     if (!c) return { ok: false, error: '웹 리모컨 주소(https://…/widget/controller/…)를 확인해 주세요.' };
+    if (normalizeHost(c.host) !== c.host) return { ok: false, error: '웹 리모컨 주소는 https:// 주소여야 합니다.' };
     const prev = { saved: { ...this.saved }, sess: this.sess };
     // 확인하는 동안만 새 주소·해시를 쓴다. 기존 실시간 연결은 확인이 끝난 뒤에 끊는다
     if (c.host !== this.saved.host) {
@@ -654,6 +653,7 @@ export class ToonaServer {
   logout() {
     this.disconnect();
     this.saveSession(null);
+    this.onLogout();
     // 로그인 쿠키·저장소를 지운다. 오래 걸릴 수 있어(캐시 포함 시) 캐시는 빼고, 끝날 때까지 다음 로그인 창을 열지 않는다
     const started = Date.now();
     const p: Promise<void> = this.ses
@@ -693,17 +693,14 @@ export class ToonaServer {
 
   async connect() {
     if (!this.sess) return;
-    // 이전 연결이 남아 있으면 닫고 새로 연결한다
-    clearTimeout(this.retryTimer);
-    clearInterval(this.pingTimer);
-    this.ws?.removeAllListeners();
-    this.ws?.terminate();
-    this.ws = null;
+    // 이전 연결(연결 중인 것 포함)이 남아 있으면 닫고 새로 연결한다
+    const gen = this.stopSocket();
     this.socketWanted = true;
     const candidates = await this.socketCandidates();
     for (const base of candidates) {
-      if (!this.socketWanted) return;
-      const ok = await this.open(base);
+      // 주소를 찾는 동안 끊기·로그아웃·다른 연결이 시작됐으면 이 시도는 그만둔다
+      if (gen !== this.socketGen || !this.socketWanted) return;
+      const ok = await this.open(base, gen);
       if (ok) {
         if (!this.saved.wsBase && this.saved.wsDetected !== base) {
           this.saved.wsDetected = base;
@@ -712,19 +709,31 @@ export class ToonaServer {
         return;
       }
     }
+    if (gen !== this.socketGen || !this.socketWanted) return;
     this.emit({ type: 'socket', state: 'closed', message: `실시간 연결 주소를 찾지 못했습니다 (시도: ${candidates.join(', ')}). 설정에서 웹소켓 주소를 직접 입력할 수 있습니다.` });
     this.retryTimer = setTimeout(() => void this.connect(), RECONNECT_MS * 3);
   }
 
-  private open(base: string): Promise<boolean> {
+  private open(base: string, gen: number): Promise<boolean> {
     return new Promise((resolve) => {
-      if (!this.sess) return resolve(false);
+      if (!this.sess || gen !== this.socketGen) return resolve(false);
       const url = socketUrl(base, this.sess.hash);
       this.emit({ type: 'socket', state: 'connecting', url: base });
       this.record('ws', `연결 시도 ${base}/…`);
       const ws = new WebSocket(url, { headers: { Origin: this.saved.host }, handshakeTimeout: 6000 });
+      const stale = () => gen !== this.socketGen;
+      const settle = (ok: boolean) => {
+        if (this.pending?.ws === ws) this.pending = null;
+        resolve(ok);
+      };
+      this.pending = { ws, done: settle };
       let opened = false;
       ws.on('open', () => {
+        // 연결되는 사이에 끊기·새 연결이 있었으면 이 소켓은 버린다
+        if (stale()) {
+          dropSocket(ws);
+          return settle(false);
+        }
         opened = true;
         this.ws = ws;
         this.missedPongs = 0;
@@ -740,9 +749,10 @@ export class ToonaServer {
           }
           ws.send('#ping');
         }, PING_MS);
-        resolve(true);
+        settle(true);
       });
       ws.on('message', (raw) => {
+        if (stale()) return;
         const text = raw.toString();
         if (text === '#pong') {
           this.missedPongs = 0;
@@ -758,13 +768,15 @@ export class ToonaServer {
         this.emit({ type: 'message', data });
       });
       ws.on('close', (code, reason) => {
+        if (stale()) return settle(false);
         clearInterval(this.pingTimer);
         if (this.ws === ws) this.ws = null;
         this.record('ws', `닫힘 code=${code} ${reason.toString()}`);
-        if (!opened) return resolve(false);
+        if (!opened) return settle(false);
         if (CLOSE_REASON[code]) {
           this.socketWanted = false;
           this.saveSession(null);
+          this.onLogout();
           this.emit({ type: 'forceLogout', message: CLOSE_REASON[code] });
           return;
         }
@@ -775,21 +787,32 @@ export class ToonaServer {
       ws.on('error', (err) => {
         this.record('ws', `오류 ${err.message}`);
         if (!opened) {
-          ws.removeAllListeners();
-          ws.terminate();
-          resolve(false);
+          dropSocket(ws);
+          settle(false);
         }
       });
     });
   }
 
-  disconnect() {
-    this.socketWanted = false;
+  /** 지금 연결과 연결 중인 시도를 모두 멈추고 새 세대 번호를 돌려준다 */
+  private stopSocket(): number {
+    this.socketGen++;
     clearTimeout(this.retryTimer);
     clearInterval(this.pingTimer);
-    this.ws?.removeAllListeners();
-    this.ws?.terminate();
+    if (this.ws) dropSocket(this.ws);
     this.ws = null;
+    const p = this.pending;
+    this.pending = null;
+    if (p) {
+      dropSocket(p.ws);
+      p.done(false);
+    }
+    return this.socketGen;
+  }
+
+  disconnect() {
+    this.socketWanted = false;
+    this.stopSocket();
   }
 }
 
@@ -834,14 +857,50 @@ export function encodeForm(obj: Record<string, unknown>): string {
   return out.join('&');
 }
 
+/** 이 PC 안의 주소 (테스트용 가짜 서버). 여기만 http·ws를 허용한다 */
+const isLoopback = (hostname: string) => hostname === '127.0.0.1' || hostname === 'localhost' || hostname === '[::1]';
+
+/** 서버 주소를 https://호스트 꼴로 정리한다. https가 아니면(이 PC의 http는 예외) null */
 export function normalizeHost(input: string): string | null {
   const s = input.trim();
-  if (!s) return null;
+  // 다른 프로토콜(ftp:// 등)은 https://를 붙여 엉뚱한 호스트로 읽히지 않게 바로 거절한다
+  if (!s || (/^[a-z][a-z0-9+.-]*:\/\//i.test(s) && !/^https?:\/\//i.test(s))) return null;
   try {
-    const u = new URL(/^https?:\/\//.test(s) ? s : `https://${s}`);
+    const u = new URL(/^https?:\/\//i.test(s) ? s : `https://${s}`);
+    if (u.protocol !== 'https:' && !(u.protocol === 'http:' && isLoopback(u.hostname))) return null;
     return `${u.protocol}//${u.host}`;
   } catch {
     return null;
+  }
+}
+
+/** 직접 지정한 웹소켓 주소: wss만 (이 PC의 ws는 예외) */
+export function isAllowedSocketBase(input: string): boolean {
+  try {
+    const u = new URL(input);
+    return u.protocol === 'wss:' || (u.protocol === 'ws:' && isLoopback(u.hostname));
+  } catch {
+    return false;
+  }
+}
+
+/** 범용 요청 주소가 정해진 서버의 허용된 경로인지 (주소를 정리한 최종 경로로 확인) */
+export function isAllowedCallUrl(url: string, base: string): boolean {
+  try {
+    const u = new URL(url);
+    return u.origin === new URL(base).origin && CALL_PREFIXES.some((p) => u.pathname.startsWith(p));
+  } catch {
+    return false;
+  }
+}
+
+/** 기록용 주소: 호스트와 경로만 (쿼리·해시는 버린다) */
+function hostAndPath(url: string): string {
+  try {
+    const u = new URL(url);
+    return `${u.host}${u.pathname}`;
+  } catch {
+    return '(주소 읽기 실패)';
   }
 }
 

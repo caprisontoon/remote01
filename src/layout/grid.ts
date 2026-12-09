@@ -5,7 +5,6 @@
 
 import type { CanvasEdge, DockDirection, Rect, Tiles, WidgetId } from '../types';
 
-export const EPS = 1e-6;
 const near = (a: number, b: number) => Math.abs(a - b) < 1e-4;
 const overlaps = (aStart: number, aSize: number, bStart: number, bSize: number) =>
   Math.max(aStart, bStart) < Math.min(aStart + aSize, bStart + bSize) - 1e-4;
@@ -59,6 +58,8 @@ export function swapTiles(tiles: Tiles, a: WidgetId, b: WidgetId): Tiles | null 
  */
 export function insertAtEdge(tiles: Tiles, id: WidgetId, edge: CanvasEdge, min: MinSize): Tiles | null {
   const others = entries(tiles).filter(([k]) => k !== id);
+  // 혼자 남은 위젯을 가장자리로 옮기면 반만 차지하고 나머지가 비었다 → 캔버스 전체를 쓴다
+  if (others.length === 0) return { [id]: { x: 0, y: 0, w: 1, h: 1 } } as Tiles;
   const horizontal = edge === 'left' || edge === 'right';
   const lines = new Set(others.map(([, r]) => (horizontal ? r.x : r.y).toFixed(4)));
   const thickness = Math.min(0.5, Math.max(horizontal ? min(id).w : min(id).h, 1 / (lines.size + 1)));

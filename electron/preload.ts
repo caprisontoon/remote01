@@ -16,6 +16,10 @@ contextBridge.exposeInMainWorld('toona', {
     toggleMaximize: () => ipcRenderer.send('window:toggleMaximize'),
     close: () => ipcRenderer.send('window:close'),
     setPinned: (on: boolean) => ipcRenderer.send('window:setPinned', on),
+    /** 이 창이 지금 최대화되어 있는지 */
+    isMaximized: (): Promise<boolean> => ipcRenderer.invoke('window:isMaximized'),
+    /** 최대화 상태가 바뀔 때(불러온 직후 한 번 포함) 알림. 돌려준 함수로 구독을 끝낸다 */
+    onMaximized: (cb: (maximized: boolean) => void) => on('window:maximized', cb),
   },
   wallpaper: {
     open: () => ipcRenderer.send('wallpaper:open'),
@@ -67,7 +71,6 @@ contextBridge.exposeInMainWorld('toona', {
     chatStop: () => ipcRenderer.invoke('server:chatStop'),
     alertboxStart: (url: string) => ipcRenderer.invoke('server:alertboxStart', url),
     alertboxStop: () => ipcRenderer.invoke('server:alertboxStop'),
-    alertboxAlign: (t: { at: number; codeEx?: number; name?: string; amount?: number }) => ipcRenderer.invoke('server:alertboxAlign', t),
     onEvent: (cb: (ev: unknown) => void) => on('server:event', cb),
   },
   updates: {

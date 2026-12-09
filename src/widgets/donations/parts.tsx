@@ -199,33 +199,59 @@ export function ResizableTh({ col, width, min: baseMin = 48, fill, handle = 'rig
   const min = Math.round(baseMin * scale);
   const start = (e: React.PointerEvent) => {
     e.preventDefault();
-    const th = (e.currentTarget as HTMLElement).parentElement!;
+    const handleEl = e.currentTarget as HTMLElement;
+    const th = handleEl.parentElement!;
     const table = th.closest('table') as HTMLTableElement | null;
     const startX = e.clientX;
     const startW = th.getBoundingClientRect().width;
     const startTable = table ? parseFloat(table.style.minWidth) || 0 : 0;
     // 왼쪽 손잡이(맨 끝 일시 칸): 왼쪽으로 끌면 넓어진다
     const next = (x: number) => Math.max(min, Math.round(startW + (handle === 'left' ? startX - x : x - startX)));
+    const scroller = table?.parentElement ?? null;
+    let lastTableW = table?.getBoundingClientRect().width ?? 0;
     const move = (ev: PointerEvent) => {
       const w = next(ev.clientX);
       th.style.width = `${w}px`;
       // 표 최소 폭도 같이 늘리고 줄여, 다른 칸이 밀려 줄어들지 않게
       if (table && startTable) table.style.minWidth = `${startTable + (w - startW)}px`;
+      // 왼쪽 손잡이(맨 끝 일시 칸): 표가 위젯보다 넓으면 늘어난 만큼 가로 스크롤도 옮겨, 선이 마우스를 따라오게 한다
+      if (handle === 'left' && table && scroller) {
+        const tw = table.getBoundingClientRect().width;
+        scroller.scrollLeft += tw - lastTableW;
+        lastTableW = tw;
+      }
+    };
+    // 손잡이가 포인터를 붙잡아, 끄는 동안 다른 곳의 움직임·터치가 끼어들지 않게 한다
+    const origTh = th.style.width;
+    const origTable = table?.style.minWidth ?? '';
+    const stop = () => {
+      handleEl.removeEventListener('pointermove', move);
+      handleEl.removeEventListener('pointerup', up);
+      handleEl.removeEventListener('pointercancel', cancel);
+      handleEl.removeEventListener('lostpointercapture', cancel);
     };
     const up = (ev: PointerEvent) => {
-      document.removeEventListener('pointermove', move);
-      document.removeEventListener('pointerup', up);
+      stop();
       api.updateSettings({ columnWidths: { ...widths, [col]: next(ev.clientX) } });
     };
-    document.addEventListener('pointermove', move);
-    document.addEventListener('pointerup', up);
+    // 끊기면(터치 제스처 등) 저장하지 않고 원래 폭으로
+    const cancel = () => {
+      stop();
+      th.style.width = origTh;
+      if (table) table.style.minWidth = origTable;
+    };
+    handleEl.setPointerCapture(e.pointerId);
+    handleEl.addEventListener('pointermove', move);
+    handleEl.addEventListener('pointerup', up);
+    handleEl.addEventListener('pointercancel', cancel);
+    handleEl.addEventListener('lostpointercapture', cancel);
   };
   const w = fill ? undefined : colWidth(widths, scale, { col, width, min: baseMin });
   return (
     <th style={w ? { width: w, minWidth: min } : { minWidth: Math.round(FILL_MIN * scale) }} className={`relative h-8 px-2.5 text-caption text-text-secondary text-left whitespace-nowrap overflow-hidden text-ellipsis ${className}`}>
       {children}
       {fill ? null : (
-        <span role="separator" aria-label="셀 넓이 조절" onPointerDown={start} className={`group/rs absolute ${handle === 'left' ? '-left-1' : '-right-1'} top-0 z-[1] h-full w-3 cursor-col-resize flex justify-center`}>
+        <span role="separator" aria-label="셀 넓이 조절" onPointerDown={start} className={`group/rs absolute ${handle === 'left' ? '-left-1' : '-right-1'} top-0 z-[1] h-full w-3 cursor-col-resize touch-none flex justify-center`}>
           <span className="my-2 w-px bg-line-strong/60 group-hover/rs:my-0 group-hover/rs:w-0.5 group-hover/rs:bg-live" />
         </span>
       )}

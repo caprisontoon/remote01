@@ -5,7 +5,6 @@ import type { CrewMember, CrewSeason, CrewState } from '../types';
 export const CREW_MAX_JOINED = 20;
 export const MANUAL_MIN = 1;
 export const MANUAL_MAX = 1_000_000;
-export const MULTIPLIERS = [1, 1.5, 2, 3, 5] as const;
 
 /** 두 위젯이 함께 보는 상태 */
 export interface CrewGate {

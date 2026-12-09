@@ -162,7 +162,7 @@ function DrawRows({ list, compact, selectable }: { list: Donation[]; compact: bo
         </thead>
         <tbody>
           {list.map((d) => (
-            <tr key={d.id} data-id={d.id} className={`group h-[46px] border-b border-line-subtle ${d.completed ? 'muted-row text-text-tertiary' : playingIds.includes(d.id) ? 'playing-row text-text-body' : 'text-text-body hover:bg-surface-sunken'}`}>
+            <tr key={d.id} data-id={d.id} tabIndex={0} className={`group h-[46px] border-b border-line-subtle ${d.completed ? 'muted-row text-text-tertiary' : playingIds.includes(d.id) ? 'playing-row text-text-body' : 'text-text-body hover:bg-surface-sunken'}`}>
               {selectable && (
                 <td className="pl-[14px] pr-1"><input type="checkbox" aria-label="선택" className="accent-brand" disabled={d.completed} checked={checked.has(d.id)} onChange={() => toggle(d.id)} /></td>
               )}
@@ -176,8 +176,8 @@ function DrawRows({ list, compact, selectable }: { list: Donation[]; compact: bo
               <td className="px-2.5 truncate" title={d.title}>{d.title}</td>
               <td className={`px-2.5 truncate font-semibold ${d.completed ? '' : 'text-text'}`} title={d.item} translate="no">{d.item}</td>
               <td className="pl-1.5 pr-[14px] text-right">
-                <div className="group-hover:hidden text-caption text-text-tertiary">{relativeTime(d.createdAt, now)}</div>
-                <div className="hidden group-hover:flex justify-end"><RowButtons d={d} blocked={false} /></div>
+                <div className="group-hover:hidden group-focus-within:hidden text-caption text-text-tertiary">{relativeTime(d.createdAt, now)}</div>
+                <div className="hidden group-hover:flex group-focus-within:flex justify-end"><RowButtons d={d} blocked={false} /></div>
               </td>
             </tr>
           ))}

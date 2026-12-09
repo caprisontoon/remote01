@@ -32,14 +32,28 @@ export function DetachedWidget({ id }: { id: WidgetId }) {
     const el = e.currentTarget as HTMLElement;
     el.setPointerCapture(e.pointerId);
     desktop.widgets.dragStart(e.screenX, e.screenY);
-    const move = (ev: PointerEvent) => desktop!.widgets.dragMove(ev.screenX, ev.screenY);
-    const up = (ev: PointerEvent) => {
+    let last = { x: e.screenX, y: e.screenY };
+    const move = (ev: PointerEvent) => {
+      last = { x: ev.screenX, y: ev.screenY };
+      desktop!.widgets.dragMove(ev.screenX, ev.screenY);
+    };
+    // 끝나거나 끊기면(pointercancel·캡처 잃음) 꼭 dragEnd를 보낸다 — 안 보내면 메인 창이 끌기 중 상태로 남는다
+    let ended = false;
+    const finish = (x: number, y: number) => {
+      if (ended) return;
+      ended = true;
       el.removeEventListener('pointermove', move);
       el.removeEventListener('pointerup', up);
-      desktop!.widgets.dragEnd(ev.screenX, ev.screenY);
+      el.removeEventListener('pointercancel', cancel);
+      el.removeEventListener('lostpointercapture', cancel);
+      desktop!.widgets.dragEnd(x, y);
     };
+    const up = (ev: PointerEvent) => finish(ev.screenX, ev.screenY);
+    const cancel = () => finish(last.x, last.y);
     el.addEventListener('pointermove', move);
     el.addEventListener('pointerup', up);
+    el.addEventListener('pointercancel', cancel);
+    el.addEventListener('lostpointercapture', cancel);
   };
 
   return (

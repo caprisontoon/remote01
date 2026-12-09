@@ -14,6 +14,8 @@ installKindColors();
 setupPwa();
 // 다국어: 그려진 화면 글자를 설정한 언어로 (설정 > 기본 > 언어)
 installDomTranslation();
+// 파일을 창에 끌어 놓아도 브라우저가 그 파일로 이동하지 않게 (리모컨 화면이 사라지는 것 방지)
+for (const type of ['dragover', 'drop'] as const) window.addEventListener(type, (e) => e.preventDefault());
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

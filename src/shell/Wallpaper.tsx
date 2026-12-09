@@ -33,6 +33,11 @@ export function WallpaperWindow() {
   const [original, setOriginal] = useState<WallpaperItem[]>([]);
   const [items, setItems] = useState<WallpaperItem[]>([]);
   const [added, setAdded] = useState<Set<number>>(new Set());
+  // 저장 요청이 끝났을 때의 최신 값 (저장 중에 바뀐 것을 남기려고)
+  const itemsRef = useRef(items);
+  itemsRef.current = items;
+  const addedRef = useRef(added);
+  addedRef.current = added;
   const [dirty, setDirty] = useState(false);
   const [focus, setFocus] = useState<number | null>(null);
   const [imagePicker, setImagePicker] = useState<{ idx: number; before: Pick<WallpaperItem, 'path' | 'extra_path'> } | null>(null);
@@ -137,20 +142,32 @@ export function WallpaperWindow() {
     setDirty(true);
   };
 
+  /**
+   * 저장 결과 적용: 저장하는 동안 옮긴 카드·새로 들어온 후원은 덮어쓰지 않고 남긴다
+   * (저장 중에 받은 후원은 후원 리스트의 받은 목록에서 이미 빠져, 덮어쓰면 다시 받을 수 없다)
+   */
+  const applySaved = (result: WallpaperItem[], sent: WallpaperItem[], sentAdded: Set<number>) => {
+    const later = itemsRef.current.filter((x) => !sent.includes(x) && !sentAdded.has(x.wall_paper_idx));
+    const laterIdx = new Set(later.map((x) => x.wall_paper_idx));
+    setOriginal(result);
+    setItems([...result.filter((x) => !laterIdx.has(x.wall_paper_idx)), ...later]);
+    setAdded(new Set([...addedRef.current].filter((i) => !sentAdded.has(i))));
+    setDirty(later.length > 0);
+    setFocus(null);
+  };
+
   const save = async (): Promise<boolean> => {
     if (!board || saving) return false;
     setSaving(true);
+    const sent = items;
+    const sentAdded = added;
     const result = await api.saveWallpaper(savePayload(board, original, items, added));
     setSaving(false);
     if (!result) {
       flash('저장에 실패하였습니다.', true);
       return false;
     }
-    setOriginal(result);
-    setItems(result);
-    setAdded(new Set());
-    setDirty(false);
-    setFocus(null);
+    applySaved(result, sent, sentAdded);
     flash('저장했습니다. 방송 화면에 반영됩니다.');
     return true;
   };
@@ -159,14 +176,12 @@ export function WallpaperWindow() {
     if (!board) return;
     setDialog(null);
     setSaving(true);
+    const sent = items;
+    const sentAdded = added;
     const result = await api.saveWallpaper(savePayload(board, original, [], new Set()));
     setSaving(false);
     if (!result) return flash('저장에 실패하였습니다.', true);
-    setOriginal(result);
-    setItems(result);
-    setAdded(new Set());
-    setDirty(false);
-    setFocus(null);
+    applySaved(result, sent, sentAdded);
     flash('배치된 벽지를 모두 초기화했습니다.');
   };
 
@@ -237,9 +252,11 @@ export function WallpaperWindow() {
           }}
         >
           <StageBackground hidden={board.disabled} empty={items.length === 0} />
-          {items.map((it) => (
+          {/* 그리는 순서는 번호순으로 고정하고 겹침 순서는 zIndex로 — 앞으로 가져오기가 DOM을 옮기면 끌던 카드가 포인터 캡처를 잃는다 */}
+          {[...items].sort((a, c) => a.wall_paper_idx - c.wall_paper_idx).map((it) => (
             <Card
               key={it.wall_paper_idx}
+              z={items.indexOf(it) + 1}
               item={it}
               conf={board.conf}
               board={board}
@@ -364,7 +381,7 @@ const HANDLE_POS: Record<Handle, string> = {
 };
 
 /** 벽지 카드: 끌어서 이동, 선택하면 8방향 손잡이로 크기 조절. 놓을 때 저장 대기 목록에 반영 */
-function Card({ item, conf, board, stage, focused, onFocus, onCommit }: { item: WallpaperItem; conf: WallpaperConf; board: WallpaperBoard; stage: { w: number; h: number }; focused: boolean; onFocus: () => void; onCommit: (b: Box) => void }) {
+function Card({ item, z, conf, board, stage, focused, onFocus, onCommit }: { item: WallpaperItem; z: number; conf: WallpaperConf; board: WallpaperBoard; stage: { w: number; h: number }; focused: boolean; onFocus: () => void; onCommit: (b: Box) => void }) {
   const box0: Box = { x: item.position.x_coordinate, y: item.position.y_coordinate, w: item.size.width, h: item.size.height };
   const [live, setLive] = useState<Box | null>(null);
   const drag = useRef<{ mode: 'move' | Handle; sx: number; sy: number; box: Box } | null>(null);
@@ -398,11 +415,12 @@ function Card({ item, conf, board, stage, focused, onFocus, onCommit }: { item: 
       role="button"
       aria-label={`벽지 ${decodeText(item.donation_information.name) || '익명의 후원자'} ${item.donation_information.donation_amount}캐시`}
       className={`absolute touch-none cursor-move ${focused ? 'outline outline-2 outline-dashed outline-[#519cff] outline-offset-2' : ''}`}
-      style={{ left: b.x * stage.w, top: b.y * stage.h, width: W, height: H, zIndex: focused ? 500 : undefined }}
+      style={{ left: b.x * stage.w, top: b.y * stage.h, width: W, height: H, zIndex: focused ? 500 : z }}
       onPointerDown={(e) => start(e, 'move')}
       onPointerMove={move}
       onPointerUp={end}
       onPointerCancel={end}
+      onLostPointerCapture={end}
     >
       <CardFace item={item} conf={conf} board={board} w={W} h={H} />
       {focused &&
@@ -481,7 +499,9 @@ function CardFace({ item, conf, board, w, h }: { item: WallpaperItem; conf: Wall
 /** 주소 후보를 차례로 시도하는 이미지 (개발 서버 이미지 위치가 확인되지 않아 여러 곳을 시도한다) */
 function FallbackImage({ urls, className }: { urls: string[]; className?: string }) {
   const [i, setI] = useState(0);
-  useEffect(() => setI(0), [urls]);
+  // 주소 목록 내용이 바뀔 때만 처음 후보로 (배열은 그릴 때마다 새로 만들어져, 배열로 비교하면 이미지가 깜빡인다)
+  const key = urls.join('|');
+  useEffect(() => setI(0), [key]);
   if (i >= urls.length) return <div className={`${className} flex items-center justify-center text-white/40`}><ImageIcon size={20} /></div>;
   return <img src={urls[i]} alt="" draggable={false} className={className} onError={() => setI((n) => n + 1)} />;
 }

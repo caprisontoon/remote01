@@ -21,6 +21,12 @@ export interface AlertboxPlaying {
   arrivedAt: number;
 }
 
+/** 통합 알림창 전용 저장 공간 (권한 설정도 이 이름으로 한다) */
+export const ALERTBOX_PARTITION = 'persist:toona-alertbox';
+
+/** 읽기 한 번이 이보다 오래 걸리면 알림창이 멈춘 것으로 본다 */
+const POLL_HUNG_MS = 10_000;
+
 export type AlertboxState = { state: 'off' } | { state: 'loading' } | { state: 'ready' } | { state: 'error'; message: string };
 
 const READ = `(() => {
@@ -41,12 +47,6 @@ const READ = `(() => {
       if (typeof orig === 'function') sm[k] = function (e) { stamp(e); return orig.apply(this, arguments); };
     }
     sm.__tnStamp = true;
-    // 대기열에서 빠진 알림을 보관 (재생 위치를 뒤로 맞출 때 되살린다)
-    const q = sm.queue;
-    if (q && typeof q.shift === 'function') {
-      const shift = q.shift;
-      q.shift = function () { const o = shift.apply(this, arguments); if (o && o.__tnAt) { const g = (window.__tnGone = window.__tnGone || []); g.push(o); if (g.length > 300) g.splice(0, g.length - 300); } return o; };
-    }
   }
   // 알림이 저절로 끝난 직후(알림 사이 1초)에 온 스킵은 아직 보여 주지 않은 다음 알림을 버린다.
   // 이때 방송 화면(OBS)의 알림창이 조금 늦게 끝나는 중이었다면 그쪽은 지금 알림을 넘겨, 두 알림창이 한 칸 어긋날 수 있다
@@ -89,47 +89,6 @@ const READ = `(() => {
   } };
 })()`;
 
-/**
- * 재생 위치 맞추기: 크리에이터가 "지금 방송 화면에서 재생 중인 후원"을 고르면, 보이지 않는 알림창의 대기열을
- * [그 후원, 그 뒤에 받은 알림들…] 로 다시 세우고 지금 알림을 넘겨 1초 뒤 그 후원부터 재생하게 한다.
- * 대기열은 앞에서만 빠지므로, 방송 화면 알림창이 그 후원을 재생 중이면 그 뒤에 받은 알림은 모두 아직 그쪽 대기열에 있다.
- */
-const ALIGN = (at: number, codeEx: number, name: string, amount: number) => `(() => {
-  const want = { at: ${at}, ce: ${codeEx}, name: ${JSON.stringify(name)}, amount: ${amount} };
-  let vm = null;
-  for (const el of [document.querySelector('.content-alertbox'), ...document.querySelectorAll('[class]')]) {
-    const v = el && el.__vue__;
-    if (v && 'manager' in v) { vm = v; break; }
-  }
-  const m = vm && vm.manager, sm = m && m.scheduleManager, q = sm && sm.queue;
-  if (!q || !Array.isArray(q.values) || typeof m.Next !== 'function') return { ok: false, reason: 'noqueue' };
-  const seen = new Set();
-  const pool = [...(window.__tnGone || []), ...q.values].filter((o) => o && o.__tnAt && !seen.has(o) && seen.add(o)).sort((a, b) => a.__tnAt - b.__tnAt);
-  let target = null, gap = 8001;
-  // 리모컨이 받은 시각과 가장 가까운, 같은 알림(종류·후원자·금액)
-  for (const o of pool) {
-    const c = o.content || {};
-    if (want.ce && Number(o.code_ex) !== want.ce) continue;
-    if (want.amount && Number(c.amount) !== want.amount) continue;
-    if (want.name && String(c.name) !== want.name) continue;
-    const g = Math.abs(o.__tnAt - want.at);
-    if (g < gap) { gap = g; target = o; }
-  }
-  if (!target) return { ok: false, reason: 'notfound' };
-  const cur = m.pCurrentAlert && m.pCurrentAlert.Object;
-  if (cur === target) return { ok: true, same: true };
-  const rest = pool.filter((o) => o.__tnAt > target.__tnAt);
-  // 앞으로 맞추면서 건너뛴 알림도 보관 (나중에 다시 뒤로 맞출 수 있게)
-  const skipped = q.values.filter((o) => o && o.__tnAt && o !== target && !rest.includes(o) && o !== cur);
-  window.__tnGone = [...(window.__tnGone || []), ...skipped].filter((o) => o !== target && !rest.includes(o)).slice(-300);
-  // 맨 앞은 Next()가 빼 갈 자리 (지금 알림 또는 빈 자리)
-  q.values = [cur || q.values[0] || {}, target, ...rest];
-  if (typeof q.update === 'function') q.update();
-  window.__tnLastEnd = 0;
-  m.Next();
-  return { ok: true, moved: rest.length };
-})()`;
-
 export class AlertboxMirror {
   private win: BrowserWindow | null = null;
   private timer?: ReturnType<typeof setInterval>;
@@ -138,6 +97,8 @@ export class AlertboxMirror {
   private last = '';
   private notReadyCount = 0;
   private ambig = 0;
+  /** 진행 중인 읽기 (시작 시각). 알림창이 바쁘면 읽기가 밀리므로, 끝나기 전에는 다음 읽기를 보내지 않는다 */
+  private inflight: { at: number } | null = null;
 
   constructor(
     private onPlaying: (p: AlertboxPlaying | null) => void,
@@ -166,7 +127,7 @@ export class AlertboxMirror {
       show: false,
       width: 960,
       height: 540,
-      webPreferences: { offscreen: true, partition: 'persist:toona-alertbox', contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false, autoplayPolicy: 'no-user-gesture-required' },
+      webPreferences: { offscreen: true, partition: ALERTBOX_PARTITION, contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false, autoplayPolicy: 'no-user-gesture-required' },
     });
     this.win = win;
     win.webContents.setFrameRate(30);
@@ -188,7 +149,8 @@ export class AlertboxMirror {
     this.last = '';
     this.notReadyCount = 0;
     this.ambig = 0;
-    this.timer = setInterval(() => void this.poll(), 500);
+    this.inflight = null;
+    this.timer = setInterval(() => this.tick(), 500);
   }
 
   private scheduleRetry(ms = 30_000) {
@@ -200,30 +162,33 @@ export class AlertboxMirror {
     }, ms);
   }
 
-  /** 재생 위치를 이 후원(리모컨이 받은 시각)으로 맞춘다 */
-  async align(t: { at: number; codeEx?: number; name?: string; amount?: number }): Promise<{ ok: boolean; reason?: string }> {
-    const win = this.win;
-    if (!win || win.isDestroyed()) return { ok: false, reason: 'off' };
-    try {
-      const r = (await win.webContents.executeJavaScript(ALIGN(Math.round(Number(t.at) || 0), Number(t.codeEx) || 0, String(t.name ?? ''), Number(t.amount) || 0), true)) as { ok: boolean; reason?: string; same?: boolean; moved?: number };
-      this.record(r.ok ? `재생 위치 맞춤: ${r.same ? '이미 재생 중' : `다시 세운 대기 알림 ${r.moved ?? 0}건`}` : `재생 위치 맞춤 실패: ${r.reason}`);
-      if (r.ok) this.last = '';
-      return r;
-    } catch (e) {
-      this.record(`재생 위치 맞춤 실패: ${(e as Error).message}`);
-      return { ok: false, reason: 'error' };
+  private tick() {
+    if (this.inflight) {
+      // 10초 넘게 답이 없으면 알림창이 멈춘 것으로 보고 다시 연다
+      if (Date.now() - this.inflight.at > POLL_HUNG_MS) {
+        this.record('통합 알림창이 10초 넘게 응답하지 않아 다시 엽니다');
+        this.scheduleRetry(3000);
+      }
+      return;
     }
+    void this.poll();
   }
 
   private async poll() {
     const win = this.win;
     if (!win || win.isDestroyed() || win.webContents.isLoading()) return;
+    const mine = { at: Date.now() };
+    this.inflight = mine;
     let r: { ready: boolean; ambig?: number; playing?: AlertboxPlaying | null } | null = null;
     try {
       r = await win.webContents.executeJavaScript(READ, true);
     } catch {
       r = null;
+    } finally {
+      if (this.inflight === mine) this.inflight = null;
     }
+    // 기다리는 동안 창을 닫거나 다시 열었으면 이전 창의 결과는 버린다
+    if (this.win !== win) return;
     if (!r || !r.ready) {
       // 20초 넘게 알림창을 찾지 못하면 주소가 맞는지 안내
       if (++this.notReadyCount === 40) this.onState({ state: 'error', message: '통합 알림창 화면을 찾지 못했습니다. 주소가 통합 알림창 주소인지 확인해 주세요.' });
@@ -235,7 +200,7 @@ export class AlertboxMirror {
     }
     if ((r.ambig ?? 0) > this.ambig) {
       this.ambig = r.ambig ?? 0;
-      this.record('알림이 끝난 직후 스킵이 와서 방송 화면 알림창과 한 칸 어긋났을 수 있습니다 (어긋나면 후원 행의 [재생 중으로 맞추기])');
+      this.record('알림이 끝난 직후 스킵이 와서 방송 화면 알림창과 한 칸 어긋났을 수 있습니다');
     }
     const key = JSON.stringify(r.playing ?? null);
     if (key === this.last) return;
@@ -246,6 +211,7 @@ export class AlertboxMirror {
   private close() {
     clearInterval(this.timer);
     this.timer = undefined;
+    this.inflight = null;
     if (this.win && !this.win.isDestroyed()) this.win.destroy();
     this.win = null;
   }

@@ -233,7 +233,7 @@ function VoteRunning() {
             {f.items.map((item, n) => (
               <li key={n} className="flex gap-2 font-semibold text-text">
                 <span className="w-5 text-link font-num">{n + 1}</span>
-                <span className="break-all">{item}</span>
+                <span translate="no" className="break-all">{item}</span>
               </li>
             ))}
           </ol>

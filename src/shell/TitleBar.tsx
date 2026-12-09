@@ -67,6 +67,11 @@ export function TitleBar() {
 /** 알림 (p13 ②): 안 읽은 알림 수, 클릭 시 고객센터 링크 새 창 + 읽음 처리, 모두 읽음 */
 /** 창 상태(압정·최대화): PC 화면과 좁은 창(모바일 화면)이 바뀌어도 같은 값을 쓴다 */
 const winStore = createStore({ pinned: false, maximized: false });
+// 최대화 상태는 설치형 창이 알려 주는 값을 따른다
+if (desktop?.window.onMaximized) {
+  void desktop.window.isMaximized?.().then((maximized) => winStore.set({ maximized }));
+  desktop.window.onMaximized((maximized) => winStore.set({ maximized }));
+}
 
 /** 설치형 창 버튼: 압정(항상 맨 앞) + 최소화·최대화·닫기 (테두리 없는 Windows 기본 형태) */
 export function WindowControls({ narrow = false }: { narrow?: boolean }) {
@@ -82,7 +87,7 @@ export function WindowControls({ narrow = false }: { narrow?: boolean }) {
       </Tooltip>
       <div className={`flex items-center ${narrow ? '' : 'ml-1'}`}>
         <button aria-label="최소화" onClick={desktop.window.minimize} className={caption}><Minus size={16} /></button>
-        <button aria-label="최대화" onClick={() => { desktop!.window.toggleMaximize(); winStore.set({ maximized: !maximized }); }} className={caption}>
+        <button aria-label="최대화" onClick={() => { desktop!.window.toggleMaximize(); if (!desktop!.window.onMaximized) winStore.set({ maximized: !maximized }); }} className={caption}>
           {maximized ? <Copy size={13} /> : <Square size={13} />}
         </button>
         <button aria-label="닫기" onClick={desktop.window.close} className={`${caption} hover:!bg-danger hover:!text-white`}><X size={16} /></button>

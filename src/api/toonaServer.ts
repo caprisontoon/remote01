@@ -12,7 +12,6 @@ export const PATHS = {
   loginSession: '/service/login/session',
   controllerPage: '/widget/controller/{hash}',
   alertList: '/service/alertlist/{hash}',
-  alertConf: '/service/alertconf/{hash}',
   blockList: '/service/blocklist/{hash}',
   notice: '/service/notice',
   remoteConfig: '/dapi/v2/configure/streamer/fetch/controller_conf/{hash}',
@@ -55,19 +54,45 @@ export function decodeText(s: unknown): string {
     .replace(/\$0/g, '$');
 }
 
+/** replay_data(base64url) → JSON 글자. 읽지 못하면 '' */
+function replayText(raw: string): string {
+  try {
+    const b64 = raw.replace(/[-_]/g, (c) => (c === '-' ? '+' : '/')).replace(/[^A-Za-z0-9+/]/g, '');
+    return typeof atob === 'function' ? new TextDecoder().decode(Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))) : Buffer.from(b64, 'base64').toString('utf-8');
+  } catch {
+    return '';
+  }
+}
+
 /** replay_data = base64url(JSON) */
 export function decodeReplayData(raw: unknown): Record<string, unknown> | null {
   if (!raw) return null;
   if (typeof raw === 'object') return raw as Record<string, unknown>;
   if (typeof raw !== 'string') return null;
   try {
-    const b64 = raw.replace(/[-_]/g, (c) => (c === '-' ? '+' : '/')).replace(/[^A-Za-z0-9+/]/g, '');
-    const text = typeof atob === 'function' ? new TextDecoder().decode(Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))) : Buffer.from(b64, 'base64').toString('utf-8');
-    const v = JSON.parse(text);
+    const v = JSON.parse(replayText(raw));
     return v && typeof v === 'object' ? v : null;
   } catch {
     return null;
   }
+}
+
+/**
+ * 시각 키(18자리 .NET 틱)를 글자 그대로. 2^53을 넘는 숫자는 JSON으로 읽힐 때 이미 끝자리가 바뀌었으므로 쓰지 않는다
+ * (예: 639319697403044183 → "639319697403044200"이 되어 다시 재생·거절·결과 알림이 다른 후원을 가리킨다)
+ */
+export function exactTime(v: unknown): string | undefined {
+  if (typeof v === 'string') return v.trim() || undefined;
+  if (typeof v === 'number' && Number.isSafeInteger(v)) return String(v);
+  return undefined;
+}
+
+/** replay_data 안의 donate_time. 파싱한 숫자 대신 원본 글자에서 꺼낸다 (electron/alertboxMirror.ts와 같은 방법) */
+export function replayDonateTime(raw: unknown): string | undefined {
+  if (!raw) return undefined;
+  if (typeof raw === 'object') return exactTime((raw as Record<string, unknown>).donate_time);
+  if (typeof raw !== 'string') return undefined;
+  return /"donate_time"\s*:\s*"?(\d+)/.exec(replayText(raw))?.[1];
 }
 
 const num = (v: unknown, fallback = 0) => {
@@ -216,10 +241,11 @@ function imageHash(v: string): string {
 /** GET /service/alertlist/{hash} 의 list 항목 하나 */
 export function alertItemToDonation(item: Record<string, unknown>): Donation & { server: ServerRef } {
   const replay = decodeReplayData(item.replay_data);
-  const timeRaw = str(item.time) ?? '';
+  const timeRaw = exactTime(item.time) ?? replayDonateTime(item.replay_data) ?? '';
   return build({
     timeRaw,
-    time: tickToMs(timeRaw),
+    // 표시 시각은 밀리초면 되므로 반올림된 숫자여도 쓴다
+    time: tickToMs(typeof item.time === 'number' ? item.time : timeRaw),
     codeEx: item.alert_type,
     code: replay?.code,
     cash: item.cash,
@@ -260,12 +286,15 @@ export function socketToDonation(msg: SocketMessage): (Donation & { server: Serv
   const codeEx = num(msg.code_ex, NaN);
   if (!ALERT_CODES.includes(code) && !CODE_EX_KIND[codeEx]) return null;
   const replay = decodeReplayData(msg.replay_data);
-  const timeRaw = str(msg.donate_time) ?? str(replay?.donate_time) ?? str(msg.time) ?? '';
+  // 요청(다시 재생·거절·결과 알림)과 id에 쓰는 시각은 글자 그대로인 값만 쓴다
+  const timeRaw = exactTime(msg.donate_time) ?? replayDonateTime(msg.replay_data) ?? exactTime(msg.time) ?? '';
+  // 표시 시각은 밀리초면 되므로 반올림된 숫자여도 쓴다
+  const created = [msg.time, timeRaw, msg.donate_time].find((v) => (typeof v === 'string' && v) || typeof v === 'number');
   const decode = c.message_ver === 2;
   const cash = code === 141 ? c.count : c.amount;
   return build({
     timeRaw,
-    time: timeRaw ? tickToMs(str(msg.time) ?? timeRaw) : Date.now(),
+    time: created !== undefined ? tickToMs(created as string | number) : Date.now(),
     codeEx: msg.code_ex,
     code,
     cash,
@@ -520,8 +549,7 @@ export function sameTimeKey(a: string, b: string): boolean {
 
 /** 통합 알림창이 재생 중인 알림 → 시각 키가 같은 후원 id (패킷에 시각이 있을 때만) */
 export function playingDonationId(p: AlertboxPlayingInfo, donations: { id: string; server?: { time: string } }[]): string | null {
-  const replay = decodeReplayData(p.replayData);
-  const keys = [p.donateTime, str(replay?.donate_time) ?? '', p.time].filter(Boolean);
+  const keys = [p.donateTime, replayDonateTime(p.replayData) ?? '', p.time].filter(Boolean);
   for (const k of keys) {
     const d = donations.find((x) => x.server?.time && sameTimeKey(x.server.time, k));
     if (d) return d.id;
@@ -531,10 +559,12 @@ export function playingDonationId(p: AlertboxPlayingInfo, donations: { id: strin
 
 type QueueDonation = { id: string; nickname?: string; cash?: number; server?: { code?: number; rawName?: string } };
 
-/** 알림창이 재생하는 알림과 같은 후원인지: 알림 종류(code_ex)·후원자·금액 */
+/** 알림창이 재생하는 알림과 같은 후원인지: 알림 종류(code_ex, 없으면 code)·후원자·금액 */
 export function sameAlert(d: QueueDonation, p: AlertboxPlayingInfo): boolean {
   if (!d.server) return false;
-  if (p.codeEx && d.server.code && d.server.code !== p.codeEx) return false;
+  // 플랫폼 알림은 code_ex 없이 code만 온다 (후원의 server.code도 같은 규칙: code_ex || code). 같은 이름의 팔로우·비트가 섞이지 않게 비교한다
+  const kind = p.codeEx || p.code;
+  if (kind && d.server.code && d.server.code !== kind) return false;
   if (p.amount && d.cash !== p.amount) return false;
   return !p.name || d.server.rawName === p.name || d.nickname === p.name;
 }
@@ -586,7 +616,7 @@ export interface HttpResult {
   body: unknown;
 }
 
-export type ServerFetch = 'alertList' | 'remoteConfig' | 'blockList' | 'alertConf' | 'notice';
+export type ServerFetch = 'alertList' | 'remoteConfig' | 'blockList' | 'notice';
 
 export type ServerCommand =
   | { name: 'pause'; type: string; on: boolean }

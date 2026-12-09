@@ -1,13 +1,15 @@
 // 설치형 리모컨(Electron) 메인 프로세스.
 // 웹 리모컨과 같은 화면(dist)을 띄우고, 설치형 전용 기능을 맡는다:
 // 위젯 독립창 분리/복귀, 자석 기능, 압정(항상 위), 전역 단축키, 창 상태 저장.
-import { BrowserWindow, app, globalShortcut, ipcMain, session, shell, type IpcMainEvent, type Rectangle } from 'electron';
+import { BrowserWindow, app, globalShortcut, ipcMain, screen, session, shell, type IpcMainEvent, type Rectangle, type Session } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { attachedGroup, snap, type Box } from './magnet';
+import { isMostlyVisible } from './screenBounds';
 import { ToonationFeed } from './toonation';
-import { ToonaServer } from './toonaServer';
-import { AlertboxMirror } from './alertboxMirror';
+import { PARTITION as SERVER_PARTITION, ToonaServer } from './toonaServer';
+import { ALERTBOX_PARTITION, AlertboxMirror } from './alertboxMirror';
 import { ChatHub } from './chat';
 import { setupUpdater } from './updater';
 
@@ -55,10 +57,54 @@ let main: BrowserWindow | null = null;
 const detached = new Map<string, { win: BrowserWindow; info: DetachedInfo; keepInState: boolean }>();
 
 const preload = path.join(__dirname, 'preload.cjs');
+const INDEX_FILE = path.join(__dirname, '../dist/index.html');
 
 function load(win: BrowserWindow, hash = '') {
   if (DEV_URL) void win.loadURL(`${DEV_URL}${hash ? `#${hash}` : ''}`);
-  else void win.loadFile(path.join(__dirname, '../dist/index.html'), hash ? { hash } : undefined);
+  else void win.loadFile(INDEX_FILE, hash ? { hash } : undefined);
+}
+
+/** 앱 화면(dist/index.html) 주소인지. 다른 file:// 주소(창에 끌어다 놓은 파일 등)는 false */
+function isAppIndex(url: string): boolean {
+  try {
+    const u = new URL(url);
+    if (u.protocol !== 'file:') return false;
+    const p = path.resolve(fileURLToPath(u));
+    const want = path.resolve(INDEX_FILE);
+    // 윈도우는 경로의 대소문자를 구분하지 않는다
+    return process.platform === 'win32' ? p.toLowerCase() === want.toLowerCase() : p === want;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * 저장해 둔 창 위치가 지금 연결된 화면에서 절반 이상 보이면 그대로 쓴다.
+ * 아니면(모니터를 뺀 경우 등) 위치를 버리고 주 화면 가운데에 연다 (x·y를 주지 않으면 가운데에 열린다).
+ */
+function onScreen(saved: Rectangle | undefined, size: { width: number; height: number }): Partial<Rectangle> {
+  if (saved && isMostlyVisible(saved, screen.getAllDisplays().map((d) => d.workArea))) return saved;
+  const wa = screen.getPrimaryDisplay().workArea;
+  return { width: Math.min(size.width, wa.width), height: Math.min(size.height, wa.height) };
+}
+
+/** 창의 최대화 상태를 그 창의 화면에 알린다 (더블클릭·OS 스냅으로 바뀐 경우까지 제목 표시줄 아이콘이 맞도록) */
+function reportMaximized(win: BrowserWindow) {
+  const send = () => {
+    if (!win.isDestroyed()) win.webContents.send('window:maximized', win.isMaximized());
+  };
+  win.on('maximize', send);
+  win.on('unmaximize', send);
+  win.webContents.on('did-finish-load', send);
+}
+
+/**
+ * 권한 요청(마이크·카메라·위치·알림 등)은 허용 목록 밖이면 모두 거절한다. 기본값은 묻지 않고 허용이다.
+ * (통합 알림창의 소리 자동 재생은 권한이 아니라 autoplayPolicy로 켜므로 영향이 없다)
+ */
+function limitPermissions(ses: Session, allowed: readonly string[]) {
+  ses.setPermissionRequestHandler((_wc, permission, cb) => cb(allowed.includes(permission)));
+  ses.setPermissionCheckHandler((_wc, permission) => allowed.includes(permission));
 }
 
 function guardNavigation(win: BrowserWindow) {
@@ -68,7 +114,9 @@ function guardNavigation(win: BrowserWindow) {
     return { action: 'deny' };
   });
   win.webContents.on('will-navigate', (e, url) => {
-    const allowed = DEV_URL ? url.startsWith(DEV_URL) : url.startsWith('file://');
+    // 앱 화면으로의 이동만 허용한다. 창에 파일을 끌어다 놓으면 그 파일로 이동하려 하는데,
+    // 다른 file:// 페이지가 앱 대신 뜨면(HTML이면 프리로드 API까지 쓸 수 있다) 안 되므로 막는다
+    const allowed = DEV_URL ? url.startsWith(DEV_URL) : isAppIndex(url);
     if (!allowed) {
       e.preventDefault();
       if (/^https?:\/\//.test(url)) void shell.openExternal(url);
@@ -79,9 +127,8 @@ function guardNavigation(win: BrowserWindow) {
 const webPreferences = { preload, contextIsolation: true, nodeIntegration: false, sandbox: true };
 
 function createMain() {
-  const b = state.main;
   main = new BrowserWindow({
-    ...(b ?? { width: 1280, height: 800 }),
+    ...onScreen(state.main, { width: 1280, height: 800 }),
     minWidth: MAIN_MIN.width,
     minHeight: MAIN_MIN.height,
     frame: false,
@@ -92,6 +139,7 @@ function createMain() {
   });
   if (state.maximized) main.maximize();
   guardNavigation(main);
+  reportMaximized(main);
   load(main);
   main.once('ready-to-show', () => main?.show());
   main.webContents.once('did-finish-load', restoreDetached);
@@ -149,7 +197,7 @@ function createDetached(id: string, info: DetachedInfo) {
     return;
   }
   const win = new BrowserWindow({
-    ...info.bounds,
+    ...onScreen(info.bounds, info.bounds),
     minWidth: WIDGET_MIN.width,
     minHeight: WIDGET_MIN.height,
     frame: false,
@@ -158,8 +206,11 @@ function createDetached(id: string, info: DetachedInfo) {
     webPreferences,
   });
   guardNavigation(win);
+  reportMaximized(win);
   load(win, `/widget/${id}`);
   if (info.pinned) win.setAlwaysOnTop(true, 'floating');
+  // 화면 밖이라 가운데로 옮겨 열었으면 그 위치를 저장한다
+  info.bounds = win.getBounds();
   const entry = { win, info, keepInState: false };
   detached.set(id, entry);
   state.detached[id] = info;
@@ -197,6 +248,7 @@ ipcMain.on('window:toggleMaximize', (e) => {
   if (w) w.isMaximized() ? w.unmaximize() : w.maximize();
 });
 ipcMain.on('window:close', (e) => senderWindow(e)?.close());
+ipcMain.handle('window:isMaximized', (e) => BrowserWindow.fromWebContents(e.sender)?.isMaximized() ?? false);
 ipcMain.on('window:setPinned', (e, on: boolean) => {
   const w = senderWindow(e);
   w?.setAlwaysOnTop(on, 'floating');
@@ -223,6 +275,7 @@ ipcMain.on('wallpaper:open', () => {
   const win = new BrowserWindow({ width: 1280, height: 750, minWidth: 400, minHeight: 400, frame: false, title: '벽지 관리창', backgroundColor: '#1a1e29', webPreferences });
   wallpaperWin = win;
   guardNavigation(win);
+  reportMaximized(win);
   load(win, '/wallpaper');
   win.on('closed', () => {
     if (wallpaperWin === win) wallpaperWin = null;
@@ -324,7 +377,15 @@ ipcMain.handle('toonation:rawMessages', () => rawMessages);
 
 // 투네이션 서버(개발 서버) 연동. 설정의 '데이터 연결'이 개발 서버일 때 렌더러가 사용한다.
 let server: ToonaServer | null = null;
-const srv = () => (server ??= new ToonaServer((ev) => main?.webContents.send('server:event', ev)));
+// 로그아웃(서버 주소 변경·강제 로그아웃 포함) 때는 채팅·통합 알림창 미러도 메인 프로세스에서 함께 멈춘다
+const srv = () =>
+  (server ??= new ToonaServer(
+    (ev) => main?.webContents.send('server:event', ev),
+    () => {
+      chat.stop();
+      alertbox.stop();
+    },
+  ));
 ipcMain.handle('server:info', () => srv().info());
 ipcMain.handle('server:configure', (_e, host: string, wsBase: string, apiHost?: string) => srv().configure(host, wsBase, apiHost));
 ipcMain.handle('server:call', (_e, c: Parameters<ToonaServer['call']>[0]) => srv().call(c, main));
@@ -356,7 +417,6 @@ const alertbox = new AlertboxMirror(
 );
 ipcMain.handle('server:alertboxStart', (_e, url: string) => alertbox.start(String(url ?? '')));
 ipcMain.handle('server:alertboxStop', () => alertbox.stop());
-ipcMain.handle('server:alertboxAlign', (_e, t: { at: number; codeEx?: number; name?: string; amount?: number }) => alertbox.align(t ?? { at: 0 }));
 
 ipcMain.on('app:openExternal', (_e, url: string) => {
   if (/^https?:\/\//.test(url)) void shell.openExternal(url);
@@ -375,6 +435,10 @@ if (!app.requestSingleInstanceLock()) {
       if (!d.requestHeaders.Referer) d.requestHeaders.Referer = 'https://toon.at/';
       cb({ requestHeaders: d.requestHeaders });
     });
+    // 권한: 기본 세션은 영상 후원 미리보기(유튜브 embed)의 전체 화면만, 로그인 창·통합 알림창은 아무것도 허용하지 않는다
+    limitPermissions(session.defaultSession, ['fullscreen']);
+    limitPermissions(session.fromPartition(SERVER_PARTITION), []);
+    limitPermissions(session.fromPartition(ALERTBOX_PARTITION), []);
     state = readState();
     createMain();
     setupUpdater();

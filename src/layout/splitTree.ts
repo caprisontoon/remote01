@@ -59,7 +59,7 @@ function build(list: [WidgetId, Rect][]): SplitNode {
     }
     return { kind: 'split', axis, rect: box, children };
   }
-  // 길로틴이 아닌 배치(정상적이면 나오지 않음): 첫 타일만 잎으로 두고 나머지를 묶는다
+  // 길로틴이 아닌 배치(정상적이면 나오지 않음): 모든 타일을 한 줄(가로)로 나란히 둔다
   return { kind: 'split', axis: 'x', rect: box, children: list.map(([id, rect]) => ({ kind: 'leaf', id, rect: { ...rect } })) };
 }
 
@@ -117,8 +117,12 @@ function place(node: SplitNode, rect: Rect): SplitNode {
 function enforceMins(node: SplitNode, min: MinSize): SplitNode {
   if (node.kind === 'leaf') return node;
   const a = node.axis;
-  const mins = node.children.map((c) => minOf(c, a, min));
+  let mins = node.children.map((c) => minOf(c, a, min));
   let sizes = node.children.map((c) => size(c.rect, a));
+  // 창을 많이 줄이면 최소 크기의 합이 그룹보다 커질 수 있다 → 최소 크기를 비율대로 줄여 캔버스 밖으로 밀려나지 않게
+  const total = size(node.rect, a);
+  const sumMins = mins.reduce((n, m) => n + m, 0);
+  if (sumMins > total) mins = mins.map((m) => (m * total) / sumMins);
   const deficit = sizes.reduce((n, s, i) => n + Math.max(0, mins[i] - s), 0);
   if (deficit > E) {
     sizes = sizes.map((s, i) => Math.max(s, mins[i]));

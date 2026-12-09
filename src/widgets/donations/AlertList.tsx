@@ -9,6 +9,9 @@ import type { Donation } from '../../types';
 import { Cash, Empty } from '../../components/ui';
 import { KindDot, ResizableTh, RowButtons, ThumbPreview, useTableMinWidth } from './parts';
 
+/** 내용 칸이 후원자가 쓴 글 그대로인 후원 (번역하지 않는다) */
+const userText = (d: Donation) => d.kind === 'text' || d.kind === 'mini';
+
 type Hover = { d: Donation; x: number; y: number; mode: 'text' | 'thumb' } | null;
 
 /** 통합 알림·게임 탭 리스트. 넓으면 표, 좁으면 카드(반응형 UI, p50~53). */
@@ -98,6 +101,8 @@ export function AlertList({ tab, compact, dense }: { tab: 'all' | 'game'; compac
                   <tr
                     key={d.id}
                     data-id={d.id}
+                    // 키보드로 행에 가면 행 버튼(재생·차단·벽지)이 나타나 Tab으로 누를 수 있다
+                    tabIndex={0}
                     className={`group h-[46px] border-b border-line-subtle ${
                       isBlocked ? 'muted-row text-text-tertiary' : playing ? 'playing-row' : 'hover:bg-surface-sunken'
                     }`}
@@ -123,15 +128,15 @@ export function AlertList({ tab, compact, dense }: { tab: 'all' | 'game'; compac
                         {d.thumbnail && (
                           <img src={d.thumbnail} alt="썸네일" onMouseEnter={(e) => onEnterContent(e, d, 'thumb')} className="w-10 h-6 rounded-tag object-cover shrink-0 cursor-pointer" />
                         )}
-                        <span className="truncate" onMouseEnter={(e) => !d.thumbnail && onEnterContent(e, d, 'text')}>
+                        <span className="truncate" translate={userText(d) ? 'no' : undefined} onMouseEnter={(e) => !d.thumbnail && onEnterContent(e, d, 'text')}>
                           {d.kind === 'video' && <span className="mr-1">[{d.platform}]</span>}
                           {d.kind === 'video' ? d.title : <EmoteText text={contentText(d)} />}
                         </span>
                       </div>
                     </td>
                     <td className="pl-1.5 pr-[14px] text-right">
-                      <div className={`${isBlocked ? 'hidden' : 'group-hover:hidden'} text-caption text-text-tertiary`}>{relativeTime(d.createdAt, now)}</div>
-                      <div className={`${isBlocked ? 'flex' : 'hidden group-hover:flex'} justify-end`}>
+                      <div className={`${isBlocked ? 'hidden' : 'group-hover:hidden group-focus-within:hidden'} text-caption text-text-tertiary`}>{relativeTime(d.createdAt, now)}</div>
+                      <div className={`${isBlocked ? 'flex' : 'hidden group-hover:flex group-focus-within:flex'} justify-end`}>
                         <RowButtons d={d} blocked={isBlocked} />
                       </div>
                     </td>
@@ -186,7 +191,7 @@ function Card({ d, now, blocked, playing, open, onToggle }: { d: Donation; now: 
           </div>
           <Cash value={d.cash} className={`shrink-0 ${blocked ? '' : 'text-text'}`} />
         </div>
-        <div className={`mt-1 ${blocked ? '' : 'text-text-body'} ${open ? 'whitespace-pre-wrap break-words' : 'line-clamp-2'}`}>
+        <div translate={userText(d) ? 'no' : undefined} className={`mt-1 ${blocked ? '' : 'text-text-body'} ${open ? 'whitespace-pre-wrap break-words' : 'line-clamp-2'}`}>
           {d.kind === 'video' && <span className="mr-1">[{d.platform}]</span>}
           {d.kind === 'video' ? d.title : <EmoteText text={contentText(d)} />}
         </div>
