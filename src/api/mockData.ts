@@ -1,4 +1,5 @@
 // 목업 데이터 생성기. 실제 서버 연동 전까지 화면과 동작을 확인하는 용도다.
+// 쓰는 곳: 목업 백엔드(mock.ts)의 처음 데이터·가상 후원. uid는 화면(프리셋·설정)도 id를 만들 때 쓴다.
 import type { CrewMember, Donation, DonationKind, DrawBoard, PendingItem, ToneAd, DrawingPoint } from '../types';
 
 let seq = 0;

@@ -1,4 +1,5 @@
 // 관리자 웹 목업 백엔드: 고정 시드로 회원을 만들고, 점검·제재는 공용 목업 서버 저장소(server.ts)에 쓴다.
+// 쓰는 곳: src/admin/backend.ts (관리자 웹이 쓰는 AdminBackend 구현)
 import type {
   AccessLog,
   AdminBackend,

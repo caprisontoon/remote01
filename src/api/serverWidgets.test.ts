@@ -1,3 +1,4 @@
+// serverWidgets.ts(2단계 위젯 응답 변환) 단위 테스트
 import { describe, expect, it } from 'vitest';
 import {
   adsFrom,

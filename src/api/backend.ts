@@ -1,3 +1,7 @@
+// 리모컨 백엔드 인터페이스 (RemoteBackend): 화면이 api.xxx로 부르는 동작 목록.
+// 구현은 둘이다: MockBackend(mock.ts, 체험용 목업)와 ServerBackend(serverBackend.ts, 투네이션 서버). 둘 다 BaseBackend(base.ts)를 물려받는다.
+// state/app.ts가 데이터 연결에 맞는 쪽을 만들어 api로 내보내고, 분리된 위젯 창의 요청도 메인 창의 백엔드로 넘긴다.
+// 동작을 더하려면: 여기에 메서드 → 두 백엔드에 구현 (두 모드가 같으면 BaseBackend 한 곳에).
 import type { WallpaperBoard, WallpaperItem, WallpaperSave } from '../lib/wallpaper';
 import type { AlertKey, Donation, DrawingPoint, Notice, QuickKind, UsageKey, VolumeKey, VoteForm } from '../types';
 import type { LiveStatus } from './toonation';
@@ -19,8 +23,7 @@ export interface DrawSearchResult {
 
 /**
  * 리모컨이 서버에 요청하는 동작 목록.
- * 지금은 MockBackend가 구현한다. 실제 투네이션 서버 연동 시 같은 인터페이스로 구현체만 교체한다.
- * (기존 설치형 리모컨 분석 결과가 나오면 엔드포인트·소켓 이벤트를 여기에 매핑한다.)
+ * 목업(MockBackend)과 투네이션 서버(ServerBackend)가 같은 모양으로 구현해, 화면은 어느 쪽인지 몰라도 된다.
  */
 export interface RemoteBackend {
   // 세션

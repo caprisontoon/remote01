@@ -1,15 +1,12 @@
-// 투네이션 서버 연동 2단계: 위젯별 응답 변환 (순수 함수, 테스트 가능).
+// 투네이션 서버 연동 2단계: 위젯별 응답 변환과 요청 본문 만들기 (순수 함수, 테스트 가능).
 // 규칙은 기존 설치형 리모컨(1.66.0) 코드에서 확인한 것이다 (docs/server/개발서버연동.md).
+// 쓰는 곳: 서버 백엔드의 기능 모듈(server/vote.ts, pending.ts, crew.ts, draw.ts, ads.ts, games.ts, emojis.ts).
+// 차례: 시각 → 투표 → 대기 중인 후원 → 뽑기 → 투네애드 → 크루 후원 → 치지직 이모지 → 게임 후원
 import type { CrewLog, CrewMember, CrewMultiplier, CrewState, Donation, DrawBoard, PendingItem, ToneAd, VoteForm, VoteState } from '../types';
-import { decodeReplayData, decodeText, tickToMs } from './toonaServer';
+import { decodeText, tickToMs } from './toonaServer';
 import { maskAccount } from './toonation';
 import { voteDurationSeconds } from '../lib/vote';
-
-const num = (v: unknown, fallback = 0) => {
-  const n = typeof v === 'number' ? v : typeof v === 'string' ? Number(v.replace(/,/g, '')) : NaN;
-  return Number.isFinite(n) ? n : fallback;
-};
-const str = (v: unknown) => (typeof v === 'string' ? v : typeof v === 'number' ? String(v) : undefined);
+import { num, str } from './parse';
 const pad = (n: number) => String(n).padStart(2, '0');
 
 /** 서버 시각: 'YYYY-MM-DD HH:MM:SS'는 UTC, 시간대가 있는 ISO 문자열은 그대로 */
@@ -159,15 +156,7 @@ export function voteTableFrom(res: unknown): VoteTable {
   return out;
 }
 
-/** 투표 후원의 투표 해시·고른 항목 번호 (replay_data.voting) */
-export function voteChoiceOf(replayRaw: unknown): { hash: string; value: number } | null {
-  const r = decodeReplayData(replayRaw);
-  const v = r?.voting as { hash?: unknown; value?: unknown } | undefined;
-  const hash = str(v?.hash);
-  return hash ? { hash, value: num(v?.value) } : null;
-}
-
-/** 투표 후원에 투표 제목·고른 항목을 채운다 */
+/** 투표 후원에 투표 제목·고른 항목을 채운다 (투표 해시·항목 번호는 toonaServer.ts가 후원을 만들 때 server.vote에 넣는다) */
 export function withVoteChoice(d: Donation, choice: { hash: string; value: number } | null, table: VoteTable): Donation {
   if (d.kind !== 'vote' || !choice) return d;
   const t = table[choice.hash];

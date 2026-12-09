@@ -1,11 +1,16 @@
-// 목업 백엔드: 실제 서버 대신 상태를 바꾸고, 후원 유입·통합 알림창 재생·타이머를 흉내 낸다.
+// 목업 백엔드 (MockBackend): 실제 서버 없이 화면과 동작을 확인하는 체험용 백엔드.
+// 서버 대신 상태를 바꾸고, 가상 후원 유입·통합 알림창 재생·대기 후원 마감·채팅·크루 점수를 타이머로 흉내 낸다.
+// 쓰는 곳: state/app.ts (데이터 연결이 '목업'일 때, 웹 리모컨은 항상). 데모 데이터는 mockData.ts, 처음 상태는 아래 initialData.
+// 두 모드가 함께 쓰는 동작은 base.ts(BaseBackend)에 있다. 여기 있는 흉내는 서버 모드(serverBackend.ts)로 넘어가지 않는다.
 import type { DrawSearchQuery, DrawSearchResult, RemoteBackend } from './backend';
+import { BaseBackend, adTermsMessage } from './base';
 import type { CrewLog, Donation, PendingItem, QuickKind } from '../types';
 import type { RemoteData } from '../state/data';
 import { APP_VERSION } from '../state/data';
 import type { Store } from '../state/store';
-import { isDesktop, openWallpaperWindow } from '../platform';
-import { DEFAULT_WALLPAPER_CONF, entryFromDonation, sortByUpdate, wallpaperAssets, type WallpaperBoard, type WallpaperItem, type WallpaperSave } from '../lib/wallpaper';
+import { isDesktop } from '../platform';
+import { DEFAULT_WALLPAPER_CONF, sortByUpdate, wallpaperAssets, type WallpaperBoard, type WallpaperItem, type WallpaperSave } from '../lib/wallpaper';
+import { AD_HIDDEN_KEY, AD_TERMS_HIDDEN_KEY, KEEP_LOGIN_KEY, readSettings, safeGet, safeRemove, safeSet } from './localStore';
 import {
   DEMO_MEMBER_ID,
   activeMaintenance,
@@ -17,7 +22,7 @@ import {
   type Client,
   type Sanction,
 } from './server';
-import { DRAW_SEARCH_LIMIT, LIST_LIMIT, contentText, tabOf } from '../lib/donation';
+import { DRAW_SEARCH_LIMIT, contentText } from '../lib/donation';
 import { voteDurationSeconds } from '../lib/vote';
 import { createChatMock, nextChatDelay } from '../chat/engine';
 import { START_BLOCK_MESSAGE, donationPoints, eventNote, isCrewLive, rankMembers, startBlockers, validateManual } from '../lib/crew';
@@ -38,6 +43,7 @@ import {
 
 const HELP = 'https://help.toon.at/hc/ko';
 
+/** 앱을 켰을 때의 상태 (데모 데이터). 서버 모드도 로그인 전까지 이 값으로 시작하고, 로그인하면 서버 값으로 비운다 */
 export function initialData(now = Date.now()): RemoteData {
   return {
     session: { phase: 'splash', showAd: false },
@@ -91,24 +97,19 @@ export function initialData(now = Date.now()): RemoteData {
 
 const params = () => new URLSearchParams(typeof location === 'undefined' ? '' : location.search);
 
-export class MockBackend implements RemoteBackend {
+export class MockBackend extends BaseBackend implements RemoteBackend {
+  /** 뽑기 검색용 가상 지난 기록 */
   private history: Donation[];
-  protected playQueue: string[] = [];
-  protected playingUntil = 0;
-  protected timers: ReturnType<typeof setInterval>[] = [];
+  /** 통합 알림창 재생 흉내: 재생할 후원 묶음(id를 쉼표로 이은 것) 줄 */
+  private playQueue: string[] = [];
+  /** 지금 재생 중인 묶음이 끝나는 시각 */
+  private playingUntil = 0;
   private chatNext = createChatMock();
   private chatTimer?: ReturnType<typeof setTimeout>;
-  private toastSeq = 1;
 
-  constructor(protected store: Store<RemoteData>) {
+  constructor(store: Store<RemoteData>) {
+    super(store);
     this.history = drawHistory(Date.now(), 1200);
-  }
-
-  protected get d() {
-    return this.store.get();
-  }
-  protected set(patch: Partial<RemoteData> | ((s: RemoteData) => Partial<RemoteData>)) {
-    this.store.set(patch);
   }
 
   // ------------------------------------------------------------------ 세션
@@ -127,15 +128,11 @@ export class MockBackend implements RemoteBackend {
     }, p.get('fast') === '1' ? 0 : 1400);
   }
 
-  protected setPhase(phase: RemoteData['session']['phase']) {
-    this.set((s) => ({ session: { ...s.session, phase } }));
-  }
-
   private enter(loginMethod: string) {
     if (this.checkMaintenance()) return;
     const sanction = activeSanction(loadServerState().sanctions, DEMO_MEMBER_ID, Date.now());
     if (sanction) return this.showSuspended(sanction);
-    const hideAdUntil = Number(safeGet('toona.adHiddenUntil') ?? 0);
+    const hideAdUntil = Number(safeGet(AD_HIDDEN_KEY) ?? 0);
     this.set((s) => ({
       session: { ...s.session, phase: 'ready', user: { nickname: '피곤한고양이', loginMethod }, showAd: Date.now() > hideAdUntil && params().get('ad') !== '0' },
       // 시작 팝업 체험: ?popups=1 이면 투네애드 약관·기프트 도착 팝업도 띄운다
@@ -150,7 +147,7 @@ export class MockBackend implements RemoteBackend {
     await delay(400);
     if (!id || !password) return { ok: false as const, reason: 'mismatch' as const };
     if (password === 'fail') return { ok: false as const, reason: 'mismatch' as const };
-    if (keep) safeSet('toona.keepLogin', '1');
+    if (keep) safeSet(KEEP_LOGIN_KEY, '1');
     if (id.includes('multi')) {
       this.set((s) => ({ session: { ...s.session, phase: 'accounts', accounts: [{ id: 'a1', nickname: '피곤한고양이' }, { id: 'a2', nickname: '피곤한고양이_서브' }] } }));
     } else {
@@ -179,7 +176,7 @@ export class MockBackend implements RemoteBackend {
   }
 
   logout() {
-    safeRemove('toona.keepLogin');
+    safeRemove(KEEP_LOGIN_KEY);
     this.stop();
     this.set((s) => ({ session: { ...s.session, phase: 'login', user: undefined, showAd: false } }));
   }
@@ -194,7 +191,7 @@ export class MockBackend implements RemoteBackend {
         setTimeout(() => {
           // 업데이트 화면에서는 점검 확인을 건너뛰므로 화면을 먼저 바꾼 뒤 들어간다 (점검 중이면 점검 화면으로)
           this.setPhase('login');
-          if (safeGet('toona.keepLogin')) this.enter('통합 로그인');
+          if (safeGet(KEEP_LOGIN_KEY)) this.enter('통합 로그인');
         }, 500);
       }
     }, 250);
@@ -203,11 +200,6 @@ export class MockBackend implements RemoteBackend {
   retryMaintenance() {
     if (this.checkMaintenance()) return this.toast('아직 점검 중입니다. 점검이 끝나면 다시 시도해 주세요.');
     this.leaveGate();
-  }
-
-  leaveSuspended() {
-    this.set((s) => ({ session: { ...s.session, suspended: undefined } }));
-    this.logout();
   }
 
   // ------------------------------------------------------------------ 관리자 웹 운영 정보 (점검·이용 정지)
@@ -265,7 +257,7 @@ export class MockBackend implements RemoteBackend {
   /** 점검·정지 화면을 벗어날 때: 로그인 유지면 바로 리모컨, 아니면 로그인 */
   private leaveGate() {
     this.set((s) => ({ session: { ...s.session, phase: 'login', maintenance: undefined, suspended: undefined } }));
-    if (safeGet('toona.keepLogin') || params().get('autologin') === '1') this.enter(this.d.session.user?.loginMethod ?? '통합 로그인');
+    if (safeGet(KEEP_LOGIN_KEY) || params().get('autologin') === '1') this.enter(this.d.session.user?.loginMethod ?? '통합 로그인');
   }
 
   private noticeBeforeMaintenance?: RemoteData['notice'];
@@ -289,30 +281,11 @@ export class MockBackend implements RemoteBackend {
     this.set((s) => ({ startup: { ...s.startup, adTerms: false } }));
     return { ok: true, message: adTermsMessage(agree) };
   }
-  closeAdTerms(hideToday: boolean) {
-    if (hideToday) safeSet(AD_TERMS_HIDDEN_KEY, String(nextMidnight()));
-    this.set((s) => ({ startup: { ...s.startup, adTerms: false } }));
-  }
-  closeDelivery(_blockDays: 0 | 1 | 7) {
-    this.set((s) => ({ startup: { ...s.startup, delivery: null } }));
-  }
-
-  dismissAd(hideToday: boolean) {
-    if (hideToday) {
-      const end = new Date();
-      end.setHours(24, 0, 0, 0);
-      safeSet('toona.adHiddenUntil', String(end.getTime()));
-    }
-    this.set((s) => ({ session: { ...s.session, showAd: false } }));
-  }
-
-  setNotice(notice: RemoteData['notice']) {
-    this.set({ notice });
-  }
 
   // ------------------------------------------------------------------ 시뮬레이터
 
-  protected start() {
+  /** 로그인하면: 공통 1초 타이머(재생·투표) + 가상 후원·대기 후원·크루 점수·채팅 */
+  protected override start() {
     if (this.timers.length) return;
     this.startChat();
     this.timers.push(setInterval(() => this.incoming(), 7000));
@@ -321,9 +294,8 @@ export class MockBackend implements RemoteBackend {
     this.timers.push(setInterval(() => this.incomingCrew(), 4000));
   }
 
-  protected stop() {
-    this.timers.forEach(clearInterval);
-    this.timers = [];
+  protected override stop() {
+    super.stop();
     clearTimeout(this.chatTimer);
     this.chatTimer = undefined;
   }
@@ -370,36 +342,14 @@ export class MockBackend implements RemoteBackend {
     this.set((s) => ({ pending: [...s.pending, p] }));
   }
 
-  /** 리스트에 추가하고, 통합 알림창 재생 큐에 넣는다. 탭별 최근 100건만 유지 (p41 ③). 이미 있는 id는 다시 넣지 않는다 */
-  protected addToList(items: Donation[], queue: boolean) {
-    // 같은 후원이 웹소켓·HTTP 응답·결과 패킷으로 두 번 와도 한 줄만 둔다
-    const have = new Set(this.d.donations.map((d) => d.id));
-    const fresh: Donation[] = [];
-    for (const d of items) {
-      if (have.has(d.id)) continue;
-      have.add(d.id);
-      fresh.push(d);
-    }
-    if (!fresh.length) return;
-    items = fresh;
-    const tab = tabOf(items[0].kind);
-    this.set((s) => {
-      const merged = [...items, ...s.donations];
-      const kept: Donation[] = [];
-      const count = { all: 0, game: 0, draw: 0 };
-      for (const d of merged.sort((a, b) => b.createdAt - a.createdAt)) {
-        const t = tabOf(d.kind);
-        if (count[t] < LIST_LIMIT) {
-          kept.push(d);
-          count[t]++;
-        }
-      }
-      return { donations: kept, unseen: { ...s.unseen, [tab]: s.unseen[tab] + items.length } };
-    });
-    if (queue && !this.d.blockedDonors.includes(items[0].donorId)) this.playQueue.push(items.map((d) => d.id).join(','));
+  /** 리스트에 추가하고(BaseBackend), queue면 통합 알림창 재생 줄에도 넣는다 (차단한 후원자는 재생하지 않는다) */
+  protected override addToList(items: Donation[], queue = false): Donation[] {
+    const fresh = super.addToList(items);
+    if (queue && fresh.length && !this.d.blockedDonors.includes(fresh[0].donorId)) this.playQueue.push(fresh.map((d) => d.id).join(','));
+    return fresh;
   }
 
-  protected tick() {
+  protected override tick() {
     const now = Date.now();
     // 통합 알림창 재생 싱크 (p43): 한 번에 한 묶음씩 재생
     if (this.d.playingIds.length && now >= this.playingUntil) this.set({ playingIds: [] });
@@ -424,8 +374,8 @@ export class MockBackend implements RemoteBackend {
     this.tickVote(now);
   }
 
-  /** 목업 대기 후원의 시간 초과 처리 (서버 모드는 서버가 끝내므로 ServerBackend가 막는다) */
-  protected expirePending(now: number) {
+  /** 목업 대기 후원의 시간 초과 처리 (서버 모드는 서버가 마감하고 결과를 보내 준다) */
+  private expirePending(now: number) {
     const expired = this.d.pending.filter((p) => p.deadline <= now);
     if (!expired.length) return;
     const toList: Donation[] = [];
@@ -448,15 +398,6 @@ export class MockBackend implements RemoteBackend {
     return { ...base, ...extra };
   }
 
-  // ------------------------------------------------------------------ 알림
-
-  readAlarm(id: string) {
-    this.set((s) => ({ alarms: s.alarms.map((a) => (a.id === id ? { ...a, read: true } : a)) }));
-  }
-  readAllAlarms() {
-    this.set((s) => ({ alarms: s.alarms.map((a) => ({ ...a, read: true })) }));
-  }
-
   // ------------------------------------------------------------------ 후원 리스트
 
   replay(id: string) {
@@ -468,7 +409,7 @@ export class MockBackend implements RemoteBackend {
 
   block(donorId: string) {
     // 영상 상태 유지 OFF → 대기 중이던 영상 후원은 거절 처리되어 리스트로 (p14 ③)
-    const rejected = readSettingsKeepVideo() ? [] : this.d.pending.filter((p) => p.kind === 'video' && p.donorId === donorId);
+    const rejected = readSettings().keepVideoOnBlock !== false ? [] : this.d.pending.filter((p) => p.kind === 'video' && p.donorId === donorId);
     // 이미 재생 대기 줄에 들어간 그 후원자의 알림도 재생하지 않는다
     const byId = new Map(this.d.donations.map((d) => [d.id, d]));
     this.playQueue = this.playQueue.filter((e) => !e.split(',').some((id) => byId.get(id)?.donorId === donorId));
@@ -483,23 +424,10 @@ export class MockBackend implements RemoteBackend {
     this.set((s) => ({ blockedDonors: s.blockedDonors.filter((d) => d !== donorId) }));
   }
 
-  // ------------------------------------------------------------------ 벽지
-
-  /** 후원 리스트 [벽지]: 벽지 창을 열고 후원을 보낸다 (저장은 벽지 창의 [저장]) */
-  registerWallpaper(id: string) {
-    const d = this.d.donations.find((x) => x.id === id);
-    const entry = d && entryFromDonation(d);
-    if (!entry) return this.toast('이 후원은 벽지에 추가할 수 없습니다.', 'error');
-    this.set((s) => ({ wallpaperInbox: [...s.wallpaperInbox, entry] }));
-    openWallpaperWindow();
-  }
-
-  takeWallpaperInbox(keys: string[]) {
-    this.set((s) => ({ wallpaperInbox: s.wallpaperInbox.filter((e) => !keys.includes(e.key)) }));
-  }
+  // ------------------------------------------------------------------ 벽지 (보내기·받은 목록은 BaseBackend)
 
   /** 목업 벽지 보드 (이 기기 안에서만 저장) */
-  protected mockBoard: { board_idx: number; disabled: boolean; items: WallpaperItem[] } = { board_idx: 1, disabled: false, items: [] };
+  private mockBoard: { board_idx: number; disabled: boolean; items: WallpaperItem[] } = { board_idx: 1, disabled: false, items: [] };
 
   async loadWallpaper(): Promise<WallpaperBoard | { error: string }> {
     return {
@@ -523,11 +451,6 @@ export class MockBackend implements RemoteBackend {
   async setWallpaperHidden(hidden: boolean) {
     this.mockBoard = { ...this.mockBoard, disabled: hidden };
     return true;
-  }
-
-  markSeen(tab: 'all' | 'game' | 'draw') {
-    if (this.d.unseen[tab] === 0) return;
-    this.set((s) => ({ unseen: { ...s.unseen, [tab]: 0 } }));
   }
 
   completeDraws(ids: string[]) {
@@ -668,16 +591,6 @@ export class MockBackend implements RemoteBackend {
     this.set({ vote: { status: 'running', form, startedAt: now, endsAt: now + seconds * 1000 } });
   }
 
-  private tickVote(now: number) {
-    const v = this.d.vote;
-    if (v.status === 'reserved' && v.reservedAt && now >= v.reservedAt) {
-      this.set({ vote: { ...v, status: 'running', startedAt: now, endsAt: now + (v.remainingMs ?? 60_000), reservedAt: undefined, remainingMs: undefined } });
-    } else if (v.status === 'running' && v.endsAt && now >= v.endsAt) {
-      this.set({ vote: { status: 'idle' } });
-      this.toast('투표가 종료되었습니다.');
-    }
-  }
-
   pauseVote() {
     const v = this.d.vote;
     if (v.status !== 'running' || !v.endsAt) return;
@@ -762,9 +675,6 @@ export class MockBackend implements RemoteBackend {
       },
     });
   }
-  closeCrewResult() {
-    this.set((s) => ({ crew: { ...s.crew, result: undefined } }));
-  }
   refreshCrew() {
     /* 목업은 이 기기에서만 방송을 시작·종료한다 */
   }
@@ -787,7 +697,7 @@ export class MockBackend implements RemoteBackend {
 
   // ------------------------------------------------------------------ 실시간 후원 수신
 
-  setLiveStatus(live: RemoteData['live']) {
+  override setLiveStatus(live: RemoteData['live']) {
     const wasConnected = this.d.live.state === 'connected';
     this.set({ live });
     if (live.state === 'connected' && !wasConnected) {
@@ -798,65 +708,10 @@ export class MockBackend implements RemoteBackend {
     }
   }
 
-  ingestLive(d: Donation) {
-    if (this.d.donations.some((x) => x.id === d.id)) return;
+  /** 받은 실제 후원도 재생 줄에 넣는다 (이미 있는 후원은 addToList가 건너뛴다) */
+  override ingestLive(d: Donation) {
     this.addToList([d], true);
-  }
-
-  // ------------------------------------------------------------------ 토스트
-
-  toast(message: string, tone: 'info' | 'error' = 'info', durationMs = 2500) {
-    const id = this.toastSeq++;
-    this.set((s) => ({ toasts: [...s.toasts, { id, message, tone, durationMs }] }));
-    setTimeout(() => this.dismissToast(id), durationMs);
-  }
-  dismissToast(id: number) {
-    this.set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) }));
   }
 }
 
 const delay = (ms: number) => new Promise((r) => setTimeout(r, ms));
-
-function safeGet(key: string): string | null {
-  try {
-    return localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-}
-function safeSet(key: string, value: string) {
-  try {
-    localStorage.setItem(key, value);
-  } catch {
-    /* 저장소를 못 쓰는 환경 */
-  }
-}
-function safeRemove(key: string) {
-  try {
-    localStorage.removeItem(key);
-  } catch {
-    /* noop */
-  }
-}
-function readSettingsKeepVideo(): boolean {
-  try {
-    const raw = localStorage.getItem('toona.settings');
-    return raw ? JSON.parse(raw).keepVideoOnBlock !== false : true;
-  } catch {
-    return true;
-  }
-}
-
-/** 투네애드 약관 '오늘 하루 열지 않음' (기존 앱 localStorage hidePopupDate) */
-export const AD_TERMS_HIDDEN_KEY = 'toona.adTermsHiddenUntil';
-export const nextMidnight = () => {
-  const d = new Date();
-  d.setHours(24, 0, 0, 0);
-  return d.getTime();
-};
-/** 동의·거절 결과 문구 (기존 앱 toonad-agree-success / -reject) */
-export function adTermsMessage(agree: boolean, at = new Date()) {
-  const p = (n: number) => String(n).padStart(2, '0');
-  const t = `${at.getFullYear()}-${p(at.getMonth() + 1)}-${p(at.getDate())} ${p(at.getHours())}:${p(at.getMinutes())}:${p(at.getSeconds())}`;
-  return agree ? `투네애드 서비스 약관에 동의하셨습니다: 동의 일시 ${t}` : `투네애드 서비스 약관에 비동의하셨습니다: 비동의 일시 ${t}`;
-}

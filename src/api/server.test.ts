@@ -1,3 +1,4 @@
+// server.ts(관리자 웹 점검·제재 규칙) 단위 테스트
 import { describe, expect, it } from 'vitest';
 import {
   activeMaintenance,
