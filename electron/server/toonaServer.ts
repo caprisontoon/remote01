@@ -349,7 +349,8 @@ export class ToonaServer {
     this.record('info', text, body);
   }
 
-  async exportLog(parent: BrowserWindow | null): Promise<{ ok: boolean; path?: string }> {
+  /** extra: 함께 넣을 기록 (main.ts가 창 기록을 넘긴다) */
+  async exportLog(parent: BrowserWindow | null, extra: Record<string, unknown> = {}): Promise<{ ok: boolean; path?: string }> {
     const stamp = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '');
     const opts = { defaultPath: path.join(app.getPath('downloads'), `toona-연동기록-${stamp}.json`), filters: [{ name: 'JSON', extensions: ['json'] }] };
     const r = parent ? await dialog.showSaveDialog(parent, opts) : await dialog.showSaveDialog(opts);
@@ -364,6 +365,7 @@ export class ToonaServer {
       loginMethod: this.sess?.method,
       socket: this.realtime.stateLabel(),
       entries: this.log.list(),
+      ...extra,
     };
     fs.writeFileSync(r.filePath, JSON.stringify(data, null, 2));
     return { ok: true, path: r.filePath };

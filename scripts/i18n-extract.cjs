@@ -14,7 +14,7 @@ walk(path.join(ROOT, 'src')); walk(path.join(ROOT, 'electron'));
 const exact = new Map(), pattern = new Map();
 const add = (m, k, f) => { k = k.replace(/\s+/g, ' ').trim(); if (!k || !HAS_KO.test(k)) return; if (!m.has(k)) m.set(k, new Set()); m.get(k).add(path.relative(ROOT, f)); };
 // 연동 기록 전용(화면에 안 나오는) 호출은 뺀다
-const SKIP_CALLS = /^(note|record|console\.\w+|this\.record|this\.note|log|this\.log|ctx\.log|this\.ctx\.log|srv\.note|this\.srv\.note)$/;
+const SKIP_CALLS = /^(note|record|console\.\w+|this\.record|this\.note|log|this\.log|ctx\.log|this\.ctx\.log|srv\.note|this\.srv\.note|logWindow)$/;
 for (const f of files) {
   const src = fs.readFileSync(f, 'utf8');
   const sf = ts.createSourceFile(f, src, ts.ScriptTarget.Latest, true, f.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);

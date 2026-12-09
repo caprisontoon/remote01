@@ -1,6 +1,6 @@
 // 위젯 독립창: 끌어도 크기가 변하지 않고, 메인 창 가장자리 14px 안에서 자석처럼 붙는지 (2.17.0 → 2.17.1 회귀 시험).
 // 실제 마우스 대신 분리 창의 끌기 API(dragStart/dragMove/dragEnd, 화면 좌표)로 움직인다.
-import { ok, note, launchApp } from '../lib.mjs';
+import { ok, note, launchApp, exportLog } from '../lib.mjs';
 
 const { app, w } = await launchApp({ profile: 'profile-detach' });
 const mainB = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((x) => x.isVisible()).getBounds());
@@ -71,4 +71,14 @@ await dw.waitForTimeout(600);
 const [mEnd, bEnd] = await Promise.all([mainBounds(), boundsOf()]);
 ok(stuck && bEnd.x === mEnd.x + mEnd.width, `메인 창을 옮기고 크기가 조금 바뀌어도 위젯 창이 붙은 채 따라옴 (메인 오른쪽 ${mEnd.x + mEnd.width}, 위젯 ${bEnd.x})`);
 ok(bEnd.width === 400 && bEnd.height === 300, `따라오는 동안 위젯 크기 그대로 (${bEnd.width}×${bEnd.height})`);
+
+// 연동 기록 저장 파일에 창 기록(모니터·창 위치·최근 변화)이 들어가는지 (2.17.5)
+const { json } = await exportLog(app, w);
+const win = json.windows;
+const events = (win?.entries ?? []).map((e) => e.event);
+note(`창 기록 ${events.length}개: ${[...new Set(events)].join(' / ')}`);
+ok(win && win.displays.length >= 1 && typeof win.displays[0].scale === 'number', '기록 파일에 모니터 정보(배율 포함)가 있음');
+ok(win.now.main && win.now.widgets.vote && win.now.gluedToMain.includes('vote'), '기록 파일에 지금 창 위치와 붙어 있는 창 목록이 있음');
+ok(['위젯 창 분리', '위젯 끌기 시작', '위젯 끌기 끝', '메인 창 이동 시작 (붙은 창 함께)', '메인 창 이동 끝'].every((e) => events.includes(e)), '분리·끌기·메인 창 이동이 기록됨');
+ok(events.some((e) => e.startsWith('위젯 크기 되돌림')), '옮긴 직후 크기가 바뀌어 되돌린 일도 기록됨');
 await app.close();

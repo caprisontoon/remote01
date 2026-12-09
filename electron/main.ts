@@ -11,6 +11,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { anchorTo, attachedGroup, placeAt, snap, type Anchor, type Box } from './magnet';
 import { isMostlyVisible } from './screenBounds';
+import { logWindow, scaleAt, watchDisplays, windowLogSnapshot } from './windowLog';
 import { ToonationFeed } from './toonation';
 import { ToonaServer } from './server/toonaServer';
 import { SERVER_PARTITION } from './server/sessionStore';
@@ -146,6 +147,7 @@ function createMain() {
     webPreferences,
   });
   if (state.maximized) main.maximize();
+  logWindow('메인 창 열림', 'main', { bounds: main.getBounds(), saved: state.main, maximized: state.maximized, scale: scaleAt(main.getBounds()) });
   guardNavigation(main);
   reportMaximized(main);
   load(main);
@@ -171,7 +173,13 @@ function createMain() {
   const endCarry = () => {
     clearTimeout(carryTimer);
     if (!main || !carry) return;
-    placeCarried(main.getBounds());
+    const m = main.getBounds();
+    placeCarried(m);
+    logWindow('메인 창 이동 끝', 'main', {
+      bounds: m,
+      scale: scaleAt(m),
+      widgets: carry.map((c) => ({ id: c.id, want: detached.get(c.id)?.info.bounds, got: detached.get(c.id)?.win.getBounds() })),
+    });
     carry = null;
     saveState();
   };
@@ -182,6 +190,7 @@ function createMain() {
       const boxes = new Map<string, Box>([...detached].map(([id, d]) => [id, d.win.getBounds()]));
       // 크기는 옮기기 시작할 때 값으로 고정한다 (모니터를 넘으며 바뀐 크기를 따라가지 않게)
       carry = attachedGroup(last, boxes).map((id) => ({ id, anchor: anchorTo(last, boxes.get(id)!), size: stableSize(detached.get(id)!) }));
+      if (carry.length) logWindow('메인 창 이동 시작 (붙은 창 함께)', 'main', { from: last, scale: scaleAt(last), carry });
     }
     if (carry) placeCarried(now);
     // 'moved'(끌기 끝)가 오지 않는 경우를 대비해, 0.4초 동안 움직임이 없어도 끝난 것으로 본다
@@ -193,7 +202,11 @@ function createMain() {
   main.on('moved', endCarry);
   main.on('resize', () => {
     // 배율이 다른 모니터로 넘어가면 Windows가 창 크기도 바꾼다. 옮기는 중이면 붙은 창도 새 모서리에 맞춘다
-    if (main && carry) placeCarried(main.getBounds());
+    if (main && carry) {
+      const b = main.getBounds();
+      if (b.width !== last.width || b.height !== last.height) logWindow('메인 창 크기 바뀜 (옮기는 중, 모니터 배율 때문일 수 있음)', 'main', { from: last, to: b, scale: scaleAt(b) });
+      placeCarried(b);
+    }
     if (main) last = main.getBounds();
     rememberMain();
   });
@@ -234,6 +247,7 @@ function stableSize(entry: DetachedEntry): { width: number; height: number } {
   if (s && Math.abs(b.width - s.width) <= 2 && Math.abs(b.height - s.height) <= 2) return { width: s.width, height: s.height };
   // 프로그램이 옮긴 직후에 달라진 크기는 모니터 배율 때문이므로 받아들이지 않는다
   if (s && Date.now() < entry.holdSizeUntil) return { width: s.width, height: s.height };
+  logWindow('위젯 크기 받아들임 (크기 조절 신호 없이 바뀜)', idOfEntry(entry), { saved: s, now: b, scale: scaleAt(b) });
   entry.info.bounds = { ...(s ?? b), width: b.width, height: b.height };
   return { width: b.width, height: b.height };
 }
@@ -255,7 +269,16 @@ function moveWidget(entry: DetachedEntry, rect: Box) {
   entry.restores = 0;
   entry.info.bounds = { x: rect.x, y: rect.y, width: rect.width, height: rect.height };
   entry.win.setBounds(entry.info.bounds);
-  if (differs(entry.win.getBounds(), rect)) entry.win.setBounds(entry.info.bounds);
+  const got = entry.win.getBounds();
+  if (differs(got, rect)) {
+    entry.win.setBounds(entry.info.bounds);
+    logWindow('위젯 크기 바로잡음 (지정한 크기와 다르게 놓임)', idOfEntry(entry), { want: rect, got, after: entry.win.getBounds(), scale: scaleAt(got) });
+  }
+}
+
+/** 기록용: 위젯 창의 id */
+function idOfEntry(entry: DetachedEntry): string | undefined {
+  return [...detached].find(([, d]) => d === entry)?.[0];
 }
 
 /** restore: 지난 실행에서 저장한 창을 다시 여는 것 (화면 밖이면 가운데로). 새로 분리할 때는 놓은 자리 그대로 연다 */
@@ -282,6 +305,7 @@ function createDetached(id: string, info: DetachedInfo, restore = false) {
   // (열자마자 늘 getBounds()로 덮어쓰면 Windows 배율에서 1px씩 커진 크기가 저장돼, 열 때마다 창이 커진다)
   if (place.x === undefined) info.bounds = { ...win.getBounds(), width: place.width ?? info.bounds.width, height: place.height ?? info.bounds.height };
   const entry: DetachedEntry = { win, info, keepInState: false, holdSizeUntil: 0, restores: 0 };
+  logWindow(restore ? '위젯 창 다시 열림 (지난 실행)' : '위젯 창 분리', id, { want: place, got: win.getBounds(), scale: scaleAt(win.getBounds()) });
   detached.set(id, entry);
   state.detached[id] = info;
   saveState();
@@ -289,6 +313,7 @@ function createDetached(id: string, info: DetachedInfo, restore = false) {
   win.on('moved', () => { entry.info.bounds = { ...entry.info.bounds, x: win.getBounds().x, y: win.getBounds().y }; saveState(); });
   win.on('resized', () => {
     if (Date.now() < entry.holdSizeUntil) return; // 모니터 배율 때문에 바뀐 크기는 저장하지 않는다
+    logWindow('위젯 크기 바꿈 (사용자)', id, { from: entry.info.bounds, to: win.getBounds() });
     entry.info.bounds = win.getBounds();
     saveState();
   });
@@ -297,11 +322,13 @@ function createDetached(id: string, info: DetachedInfo, restore = false) {
     if (Date.now() >= entry.holdSizeUntil || entry.restores >= 3) return;
     if (!differs(win.getBounds(), entry.info.bounds)) return;
     entry.restores++;
+    logWindow('위젯 크기 되돌림 (옮긴 직후 바뀜, 모니터 배율 때문일 수 있음)', id, { saved: entry.info.bounds, now: win.getBounds(), scale: scaleAt(win.getBounds()), count: entry.restores });
     setImmediate(() => {
       if (!win.isDestroyed()) win.setBounds(entry.info.bounds);
     });
   });
   win.on('closed', () => {
+    logWindow('위젯 창 닫힘', id);
     detached.delete(id);
     if (!entry.keepInState) delete state.detached[id];
     saveState();
@@ -411,6 +438,7 @@ ipcMain.on('widgets:dragStart', (e, x: number, y: number) => {
   // 크기는 저장해 둔 값을 기준으로 고정한다 (Windows 배율에서 읽을 때마다 1px씩 커질 수 있어, 끌 때마다 쌓이지 않게)
   const size = stableSize(d);
   drag = { id, offX: sx - b.x, offY: sy - b.y, w: size.width, h: size.height, overMain: false };
+  logWindow('위젯 끌기 시작', id, { bounds: b, size, cursor: { x: sx, y: sy }, fromPage: { x, y }, scale: scaleAt(b) });
 });
 ipcMain.on('widgets:dragMove', (e, x: number, y: number) => {
   if (!drag || detachedIdOf(e) !== drag.id) return;
@@ -439,6 +467,8 @@ ipcMain.on('widgets:dragEnd', (e, x: number, y: number) => {
   const d = detached.get(drag.id);
   if (d) {
     const b = d.win.getBounds();
+    const glued = !!main && attachedGroup(main.getBounds(), new Map([[drag.id, b as Box]])).length > 0;
+    logWindow(p ? '위젯 끌기 끝 (메인 창으로 되돌림)' : '위젯 끌기 끝', drag.id, { bounds: b, want: d.info.bounds, gluedToMain: glued, cursor: { x: sx, y: sy }, scale: scaleAt(b) });
     d.info.bounds = { ...d.info.bounds, x: b.x, y: b.y };
     saveState();
   }
@@ -505,7 +535,18 @@ ipcMain.handle('server:connect', () => srv().connect());
 ipcMain.handle('server:disconnect', () => srv().disconnect());
 ipcMain.handle('server:fetch', (_e, what: Parameters<ToonaServer['fetch']>[0]) => srv().fetch(what));
 ipcMain.handle('server:command', (_e, c: Parameters<ToonaServer['command']>[0]) => srv().command(c));
-ipcMain.handle('server:exportLog', () => srv().exportLog(main));
+ipcMain.handle('server:exportLog', () => srv().exportLog(main, { windows: windowsSnapshot() }));
+
+/** 연동 기록 파일에 함께 넣는 창 기록: 지금 창 위치들 + 모니터 + 최근 창 변화 (windowLog.ts) */
+function windowsSnapshot() {
+  const mb = main?.getBounds();
+  const boxes = new Map<string, Box>([...detached].map(([id, d]) => [id, d.win.getBounds()]));
+  return windowLogSnapshot({
+    main: main && mb ? { bounds: mb, maximized: main.isMaximized(), scale: scaleAt(mb) } : null,
+    widgets: Object.fromEntries([...detached].map(([id, d]) => [id, { bounds: boxes.get(id), saved: d.info.bounds, pinned: d.info.pinned, scale: scaleAt(d.win.getBounds()) }])),
+    gluedToMain: mb ? attachedGroup(mb, boxes) : [],
+  });
+}
 ipcMain.handle('server:toonaAdAgree', (_e, agree: boolean) => srv().toonaAdAgree(!!agree));
 ipcMain.handle('server:note', (_e, text: string, body?: unknown) => srv().note(String(text).slice(0, 500), body));
 // 실제 방송 채팅 (연결 계정의 트위치·치지직 채널)
@@ -547,6 +588,7 @@ if (!app.requestSingleInstanceLock()) {
     limitPermissions(session.fromPartition(SERVER_PARTITION), []);
     limitPermissions(session.fromPartition(ALERTBOX_PARTITION), []);
     state = readState();
+    watchDisplays();
     createMain();
     setupUpdater();
   });
