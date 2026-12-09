@@ -1,6 +1,6 @@
 // 레이아웃 프리셋 (p12): 지금 위젯 배치를 이름 붙여 저장했다가 불러온다. 화면 오른쪽 가장자리 손잡이로 연다.
 // 배치·프리셋 목록은 layoutStore(이 기기에 저장), 패널 열림은 uiStore.presetsOpen.
-import { Layers, Trash2, X } from 'lucide-react';
+import { Layers, Pencil, Trash2, X } from 'lucide-react';
 import { useState } from 'react';
 import { layoutStore } from '../state/app';
 import { uiStore } from '../state/ui';
@@ -43,18 +43,27 @@ export function PresetsButton() {
 export function PresetsPanel() {
   const t = useT();
   const { tiles, presets, activePresetId } = useStore(layoutStore, (s) => s);
-  const [naming, setNaming] = useState(false);
+  // 이름 입력 창: 'new' = 현재 레이아웃 저장, 프리셋 id = 그 프리셋 이름 바꾸기, null = 닫힘
+  const [naming, setNaming] = useState<'new' | string | null>(null);
   const [name, setName] = useState('');
   const active = presets.find((p) => p.id === activePresetId);
   const close = () => uiStore.set({ presetsOpen: false });
 
+  const openNaming = (target: 'new' | string, initial = '') => {
+    setName(initial);
+    setNaming(target);
+  };
   const save = () => {
     const trimmed = name.trim();
-    if (!trimmed) return;
-    const p = { id: uid('preset'), name: trimmed, tiles, createdAt: Date.now() };
-    layoutStore.set({ presets: [...presets, p], activePresetId: p.id });
+    if (!trimmed || !naming) return;
+    if (naming === 'new') {
+      const p = { id: uid('preset'), name: trimmed, tiles, createdAt: Date.now() };
+      layoutStore.set({ presets: [...presets, p], activePresetId: p.id });
+    } else {
+      layoutStore.set({ presets: presets.map((x) => (x.id === naming ? { ...x, name: trimmed } : x)) });
+    }
     setName('');
-    setNaming(false);
+    setNaming(null);
   };
 
   return (
@@ -84,7 +93,10 @@ export function PresetsPanel() {
                     <div className="font-semibold truncate">{p.name}</div>
                     <div className="text-caption text-text-secondary">{t('위젯 {n}개', { n: countOf(p.tiles) })}</div>
                   </button>
-                  <button aria-label={`${p.name} 삭제`} onClick={() => layoutStore.set({ presets: presets.filter((x) => x.id !== p.id), activePresetId: activePresetId === p.id ? null : activePresetId })} className="p-1.5 rounded-control text-text-tertiary hover:text-danger hover:bg-surface-sunken">
+                  <button aria-label={`${p.name} ${t('이름 바꾸기')}`} title={t('이름 바꾸기')} onClick={() => openNaming(p.id, p.name)} className="p-1.5 rounded-control text-text-tertiary hover:text-text hover:bg-surface-sunken">
+                    <Pencil size={14} />
+                  </button>
+                  <button aria-label={`${p.name} 삭제`} title={t('삭제')} onClick={() => layoutStore.set({ presets: presets.filter((x) => x.id !== p.id), activePresetId: activePresetId === p.id ? null : activePresetId })} className="p-1.5 rounded-control text-text-tertiary hover:text-danger hover:bg-surface-sunken">
                     <Trash2 size={14} />
                   </button>
                 </li>
@@ -93,17 +105,17 @@ export function PresetsPanel() {
           </section>
         </div>
         <div className="p-4 border-t border-line">
-          <Button size="lg" className="w-full" onClick={() => setNaming(true)}>현재 레이아웃 저장</Button>
+          <Button size="lg" className="w-full" onClick={() => openNaming('new')}>현재 레이아웃 저장</Button>
         </div>
       </aside>
       {naming && (
         <Modal
-          title={t('프리셋 이름')}
-          onClose={() => setNaming(false)}
+          title={t(naming === 'new' ? '프리셋 이름' : '프리셋 이름 바꾸기')}
+          onClose={() => setNaming(null)}
           width="max-w-xs"
           footer={
             <>
-              <Button variant="secondary" onClick={() => setNaming(false)}>{t('취소')}</Button>
+              <Button variant="secondary" onClick={() => setNaming(null)}>{t('취소')}</Button>
               <Button disabled={!name.trim()} onClick={save}>{t('저장')}</Button>
             </>
           }

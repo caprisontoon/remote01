@@ -438,6 +438,8 @@ const dict: Record<string, string> = {
   "사용할 수 없는 로그인 방법입니다: {0}": "This login method is not available: {0}",
   "사유": "Reason",
   "삭제": "Delete",
+  "이름 바꾸기": "Rename",
+  "프리셋 이름 바꾸기": "Rename preset",
   "삭제 (Delete)": "Delete (Delete)",
   "상금": "Prize money",
   "상세 내역": "Details",
