@@ -1,3 +1,5 @@
+// 후원 리스트 위젯: 통합 알림·게임·뽑기 탭과 머리줄 버튼(필터·정렬·검색). 캔버스에서 닫을 수 없는 고정 위젯이고, 모바일에서는 첫 화면이다.
+// 위젯 폭에 따라 표 ↔ 카드를 고르고(useWidth), 탭 내용은 AlertList.tsx·DrawTab.tsx가 그린다.
 import { useEffect, useState } from 'react';
 import { api } from '../../state/app';
 import { useData, useSettings, useWidth } from '../../lib/hooks';

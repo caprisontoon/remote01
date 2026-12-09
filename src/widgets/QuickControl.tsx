@@ -1,3 +1,5 @@
+// 퀵 제어 위젯: 알림·그림·뽑기 재생을 일시 정지하거나 지금 것을 건너뛴다 (dataStore.paused, api.togglePause·api.skip).
+// 모바일 화면에서는 [퀵 제어] 시트 안에 같은 컴포넌트를 그대로 넣는다.
 import { Pause, Play, SkipForward } from 'lucide-react';
 import { useState } from 'react';
 import { api } from '../state/app';
@@ -50,19 +52,19 @@ function Bundle({ g, on }: { g: (typeof GROUPS)[number]; on: boolean }) {
  *   다른 탭이 일시 정지 중이면 탭에 주황 점을 붙여 가려진 상태를 알린다. 처음에는 일시 정지된 탭을 연다.
  * 일시 정지 중에는 warning 바탕 + "○○ 일시 정지 중" (그동안 통합 알림창에 노출되지 않는다).
  */
-export default function QuickControl({ only }: { only?: QuickKind[] }) {
+export default function QuickControl() {
   const t = useT();
   const paused = useData((d) => d.paused);
   const scale = useSettings((s) => s.textScale) / 100;
   const [ref, size] = useSize<HTMLDivElement>();
-  const groups = only ? GROUPS.filter((g) => only.includes(g.kind)) : GROUPS;
-  const [tab, setTab] = useState<QuickKind>(() => groups.find((g) => paused[g.kind])?.kind ?? groups[0].kind);
+  const [tab, setTab] = useState<QuickKind>(() => GROUPS.find((g) => paused[g.kind])?.kind ?? GROUPS[0].kind);
 
-  const n = groups.length;
+  const n = GROUPS.length;
+  // 가로 한 줄이 되려면 묶음 하나가 ROW_W(텍스트 크기에 비례) 이상이어야 한다. 처음 그릴 때(폭 0)는 가로 한 줄로 시작
   // 바깥 div에는 여백이 없어 버튼 영역 여백(p-2.5 = 0.625rem, 양쪽)을 빼서 계산한다
   const w = size.w - 2 * 10 * scale;
   const row = size.w === 0 || (w - (n - 1) * GAP) / n >= ROW_W * scale;
-  const current = groups.find((g) => g.kind === tab) ?? groups[0];
+  const current = GROUPS.find((g) => g.kind === tab) ?? GROUPS[0];
   const on = paused[current.kind];
   const fullLabels = (w - GAP) / 2 >= TAB_FULL_W * scale;
   const pauseText = fullLabels ? t(current.pause) : '일시 정지';
@@ -73,31 +75,29 @@ export default function QuickControl({ only }: { only?: QuickKind[] }) {
     <div ref={ref} className="h-full flex flex-col overflow-hidden">
       {row ? (
         <div className="flex-1 min-h-0 grid grid-flow-col auto-cols-fr gap-2 p-2.5">
-          {groups.map((g) => <Bundle key={g.kind} g={g} on={paused[g.kind]} />)}
+          {GROUPS.map((g) => <Bundle key={g.kind} g={g} on={paused[g.kind]} />)}
         </div>
       ) : (
         <>
-          {n > 1 && (
-            <WidgetHeader>
-              <div role="tablist" aria-label="퀵 제어 종류" className="flex items-stretch min-w-0 overflow-x-auto [scrollbar-width:none]">
-                {groups.map((g) => (
-                  <button
-                    key={g.kind}
-                    role="tab"
-                    aria-selected={tab === g.kind}
-                    onClick={() => setTab(g.kind)}
-                    className={`relative px-[8px] shrink-0 flex items-center gap-1 whitespace-nowrap text-body border-b-2 -mb-px transition-colors ${
-                      tab === g.kind ? 'border-live text-text font-semibold' : 'border-transparent text-text-secondary hover:text-text'
-                    }`}
-                  >
-                    {t(g.label)}
-                    {/* 일시 정지 중인 종류는 탭에 주황 점 — 다른 탭을 보고 있어도 알 수 있게 */}
-                    {paused[g.kind] && <span aria-label="일시 정지 중" className="w-1.5 h-1.5 rounded-pill bg-warning" />}
-                  </button>
-                ))}
-              </div>
-            </WidgetHeader>
-          )}
+          <WidgetHeader>
+            <div role="tablist" aria-label="퀵 제어 종류" className="flex items-stretch min-w-0 overflow-x-auto [scrollbar-width:none]">
+              {GROUPS.map((g) => (
+                <button
+                  key={g.kind}
+                  role="tab"
+                  aria-selected={tab === g.kind}
+                  onClick={() => setTab(g.kind)}
+                  className={`relative px-[8px] shrink-0 flex items-center gap-1 whitespace-nowrap text-body border-b-2 -mb-px transition-colors ${
+                    tab === g.kind ? 'border-live text-text font-semibold' : 'border-transparent text-text-secondary hover:text-text'
+                  }`}
+                >
+                  {t(g.label)}
+                  {/* 일시 정지 중인 종류는 탭에 주황 점 — 다른 탭을 보고 있어도 알 수 있게 */}
+                  {paused[g.kind] && <span aria-label="일시 정지 중" className="w-1.5 h-1.5 rounded-pill bg-warning" />}
+                </button>
+              ))}
+            </div>
+          </WidgetHeader>
           <div className="flex-1 min-h-0 grid grid-cols-2 gap-2 p-2.5">
             <button
               onClick={() => api.togglePause(current.kind)}

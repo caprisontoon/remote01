@@ -1,3 +1,4 @@
+// 볼륨 제어 위젯: 후원 기능별 볼륨 슬라이더 (dataStore.volume, api.setVolume).
 import { api } from '../state/app';
 import { useData } from '../lib/hooks';
 import type { VolumeKey } from '../types';

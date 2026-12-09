@@ -1,3 +1,4 @@
+// 트위치·치지직 채팅 해석(chat/platforms.ts) 테스트
 import { describe, expect, it } from 'vitest';
 import { chzzkToChat, parseIrc, twitchFragments, twitchToChat } from './platforms';
 import { channelsFrom } from '../api/toonaServer';

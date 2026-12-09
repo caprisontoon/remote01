@@ -1,3 +1,4 @@
+// 뽑기 잔여 수량 표. [뽑기 잔여 수량] 위젯(registry.tsx)과 후원 리스트 뽑기 탭의 팝오버가 함께 쓴다 (dataStore.drawBoards).
 import { useMemo, useState } from 'react';
 import { useData } from '../lib/hooks';
 import { Empty, fieldClass } from '../components/ui';

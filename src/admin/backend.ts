@@ -1,3 +1,4 @@
+// 관리자 웹이 데이터를 받는 곳. 지금은 목업(api/adminMock.ts — localStorage가 서버 역할)이다.
 import type { AdminBackend } from '../api/admin';
 import { MockAdminBackend } from '../api/adminMock';
 

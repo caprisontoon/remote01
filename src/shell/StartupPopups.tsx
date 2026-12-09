@@ -1,3 +1,4 @@
+// 로그인 직후 차례로 띄우는 팝업: 투네애드 약관 동의 → 기프트 도착. 띄울지와 '다시 열지 않음'은 백엔드가 정한다 (dataStore.startup).
 import { Check, X } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { api } from '../state/app';

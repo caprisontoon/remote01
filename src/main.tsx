@@ -1,3 +1,5 @@
+// 리모컨 웹 화면의 시작점 (index.html → 이 파일). 설치형(Electron)도 같은 화면을 불러온다.
+// 화면을 그리기 전에 한 번만 할 일(후원 종류 색 등록, 웹앱 설치 준비, 화면 번역 시작)을 하고 <App />을 그린다.
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App';

@@ -1,7 +1,10 @@
+// 대기 중인 후원 위젯: 퀘스트(수락·성공/실패), 영상·그림(미리보기 후 수락·거절), 럭키박스(번호 고르기), 플레이(정답 입력).
+// 목록은 dataStore.pending, 버튼은 api.acceptPending·rejectPending 등 백엔드 호출이다.
 import { ArrowLeft, ExternalLink, Play as PlayIcon, Timer } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { api } from '../state/app';
-import { mmss, useData, useNow } from '../lib/hooks';
+import { mmss } from '../lib/format';
+import { useData, useNow } from '../lib/hooks';
 import { embedUrl } from '../lib/video';
 import { useT } from '../lib/i18n';
 import { openUrl } from '../platform';
@@ -11,16 +14,11 @@ import { Badge, Button, Cash, Empty, fieldClass } from '../components/ui';
 import { WidgetHeader } from '../shell/WidgetFrame';
 import { KindTag } from './donations/parts';
 
-
-/** 대기 중인 후원 (p62~67). 수락·미션 수행 전인 후원 수를 배지로 보여준다. */
-export default function Pending() {
-  return <PendingView header />;
-}
-
 /**
- * 대기 중인 후원 목록 + 미리보기·정답 입력 화면. 리모컨 위젯과 방송 스튜디오 퀵 제어 팝오버가 같이 쓴다.
+ * 대기 중인 후원 (p62~67). 수락·미션 수행 전인 후원 수를 배지로 보여준다.
+ * 목록에서 영상·그림·플레이(도전 중)를 누르면 위젯 안에서 미리보기·정답 입력 화면으로 바뀐다 (뒤로 가기로 목록).
  */
-export function PendingView({ header = false, emptyText = '대기 중인 후원이 없습니다.' }: { header?: boolean; emptyText?: string }) {
+export default function Pending() {
   const pending = useData((d) => d.pending);
   const now = useNow();
   const [detail, setDetail] = useState<string | null>(null);
@@ -32,13 +30,11 @@ export function PendingView({ header = false, emptyText = '대기 중인 후원�
 
   return (
     <div className="h-full flex flex-col">
-      {header && (
-        <WidgetHeader>
-          <span className="self-center"><Badge count={pending.length} /></span>
-        </WidgetHeader>
-      )}
+      <WidgetHeader>
+        <span className="self-center"><Badge count={pending.length} /></span>
+      </WidgetHeader>
       {pending.length === 0 ? (
-        <Empty>{emptyText}</Empty>
+        <Empty>대기 중인 후원이 없습니다.</Empty>
       ) : (
         <ul className="flex-1 overflow-auto p-2.5 space-y-2">
           {pending.map((p) => (

@@ -1,3 +1,9 @@
+/*
+ * 전역 스타일: 디자인 토큰(색 변수), 기본 바탕, 포커스 표시, 스크롤바, 공통 애니메이션(.pop·.blink),
+ * 후원 리스트 행 강조(.playing-row·.muted-row), 슬라이더(.slider).
+ * 화면 대부분의 모양은 Tailwind 클래스로 컴포넌트에 직접 쓰고, 여기에는 여러 곳이 함께 쓰는 규칙만 둔다.
+ * 리모컨(main.tsx)과 관리자 웹(admin/main.tsx)이 함께 불러온다.
+ */
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -198,8 +204,9 @@ textarea,
   animation: toona-pop 0.15s ease-out;
 }
 
-/* 재생 중인 후원 행 (p43): brand-tint 바탕 + 왼쪽 3px live 막대 */
-/* 재생 중인 후원 (기획서 p46): 진한 파란 행 + 흰 글자 — 리스트에서 한눈에 보이게 */
+/* 재생 중인 후원 (기획서 p46): 진한 파란 행 + 흰 글자 — 리스트에서 한눈에 보이게.
+   .playing-row.playing-row처럼 같은 클래스를 두 번 쓴 것은 우선순위를 높이려는 것 —
+   행 안 요소에 붙은 Tailwind 글자색(text-text 등)보다 이겨서 흰 글자가 되게 한다 */
 .playing-row {
   background: rgb(var(--brand));
   box-shadow: inset 4px 0 0 rgb(var(--live));

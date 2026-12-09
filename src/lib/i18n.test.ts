@@ -1,3 +1,4 @@
+// 번역 규칙(lib/i18n.ts의 translate) 테스트
 import { describe, expect, it } from 'vitest';
 import { translate } from './i18n';
 import en from '../locales/en';

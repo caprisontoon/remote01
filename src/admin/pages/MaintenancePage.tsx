@@ -1,3 +1,5 @@
+// 관리자 웹 > 점검 일정: 점검을 예약·수정·취소하고, 리모컨에 보일 점검 화면을 미리 본다.
+// 규칙(상태 계산·입력 확인)은 api/server.ts, 저장은 admin(backend.ts). 미리 보기는 리모컨과 같은 MaintenanceView를 그린다.
 import { CalendarClock, Wrench } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import {

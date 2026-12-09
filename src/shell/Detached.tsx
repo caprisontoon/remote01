@@ -1,3 +1,5 @@
+// 분리된 위젯 창 (#/widget/<id>). 위젯 하나만 틀에 넣어 창 가득 그린다.
+// 이 창은 상태를 직접 갖지 않고 메인 창에서 받는다(state/app.ts의 follower) — 그래서 메인 창과 같은 데이터·테마가 보인다.
 import { useStore } from '../state/store';
 import { uiStore } from '../state/ui';
 import { useData } from '../lib/hooks';

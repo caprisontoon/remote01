@@ -1,3 +1,4 @@
+// 후원 사용 위젯: 후원 기능 전체·종류별 사용을 켜고 끈다 (dataStore.usageMaster·usage).
 import { useState } from 'react';
 import { api } from '../state/app';
 import { useData } from '../lib/hooks';

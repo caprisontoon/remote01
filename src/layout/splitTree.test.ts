@@ -1,3 +1,4 @@
+// 유기적 리사이즈(layout/splitTree.ts) 테스트
 import { describe, expect, it } from 'vitest';
 import { adjustSizes, buildTree, dockInto, minOf, organicResize } from './splitTree';
 import { isValidLayout } from './grid';

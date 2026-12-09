@@ -8,11 +8,14 @@
 // 다른 모니터로 함께 넘어가려면 브라우저의 '창 관리' 권한이 필요하다 (requestScreenPermission).
 import { attachedGroup, snap, type Box } from '../../electron/magnet';
 import { api } from '../state/app';
+import { MOBILE_MAX_WIDTH } from '../lib/hooks';
 import { isDesktop } from '../platform';
 import { uiStore } from '../state/ui';
 import type { WidgetId } from '../types';
 
+/** 지금 열려 있는 분리 창 (이 메인 창이 window.open으로 연 것만) */
 const open = new Map<WidgetId, Window>();
+/** 메인 창·분리 창이 서로 말을 주고받는 채널 이름 (같은 주소의 모든 창이 받는다) */
 const CONTROL = 'toona-web-windows';
 /** 창 이름: 메인 창은 'main', 분리 창은 위젯 id */
 type WinKey = 'main' | WidgetId;
@@ -54,15 +57,15 @@ function watch() {
 
 type ScreenWindow = Window & { getScreenDetails?: () => Promise<unknown> };
 /** 모니터가 두 개 이상인지 (브라우저가 알려 줄 때만) */
-export const hasMultipleScreens = () => typeof window !== 'undefined' && (window.screen as Screen & { isExtended?: boolean }).isExtended === true;
-export const canRequestScreens = () => typeof window !== 'undefined' && typeof (window as ScreenWindow).getScreenDetails === 'function';
+const hasMultipleScreens = () => typeof window !== 'undefined' && (window.screen as Screen & { isExtended?: boolean }).isExtended === true;
+const canRequestScreens = () => typeof window !== 'undefined' && typeof (window as ScreenWindow).getScreenDetails === 'function';
 
 /**
  * 브라우저는 웹페이지가 창을 다른 모니터로 옮기지 못하게 막는다(지금 화면 안으로 되돌림).
  * '창 관리'(window-management) 권한을 허용하면 분리 창이 메인 창을 따라 다른 모니터로 넘어갈 수 있다.
  * 클릭 같은 사용자 동작 안에서 불러야 권한 창이 뜬다. 허용되면 true.
  */
-export async function requestScreenPermission(): Promise<boolean> {
+async function requestScreenPermission(): Promise<boolean> {
   if (!canRequestScreens()) return false;
   try {
     await (window as ScreenWindow).getScreenDetails!();
@@ -73,7 +76,7 @@ export async function requestScreenPermission(): Promise<boolean> {
 }
 
 /** 웹에서 창 분리를 쓸 수 있는지 (설치형은 Electron 방식, 휴대폰은 창 개념이 없어 제외) */
-export const canWebDetach = () => !isDesktop && typeof window !== 'undefined' && window.innerWidth > 768;
+export const canWebDetach = () => !isDesktop && typeof window !== 'undefined' && window.innerWidth > MOBILE_MAX_WIDTH;
 
 /**
  * 위젯을 브라우저 팝업 창으로 꺼낸다. 반드시 클릭·포인터 놓기 같은 사용자 동작 안에서 불러야 팝업이 막히지 않는다.

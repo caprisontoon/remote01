@@ -1,3 +1,4 @@
+// 위젯 하나에서 오류가 나도 리모컨 전체가 하얗게 멈추지 않게 막는 경계. WidgetFrame·모바일 위젯 화면이 감싼다.
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 
 /** 위젯 하나가 오류를 내도 리모컨 전체가 멈추지 않도록 위젯 단위로 감싼다. */

@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 
 export type Route = 'usage' | 'versions' | 'members' | 'sanctions' | 'maintenance';
-export const ROUTES: Route[] = ['usage', 'versions', 'members', 'sanctions', 'maintenance'];
+const ROUTES: Route[] = ['usage', 'versions', 'members', 'sanctions', 'maintenance'];
 
 /** #/members/M100001 → { route: 'members', param: 'M100001' } */
 function parseHash(): { route: Route; param?: string } {

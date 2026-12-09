@@ -1,3 +1,4 @@
+// 그림 후원 미리보기 캔버스. 대기 중인 후원 위젯에서 그림 후원을 수락하기 전에 보여 준다.
 import { useEffect, useRef } from 'react';
 import type { DrawingPoint } from '../types';
 
@@ -6,7 +7,7 @@ import type { DrawingPoint } from '../types';
  * - isRoot = 새 획. 다음 점이 없거나 다음 점도 새 획이면 점(원)으로 찍는다
  * - isTransparent = 지우개 (destination-out)
  */
-export function drawStrokes(ctx: CanvasRenderingContext2D, pts: DrawingPoint[]) {
+function drawStrokes(ctx: CanvasRenderingContext2D, pts: DrawingPoint[]) {
   ctx.clearRect(0, 0, 1920, 1080);
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';

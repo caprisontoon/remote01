@@ -1,3 +1,4 @@
+// 관리자 웹 > 버전 현황: 설치형 회원이 마지막으로 접속한 버전 분포와 지원 상태.
 import type { ReleaseStatus } from '../../api/admin';
 import { BarList } from '../charts';
 import { admin } from '../backend';

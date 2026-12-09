@@ -1,16 +1,18 @@
+// PC 리모컨 상단 바 (p9, p13): 투네이션 로고 · 공지 · 실시간 연결 상태 · 알림(종) · 설정 · (설치형) 압정/창 버튼.
+// 알림 버튼(AlarmButton)과 설치형 창 버튼(WindowControls)은 모바일 화면(MobileApp) 머리줄에서도 함께 쓴다.
+// 데이터: 공지·알림·실시간 연결 상태는 dataStore(useData), 설정 열기는 uiStore. 창 조작은 platform.ts의 desktop.window.
 import { Bell, Copy, Megaphone, Minus, Pin, Settings, Square, X } from 'lucide-react';
 import { useCallback, useState } from 'react';
 import { api } from '../state/app';
 import { uiStore } from '../state/ui';
 import { relativeTime } from '../lib/donation';
-import { NARROW_WIDTH, useData, useNow, useOutsideClick, useViewportWidth } from '../lib/hooks';
+import { ymd } from '../lib/format';
+import { useData, useNow, useOutsideClick } from '../lib/hooks';
 import { useT } from '../lib/i18n';
 import { desktop, openUrl } from '../platform';
 import { Badge, Tooltip } from '../components/ui';
-import { Logo, Symbol } from '../components/Brand';
+import { Logo } from '../components/Brand';
 import { createStore, useStore } from '../state/store';
-
-export const TITLEBAR_HEIGHT = 44;
 
 /** 상단 바 아이콘 버튼: 36×36 사각(radius-control) + 1px line */
 const barButton = 'w-9 h-9 rounded-control border border-line flex items-center justify-center text-text-secondary hover:text-text hover:bg-surface-raised transition-colors';
@@ -22,31 +24,28 @@ const captionButton = 'w-[42px] h-9 rounded-control flex items-center justify-ce
 export function TitleBar() {
   const t = useT();
   const notice = useData((d) => d.notice);
-  // 좁은 창(모바일 화면 정도): 로고는 심볼만, 공지는 "공지" 태그만(눌러서 공지 열기), 버튼 간격·창 버튼 폭을 줄인다
-  const narrow = useViewportWidth() < NARROW_WIDTH;
+  // 창 폭이 768px 이하면 이 상단 바 대신 모바일 화면(MobileApp)의 머리줄이 쓰이므로, 여기는 넓은 창 모양만 있다
   return (
     // 설치형: 상단 바 전체가 창 끌기 영역(app-drag)이고 버튼만 제외(app-no-drag). 위쪽 8px 여백까지 끌기 영역에 넣는다
-    <header className={`relative z-titlebar shrink-0 flex items-center ${narrow ? 'gap-1.5' : 'gap-2.5'} px-1.5 ${desktop ? 'app-drag -mt-2 pt-2 h-[52px]' : 'h-[44px]'}`}>
+    <header className={`relative z-titlebar shrink-0 flex items-center gap-2.5 px-1.5 ${desktop ? 'app-drag -mt-2 pt-2 h-[52px]' : 'h-[44px]'}`}>
       <button className="app-no-drag shrink-0" aria-label="투네이션 홈페이지 새 창" onClick={() => openUrl('https://toon.at')}>
-        {narrow ? <Symbol height={18} /> : <Logo height={20} />}
+        <Logo height={20} />
       </button>
       <button
         onClick={() => notice.url && openUrl(notice.url)}
-        title={narrow ? notice.text : undefined}
-        aria-label={narrow ? `${t('공지')}: ${notice.text}` : undefined}
-        className={`app-no-drag min-w-0 h-8 rounded-dock-item flex items-center gap-2.5 text-left bg-brand-tint border border-brand-tint-line text-text font-medium ${narrow ? 'shrink-0 px-1.5' : desktop ? 'px-3 flex-[0_1_560px]' : 'px-3 flex-1'}`}
+        className={`app-no-drag min-w-0 h-8 rounded-dock-item flex items-center gap-2.5 text-left bg-brand-tint border border-brand-tint-line text-text font-medium px-3 ${desktop ? 'flex-[0_1_560px]' : 'flex-1'}`}
       >
         <span className="shrink-0 px-1.5 py-0.5 rounded-tag bg-brand text-text-on-brand text-micro font-bold">{t('공지')}</span>
-        {!narrow && <span className="truncate">{notice.text}</span>}
+        <span className="truncate">{notice.text}</span>
       </button>
       {/* 창 끌기 손잡이: 공지 바가 폭을 다 차지하지 않게 하고, 그 사이에 항상 남는 빈 영역(최소 96px)에 점무늬를 그려 잡는 곳임을 보인다 */}
       {desktop && (
-        <div aria-hidden title="끌어서 창 이동 · 두 번 클릭하면 최대화" className={`flex-1 self-stretch flex items-center justify-center ${narrow ? 'min-w-[40px]' : 'min-w-[96px]'}`}>
-          <span className={`drag-grip h-2.5 ${narrow ? 'w-6' : 'w-14'}`} />
+        <div aria-hidden title="끌어서 창 이동 · 두 번 클릭하면 최대화" className="flex-1 self-stretch flex items-center justify-center min-w-[96px]">
+          <span className="drag-grip h-2.5 w-14" />
         </div>
       )}
       <LiveBadge />
-      <div className={`app-no-drag flex items-center ${narrow ? 'gap-1' : 'gap-1.5'}`}>
+      <div className="app-no-drag flex items-center gap-1.5">
         <AlarmButton />
         <Tooltip label={t('설정')} side="bottom">
           <button aria-label={t('설정')} onClick={() => uiStore.set({ settingsOpen: true })} className={barButton}>
@@ -55,8 +54,8 @@ export function TitleBar() {
         </Tooltip>
         {desktop && (
           <>
-            {!narrow && <span className="w-px h-5 bg-line mx-0.5" />}
-            <WindowControls narrow={narrow} />
+            <span className="w-px h-5 bg-line mx-0.5" />
+            <WindowControls />
           </>
         )}
       </div>
@@ -64,8 +63,10 @@ export function TitleBar() {
   );
 }
 
-/** 알림 (p13 ②): 안 읽은 알림 수, 클릭 시 고객센터 링크 새 창 + 읽음 처리, 모두 읽음 */
-/** 창 상태(압정·최대화): PC 화면과 좁은 창(모바일 화면)이 바뀌어도 같은 값을 쓴다 */
+/**
+ * 창 상태(압정·최대화). 컴포넌트 state가 아니라 작은 스토어에 둔다 —
+ * 창 폭이 바뀌어 PC 상단 바 ↔ 모바일 머리줄이 서로 바뀌어도(컴포넌트가 새로 생겨도) 같은 값을 이어 쓰게.
+ */
 const winStore = createStore({ pinned: false, maximized: false });
 // 최대화 상태는 설치형 창이 알려 주는 값을 따른다
 if (desktop?.window.onMaximized) {
@@ -73,7 +74,10 @@ if (desktop?.window.onMaximized) {
   desktop.window.onMaximized((maximized) => winStore.set({ maximized }));
 }
 
-/** 설치형 창 버튼: 압정(항상 맨 앞) + 최소화·최대화·닫기 (테두리 없는 Windows 기본 형태) */
+/**
+ * 설치형 창 버튼: 압정(항상 맨 앞) + 최소화·최대화·닫기 (테두리 없는 Windows 기본 형태). 웹에서는 그리지 않는다.
+ * narrow: 모바일 화면 머리줄처럼 좁은 자리용 — 버튼 폭과 간격을 줄인다.
+ */
 export function WindowControls({ narrow = false }: { narrow?: boolean }) {
   const { pinned, maximized } = useStore(winStore, (s) => s);
   if (!desktop) return null;
@@ -96,6 +100,7 @@ export function WindowControls({ narrow = false }: { narrow?: boolean }) {
   );
 }
 
+/** 알림 (p13 ②): 안 읽은 알림 수, 클릭 시 고객센터 링크 새 창 + 읽음 처리, 모두 읽음 */
 export function AlarmButton({ align = 'right' }: { align?: 'right' | 'left' }) {
   const t = useT();
   const alarms = useData((d) => d.alarms);
@@ -164,12 +169,4 @@ function LiveBadge() {
       {on ? '실시간 연결' : live.state === 'error' ? '연결 오류' : '연결 중'}
     </button>
   );
-}
-
-
-/** 2024-02-08 (p13 알림 목록 날짜) */
-function ymd(ms: number) {
-  const d = new Date(ms);
-  const p = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }

@@ -1,3 +1,4 @@
+// 관리자 웹 > 이용자 현황: 설치형 이용자 수·일간 추이·이용 환경 분포 (차트는 admin/charts.tsx).
 import { useState } from 'react';
 import { Segmented } from '../../components/primitives';
 import { CLIENT_LABEL, type Client } from '../../api/server';

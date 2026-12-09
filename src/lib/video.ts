@@ -1,6 +1,6 @@
 // 영상 후원 미리보기: 유튜브 주소에서 영상 ID와 시작 시각을 꺼내 앱 안 플레이어(embed) 주소를 만든다.
 
-export function youtubeId(url: string): string | null {
+function youtubeId(url: string): string | null {
   try {
     const u = new URL(url);
     if (u.hostname === 'youtu.be') return u.pathname.slice(1) || null;

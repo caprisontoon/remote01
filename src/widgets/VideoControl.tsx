@@ -1,3 +1,4 @@
+// 영상 후원 제어 위젯: 영상 자동 재생 · 음성만 재생 켜기/끄기 (dataStore.video, api.setVideo).
 import { api } from '../state/app';
 import { useData } from '../lib/hooks';
 import { Toggle } from '../components/ui';

@@ -1,3 +1,5 @@
+// 레이아웃 프리셋 (p12): 지금 위젯 배치를 이름 붙여 저장했다가 불러온다. 화면 오른쪽 가장자리 손잡이로 연다.
+// 배치·프리셋 목록은 layoutStore(이 기기에 저장), 패널 열림은 uiStore.presetsOpen.
 import { Layers, Trash2, X } from 'lucide-react';
 import { useState } from 'react';
 import { layoutStore } from '../state/app';

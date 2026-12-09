@@ -1,3 +1,4 @@
+// 벽지 계산(lib/wallpaper.ts) 테스트
 import { describe, expect, it } from 'vitest';
 import type { Donation } from '../types';
 import {
