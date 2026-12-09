@@ -322,8 +322,11 @@ function mainContentPoint(sx: number, sy: number) {
 ipcMain.on('widgets:dragStart', (e, sx: number, sy: number) => {
   const id = detachedIdOf(e);
   if (!id) return;
-  const b = detached.get(id)!.win.getBounds();
-  drag = { id, offX: sx - b.x, offY: sy - b.y, w: b.width, h: b.height, overMain: false };
+  const d = detached.get(id)!;
+  const b = d.win.getBounds();
+  // 크기는 창에서 다시 읽지 않고 저장해 둔 값을 쓴다 (Windows 배율에서 읽을 때마다 1px씩 커질 수 있어, 끌 때마다 쌓이지 않게)
+  const size = d.info.bounds ?? b;
+  drag = { id, offX: sx - b.x, offY: sy - b.y, w: size.width, h: size.height, overMain: false };
 });
 ipcMain.on('widgets:dragMove', (e, sx: number, sy: number) => {
   if (!drag || detachedIdOf(e) !== drag.id) return;

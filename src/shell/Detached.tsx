@@ -46,7 +46,7 @@ export function DetachedWidget({ id }: { id: WidgetId }) {
       ended = true;
       el.removeEventListener('pointermove', move);
       el.removeEventListener('pointerup', up);
-      el.removeEventListener('pointercancel', cancel);
+      el.removeEventListener('pointercancel', lost);
       el.removeEventListener('lostpointercapture', lost);
       desktop!.widgets.dragEnd(x, y);
     };
@@ -67,7 +67,8 @@ export function DetachedWidget({ id }: { id: WidgetId }) {
     };
     el.addEventListener('pointermove', move);
     el.addEventListener('pointerup', up);
-    el.addEventListener('pointercancel', cancel);
+    // 마우스로 끄는 중이면 '취소' 신호도 캡처가 풀린 것과 똑같이 다룬다 (버튼이 눌려 있으면 계속)
+    el.addEventListener('pointercancel', lost);
     el.addEventListener('lostpointercapture', lost);
   };
 

@@ -196,7 +196,7 @@ export function Canvas({ bottomInset }: { bottomInset: number }) {
     const cleanup = () => {
       target.removeEventListener('pointermove', move);
       target.removeEventListener('pointerup', up);
-      target.removeEventListener('pointercancel', cancel);
+      target.removeEventListener('pointercancel', lost);
       target.removeEventListener('lostpointercapture', lost);
       uiStore.set({ dragging: false });
       setDrag(null);
@@ -240,7 +240,7 @@ export function Canvas({ bottomInset }: { bottomInset: number }) {
     };
     target.addEventListener('pointermove', move);
     target.addEventListener('pointerup', up);
-    target.addEventListener('pointercancel', cancel);
+    target.addEventListener('pointercancel', lost);
     target.addEventListener('lostpointercapture', lost);
   };
 
