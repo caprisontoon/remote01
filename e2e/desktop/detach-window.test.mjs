@@ -57,6 +57,16 @@ for (const s of steps) {
     note(`떨어짐: 메인 ${JSON.stringify(m)}, 위젯 ${JSON.stringify(b)}`);
   }
 }
+// 배율이 다른 모니터로 넘어갈 때처럼, 옮긴 직후 위젯 창 크기가 바뀌면 원래 크기로 되돌아와야 한다 (2.17.3)
+await app.evaluate(({ BrowserWindow }, [m]) => {
+  const main = BrowserWindow.getAllWindows().find((x) => x.isVisible() && !x.webContents.getURL().includes('#/widget/'));
+  const b = main.getBounds();
+  main.setBounds({ ...b, x: b.x + 30 });
+  setTimeout(() => BrowserWindow.getAllWindows().find((x) => x.webContents.getURL().includes('#/widget/')).setSize(600, 450), 50);
+}, [mainB]);
+await dw.waitForTimeout(400);
+const bDpi = await boundsOf();
+ok(bDpi.width === 400 && bDpi.height === 300, `모니터를 넘으며 크기가 바뀌어도 원래 크기로 돌아옴 (${bDpi.width}×${bDpi.height})`);
 await dw.waitForTimeout(600);
 const [mEnd, bEnd] = await Promise.all([mainBounds(), boundsOf()]);
 ok(stuck && bEnd.x === mEnd.x + mEnd.width, `메인 창을 옮기고 크기가 조금 바뀌어도 위젯 창이 붙은 채 따라옴 (메인 오른쪽 ${mEnd.x + mEnd.width}, 위젯 ${bEnd.x})`);

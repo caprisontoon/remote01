@@ -60,7 +60,9 @@ function saveState() {
 
 let main: BrowserWindow | null = null;
 /** keepInState: 앱 종료로 닫힐 때만 true — 다음 실행에서 복원한다 (p26 리모컨 종료 시 상태 저장) */
-const detached = new Map<string, { win: BrowserWindow; info: DetachedInfo; keepInState: boolean }>();
+/** holdSizeUntil: 이 시각까지는 프로그램이 옮기는 중이라, 크기가 바뀌면 사용자가 바꾼 게 아니라 보고 되돌린다 (moveWidget 설명) */
+type DetachedEntry = { win: BrowserWindow; info: DetachedInfo; keepInState: boolean; holdSizeUntil: number; restores: number };
+const detached = new Map<string, DetachedEntry>();
 
 const preload = path.join(__dirname, 'preload.cjs');
 const INDEX_FILE = path.join(__dirname, '../dist/index.html');
@@ -155,16 +157,14 @@ function createMain() {
   // 기억해 그 모서리를 따라 놓는다. 듀얼 모니터에서 배율이 다른 화면으로 넘어가면 메인 창의 크기·위치가 몇 px씩
   // 바뀌는데, 움직일 때마다 '맞닿았는지'를 다시 따지면 그 순간 자석이 떨어졌다 (2.17.2)
   let last = main.getBounds();
-  let carry: { id: string; anchor: Anchor }[] | null = null;
+  let carry: { id: string; anchor: Anchor; size: { width: number; height: number } }[] | null = null;
   let carryTimer: ReturnType<typeof setTimeout> | undefined;
   const placeCarried = (m: Box) => {
     for (const c of carry ?? []) {
       const entry = detached.get(c.id);
       if (!entry) continue; // 옮기는 중에 닫힌 창
       // 크기는 고정해서 옮긴다 (Windows 배율에서 위치만 되풀이해 바꾸면 창이 조금씩 커지는 문제 방지)
-      const next = placeAt(m, c.anchor, stableSize(entry));
-      entry.win.setBounds(next);
-      entry.info.bounds = next;
+      moveWidget(entry, placeAt(m, c.anchor, c.size));
     }
   };
   // 끌기가 끝나면 마지막으로 한 번 더 정확히 맞춰 둔다 (모니터를 넘으며 생긴 오차 정리)
@@ -180,7 +180,8 @@ function createMain() {
     const now = main.getBounds();
     if (!carry && (now.x !== last.x || now.y !== last.y)) {
       const boxes = new Map<string, Box>([...detached].map(([id, d]) => [id, d.win.getBounds()]));
-      carry = attachedGroup(last, boxes).map((id) => ({ id, anchor: anchorTo(last, boxes.get(id)!) }));
+      // 크기는 옮기기 시작할 때 값으로 고정한다 (모니터를 넘으며 바뀐 크기를 따라가지 않게)
+      carry = attachedGroup(last, boxes).map((id) => ({ id, anchor: anchorTo(last, boxes.get(id)!), size: stableSize(detached.get(id)!) }));
     }
     if (carry) placeCarried(now);
     // 'moved'(끌기 끝)가 오지 않는 경우를 대비해, 0.4초 동안 움직임이 없어도 끝난 것으로 본다
@@ -227,12 +228,34 @@ function notifyWidgets() {
  * 위젯 창의 크기: 저장해 둔 크기와 실제 크기가 2px 안이면 저장한 크기를 쓴다 (Windows 배율의 반올림 오차가 쌓이지 않게).
  * 그보다 크게 다르면 Windows 스냅(Win+방향키) 등으로 크기 조절 신호 없이 바뀐 것이라 실제 크기를 쓰고 저장한다.
  */
-function stableSize(entry: { win: BrowserWindow; info: DetachedInfo }): { width: number; height: number } {
+function stableSize(entry: DetachedEntry): { width: number; height: number } {
   const b = entry.win.getBounds();
   const s = entry.info.bounds;
   if (s && Math.abs(b.width - s.width) <= 2 && Math.abs(b.height - s.height) <= 2) return { width: s.width, height: s.height };
+  // 프로그램이 옮긴 직후에 달라진 크기는 모니터 배율 때문이므로 받아들이지 않는다
+  if (s && Date.now() < entry.holdSizeUntil) return { width: s.width, height: s.height };
   entry.info.bounds = { ...(s ?? b), width: b.width, height: b.height };
   return { width: b.width, height: b.height };
+}
+
+/** 프로그램이 위젯 창을 옮긴 뒤 이 시간(ms) 동안은 크기가 바뀌어도 되돌린다 */
+const HOLD_SIZE_MS = 600;
+const differs = (a: { width: number; height: number }, b: { width: number; height: number }) =>
+  Math.abs(a.width - b.width) > 2 || Math.abs(a.height - b.height) > 2;
+
+/**
+ * 프로그램이 위젯 창을 옮긴다 (메인 창 따라가기 · 헤더 끌기). 크기는 rect 그대로 고정한다.
+ * 배율이 다른 듀얼 모니터(예: 100% ↔ 150%)를 넘는 순간, Windows가 창 크기를 새 배율에 맞춰 바꾸면서
+ * 위젯 창이 커지거나 작아지는 문제가 있었다 (2.17.3). 그래서
+ * - 지정한 크기와 다르게 놓이면 한 번 더 지정해 바로잡고,
+ * - 옮긴 직후 잠깐(HOLD_SIZE_MS) 동안 생기는 크기 변화는 사용자가 바꾼 게 아니므로 되돌린다 (createDetached의 'resize').
+ */
+function moveWidget(entry: DetachedEntry, rect: Box) {
+  entry.holdSizeUntil = Date.now() + HOLD_SIZE_MS;
+  entry.restores = 0;
+  entry.info.bounds = { x: rect.x, y: rect.y, width: rect.width, height: rect.height };
+  entry.win.setBounds(entry.info.bounds);
+  if (differs(entry.win.getBounds(), rect)) entry.win.setBounds(entry.info.bounds);
 }
 
 /** restore: 지난 실행에서 저장한 창을 다시 여는 것 (화면 밖이면 가운데로). 새로 분리할 때는 놓은 자리 그대로 연다 */
@@ -258,13 +281,26 @@ function createDetached(id: string, info: DetachedInfo, restore = false) {
   // 화면 밖이라 가운데로 옮겨 열었을 때만 그 위치를 저장한다.
   // (열자마자 늘 getBounds()로 덮어쓰면 Windows 배율에서 1px씩 커진 크기가 저장돼, 열 때마다 창이 커진다)
   if (place.x === undefined) info.bounds = { ...win.getBounds(), width: place.width ?? info.bounds.width, height: place.height ?? info.bounds.height };
-  const entry = { win, info, keepInState: false };
+  const entry: DetachedEntry = { win, info, keepInState: false, holdSizeUntil: 0, restores: 0 };
   detached.set(id, entry);
   state.detached[id] = info;
   saveState();
   // 옮겼을 때는 위치만, 크기를 바꿨을 때만 크기를 저장한다 (옮기기만 해도 크기가 조금씩 달라져 쌓이지 않게)
   win.on('moved', () => { entry.info.bounds = { ...entry.info.bounds, x: win.getBounds().x, y: win.getBounds().y }; saveState(); });
-  win.on('resized', () => { entry.info.bounds = win.getBounds(); saveState(); });
+  win.on('resized', () => {
+    if (Date.now() < entry.holdSizeUntil) return; // 모니터 배율 때문에 바뀐 크기는 저장하지 않는다
+    entry.info.bounds = win.getBounds();
+    saveState();
+  });
+  // 옮긴 직후 모니터 배율 때문에 크기가 바뀌면 원래 크기로 되돌린다 (moveWidget 설명). 서로 되돌리기를 반복하지 않게 3번까지만
+  win.on('resize', () => {
+    if (Date.now() >= entry.holdSizeUntil || entry.restores >= 3) return;
+    if (!differs(win.getBounds(), entry.info.bounds)) return;
+    entry.restores++;
+    setImmediate(() => {
+      if (!win.isDestroyed()) win.setBounds(entry.info.bounds);
+    });
+  });
   win.on('closed', () => {
     detached.delete(id);
     if (!entry.keepInState) delete state.detached[id];
@@ -384,7 +420,7 @@ ipcMain.on('widgets:dragMove', (e, x: number, y: number) => {
   const next = snap({ x: Math.round(sx - drag.offX), y: Math.round(sy - drag.offY), width: drag.w, height: drag.h }, others);
   // 위치만 바꾸되 크기도 함께 지정한다. Windows 배율(125% 등)에서는 setPosition·getBounds를 되풀이하면
   // 반올림 때문에 창이 1px씩 커지는 문제가 있어, 끌기 시작 때 크기로 고정한다
-  d.win.setBounds({ x: next.x, y: next.y, width: drag.w, height: drag.h });
+  moveWidget(d, { x: next.x, y: next.y, width: drag.w, height: drag.h });
   const p = mainContentPoint(sx, sy);
   if (p) {
     main!.webContents.send('widgets:dragOver', { id: drag.id, ...p });
