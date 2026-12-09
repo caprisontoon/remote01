@@ -8,13 +8,11 @@ import type { AlertKey, Donation, DonationKind, QuickKind, ServerRef, UsageKey, 
 import { maskAccount } from './toonation';
 import { num, str } from './parse';
 
-export const DEFAULT_SERVER_HOST = 'https://dev.toon.at';
-
-/** API 경로 (기존 앱 renderer의 엔드포인트 표). {hash} = 로그인 세션의 알림창 해시 */
+/**
+ * API 경로 (기존 앱 renderer의 엔드포인트 표). {hash} = 로그인 세션의 알림창 해시.
+ * 서버 주소(호스트)와 로그인 경로는 설치형 쪽 electron/server/endpoints.ts에 모여 있다.
+ */
 export const PATHS = {
-  loginPage: '/streamer/login',
-  loginSession: '/service/login/session',
-  controllerPage: '/widget/controller/{hash}',
   alertList: '/service/alertlist/{hash}',
   blockList: '/service/blocklist/{hash}',
   notice: '/service/notice',
@@ -467,7 +465,7 @@ export interface ServerSession {
   linktag?: string;
   jwt?: string;
   /** apikey: 2.6.x까지의 API 키 로그인 (이전에 저장된 세션 호환용) */
-  method: 'web' | 'apikey' | 'controller';
+  method: 'web' | 'apikey' | 'controller' | 'password';
   /** 연결된 방송 채널 (채팅 연결에 쓴다): 트위치 로그인 이름, 치지직 채널 ID, 유튜브 채널 ID */
   channels?: { twitch?: string; chzzk?: string; youtube?: string };
 }

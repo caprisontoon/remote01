@@ -36,8 +36,8 @@ export const DEFAULT_SERVER_HOST: string = SERVER_HOSTS.development;
  *  - 'web': 투네이션 웹 로그인 창. 아이디·SNS·캡차를 웹페이지가 처리해 가장 안전하다.
  *  - 'controller': 웹 리모컨 주소 붙여 넣기. 로그인 토큰(JWT)이 없어 크루 후원 등 통합 API는 쓰지 못한다.
  *  - 'password': 앱 안 아이디·비밀번호 로그인 (기존 설치형 앱 방식). 기존 앱 분석으로 만든 것이라
- *    실서버에서 아직 확인하지 않았다. 켜려면 여기에 'password'를 넣고, 화면 쪽 serverBackend.serverLogin이
- *    'password'를 받도록 바뀌었는지 확인한다 (electron/server/login/password.ts 머리말 참고).
+ *    실서버에서 아직 확인하지 않았다. 켜려면 여기에 'password'를 넣는다 (화면 쪽은 이미 연결돼 있다).
+ *    처음 켤 때 실서버에서 확인할 항목은 electron/server/login/password.ts의 '확인 필요' 주석에 있다.
  * 설정 화면의 '웹 리모컨 주소로 연결'은 이 목록과 관계없이 늘 쓸 수 있다.
  */
 export const LOGIN_METHODS: readonly LoginMethodId[] = ['web', 'controller'];

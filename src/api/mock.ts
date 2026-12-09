@@ -8,7 +8,7 @@ import type { CrewLog, Donation, PendingItem, QuickKind } from '../types';
 import type { RemoteData } from '../state/data';
 import { APP_VERSION } from '../state/data';
 import type { Store } from '../state/store';
-import { isDesktop } from '../platform';
+import { isDesktop, type LoginMethodId, type PasswordLoginInput } from '../platform';
 import { DEFAULT_WALLPAPER_CONF, sortByUpdate, wallpaperAssets, type WallpaperBoard, type WallpaperItem, type WallpaperSave } from '../lib/wallpaper';
 import { AD_HIDDEN_KEY, AD_TERMS_HIDDEN_KEY, KEEP_LOGIN_KEY, readSettings, safeGet, safeRemove, safeSet } from './localStore';
 import {
@@ -171,7 +171,7 @@ export class MockBackend extends BaseBackend implements RemoteBackend {
   }
 
   /** 투네이션 서버 로그인 (서버 연동 모드에서만, ServerBackend가 구현) */
-  async serverLogin(_kind: 'web' | 'controller', _value?: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  async serverLogin(_kind: LoginMethodId, _value?: string | PasswordLoginInput): Promise<{ ok: true } | { ok: false; error: string }> {
     return { ok: false, error: '목업 모드에서는 서버에 로그인하지 않습니다.' };
   }
 

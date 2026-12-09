@@ -42,7 +42,6 @@
   --brand: 0 106 245; /* #006AF5 */
   --brand-hover: 0 99 230; /* #0063E6 */
   /* [v1.2] BI 블루 원색: 글자가 올라가지 않는 그래픽에만 */
-  --brand-bi: 81 156 255; /* #519CFF */
   /* [v1.2] 라이트는 흰 바탕 대비 때문에 brand와 같은 값 */
   --live: 0 106 245; /* #006AF5 */
   --warning: 247 144 9; /* #F79009 */
@@ -59,17 +58,10 @@
   --slider-track: var(--line-strong);
 
   /* 상태 색 (위험·주의·성공·미터) */
-  --stage: 221 225 231; /* #DDE1E7 */
-  --danger-strong: 217 45 32; /* #D92D20 */
   --danger-text: 180 35 24; /* #B42318 */
   --danger-tint: 254 228 226; /* #FEE4E2 */
   --danger-line: 254 205 202; /* #FECDCA */
-  --warning-tint: 255 250 235; /* #FFFAEB */
-  --warning-line: 254 223 137; /* #FEDF89 */
   --success: 2 122 72; /* #027A48 */
-  --success-tint: 236 253 243; /* #ECFDF3 */
-  --meter-ok: 18 183 106; /* #12B76A */
-  --meter-off: 228 231 236; /* #E4E7EC */
   color-scheme: light;
 }
 
@@ -99,7 +91,6 @@
   --brand: 0 106 245; /* #006AF5 */
   --brand-hover: 0 99 230; /* #0063E6 */
   /* [v1.2] BI 블루 원색: 글자가 올라가지 않는 그래픽에만 */
-  --brand-bi: 81 156 255; /* #519CFF */
   /* [v1.2] BI 블루 */
   --live: 81 156 255; /* #519CFF */
   --warning: 255 181 71; /* #FFB547 */
@@ -113,17 +104,10 @@
   --slider-track: var(--line-control);
 
   /* 방송 스튜디오 */
-  --stage: 8 9 11; /* #08090B */
-  --danger-strong: 217 45 32; /* #D92D20 */
   --danger-text: 255 122 112; /* #FF7A70 */
   --danger-tint: 59 28 28; /* #3B1C1C */
   --danger-line: 107 42 39; /* #6B2A27 */
-  --warning-tint: 46 36 20; /* #2E2414 */
-  --warning-line: 92 69 32; /* #5C4520 */
   --success: 61 214 140; /* #3DD68C */
-  --success-tint: 22 48 31; /* #16301F */
-  --meter-ok: 61 214 140; /* #3DD68C */
-  --meter-off: 38 42 49; /* #262A31 */
   color-scheme: dark;
 }
 

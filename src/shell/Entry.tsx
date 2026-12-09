@@ -2,7 +2,7 @@ import { ChevronLeft, ChevronRight, Download } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { api } from '../state/app';
 import { useData } from '../lib/hooks';
-import { LOGIN_CANCELLED, openUrl, type LoginMethodId, type LoginMethodInfo, type PasswordLoginInput } from '../platform';
+import { LOGIN_CANCELLED, openUrl, type LoginMethodId, type LoginMethodInfo } from '../platform';
 import { Alert, Button, fieldClass } from '../components/ui';
 import { Logo } from '../components/Brand';
 import { MaintenanceView, SUPPORT_URL, SuspendedView } from '../components/StatusScreens';
@@ -12,13 +12,6 @@ import { desktop } from '../platform';
 
 const LOGIN_HELP = 'https://toon.at/streamer/login';
 const ID_MAX = 25;
-
-/**
- * 서버 로그인 (api.serverLogin). 지금 백엔드 타입은 'web' | 'controller'만 받으므로 'password'도 넘길 수 있게 넓혀 둔다.
- * serverBackend.serverLogin이 desktop.server.login(kind, value)으로 바뀌면 이 형 변환은 지워도 된다.
- */
-const serverLogin = (kind: LoginMethodId, value?: string | PasswordLoginInput) =>
-  (api.serverLogin as (kind: LoginMethodId, value?: string | PasswordLoginInput) => Promise<{ ok: true } | { ok: false; error: string }>)(kind, value);
 
 function Screen({ children }: { children: React.ReactNode }) {
   return <div className="fixed inset-0 z-entry flex items-center justify-center bg-canvas text-text p-4 overflow-auto">{children}</div>;
@@ -81,7 +74,7 @@ function ServerLogin() {
   const run = async (kind: LoginMethodId) => {
     setBusy(kind);
     setError(null);
-    const r = await serverLogin(kind, kind === 'controller' ? url : kind === 'password' ? { username: id, password: pw } : undefined);
+    const r = await api.serverLogin(kind, kind === 'controller' ? url : kind === 'password' ? { username: id, password: pw } : undefined);
     setBusy(null);
     setChecking(false);
     if (!r.ok && r.error !== LOGIN_CANCELLED) setError(r.error);

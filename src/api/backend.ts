@@ -5,6 +5,7 @@
 import type { WallpaperBoard, WallpaperItem, WallpaperSave } from '../lib/wallpaper';
 import type { AlertKey, Donation, DrawingPoint, Notice, QuickKind, UsageKey, VolumeKey, VoteForm } from '../types';
 import type { LiveStatus } from './toonation';
+import type { LoginMethodId, PasswordLoginInput } from '../platform';
 
 export interface DrawSearchQuery {
   boardId: string | 'all';
@@ -31,7 +32,8 @@ export interface RemoteBackend {
   loginWithSns(provider: string): Promise<{ ok: true } | { ok: false; reason: 'failed' }>;
   selectAccount(accountId: string): void;
   /** 투네이션 서버(개발 서버) 로그인: web = 투네이션 웹 로그인 창, controller = 웹 리모컨 주소 */
-  serverLogin(kind: 'web' | 'controller', value?: string): Promise<{ ok: true } | { ok: false; error: string }>;
+  /** 투네이션 서버 로그인. 어떤 방식을 보여 줄지는 electron/server/endpoints.ts의 LOGIN_METHODS */
+  serverLogin(kind: LoginMethodId, value?: string | PasswordLoginInput): Promise<{ ok: true } | { ok: false; error: string }>;
   logout(): void;
   /** 서버 모드: 알림 목록·리모컨 설정을 다시 받는다 */
   serverReload(): Promise<void>;

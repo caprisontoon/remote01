@@ -21,6 +21,7 @@
 // → 공개 메서드가 있으면 이 파일 아래쪽에서 넘기기 → 웹소켓 패킷을 받으면 realtime.ts에 한 줄.
 import type { DrawSearchQuery, DrawSearchResult, RemoteBackend } from './backend';
 import { BaseBackend } from './base';
+import type { LoginMethodId, PasswordLoginInput } from '../platform';
 import type { RemoteData } from '../state/data';
 import type { Store } from '../state/store';
 import type { AlertKey, CrewState, Donation, DrawingPoint, QuickKind, UsageKey, VolumeKey, VoteForm } from '../types';
@@ -125,9 +126,10 @@ export class ServerBackend extends BaseBackend implements RemoteBackend {
     })();
   }
 
-  async serverLogin(kind: 'web' | 'controller', value?: string) {
+  /** 로그인 방식(web·controller·password)은 설치형 쪽 electron/server/login/ 에 하나씩 있다 */
+  async serverLogin(kind: LoginMethodId, value?: string | PasswordLoginInput) {
     const { srv } = this.ctx;
-    const r = kind === 'web' ? await srv.loginWeb() : await srv.loginController(value ?? '');
+    const r = await srv.login(kind, value);
     if (r.ok) await this.enterServer();
     return r;
   }
@@ -180,7 +182,7 @@ export class ServerBackend extends BaseBackend implements RemoteBackend {
     if (session !== ctx.session) return;
     ctx.info = info;
     const host = new URL(info.host).host;
-    const how = info.method === 'apikey' ? 'API 키' : info.method === 'controller' ? '웹 리모컨 주소' : '웹 로그인';
+    const how = info.method === 'apikey' ? 'API 키' : info.method === 'controller' ? '웹 리모컨 주소' : info.method === 'password' ? '아이디 로그인' : '웹 로그인';
     const prod = isProductionHost(info.host);
     this.set((s) => ({
       session: { ...s.session, phase: 'ready', user: { nickname: info.linktag || '투네이션 계정', loginMethod: `${host} · ${how}` }, showAd: false },
