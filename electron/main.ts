@@ -1,6 +1,10 @@
-// 설치형 리모컨(Electron) 메인 프로세스.
+// 설치형 리모컨(Electron) 메인 프로세스의 시작점. package.json의 main(dist-electron/main.cjs)으로 빌드된다.
 // 웹 리모컨과 같은 화면(dist)을 띄우고, 설치형 전용 기능을 맡는다:
-// 위젯 독립창 분리/복귀, 자석 기능, 압정(항상 위), 전역 단축키, 창 상태 저장.
+//  - 창: 메인 창, 위젯 독립창 분리/복귀, 자석 기능, 압정(항상 위), 벽지 관리창, 창 위치 저장
+//  - 전역 단축키, 창 사이 상태 전달(sync)
+//  - 투네이션 연동: 서버 로그인·요청·실시간(server/), 알림창 URL 실시간 후원(toonation.ts),
+//    방송 채팅(chat.ts), 재생 중인 후원 표시(alertboxMirror.ts), 자동 업데이트(updater.ts)
+// 화면과는 preload.ts가 내보내는 window.toona(IPC)로만 주고받는다. IPC 이름은 preload.ts와 같아야 한다.
 import { BrowserWindow, app, globalShortcut, ipcMain, screen, session, shell, type IpcMainEvent, type Rectangle, type Session } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -8,7 +12,9 @@ import { fileURLToPath } from 'node:url';
 import { attachedGroup, snap, type Box } from './magnet';
 import { isMostlyVisible } from './screenBounds';
 import { ToonationFeed } from './toonation';
-import { PARTITION as SERVER_PARTITION, ToonaServer } from './toonaServer';
+import { ToonaServer } from './server/toonaServer';
+import { SERVER_PARTITION } from './server/sessionStore';
+import { YOUTUBE_EMBED_REFERER } from './server/endpoints';
 import { ALERTBOX_PARTITION, AlertboxMirror } from './alertboxMirror';
 import { ChatHub } from './chat';
 import { setupUpdater } from './updater';
@@ -390,9 +396,13 @@ ipcMain.handle('server:info', () => srv().info());
 ipcMain.handle('server:configure', (_e, host: string, wsBase: string, apiHost?: string) => srv().configure(host, wsBase, apiHost));
 ipcMain.handle('server:call', (_e, c: Parameters<ToonaServer['call']>[0]) => srv().call(c, main));
 ipcMain.handle('server:fetchText', (_e, url: string) => srv().fetchText(url));
-ipcMain.handle('server:loginWeb', () => srv().loginWithWeb(main));
+// 로그인: 로그인 화면은 켜진 방법(endpoints.ts LOGIN_METHODS)만 server:login으로 부른다
+ipcMain.handle('server:loginMethods', () => srv().loginMethods());
+ipcMain.handle('server:login', (_e, method: string, input?: unknown) => srv().login(String(method), input, main));
+// 예전 이름 (화면 호환). 설정 화면의 '웹 리모컨 주소로 연결'은 LOGIN_METHODS와 관계없이 쓸 수 있어야 해서 켜짐 확인을 하지 않는다
+ipcMain.handle('server:loginWeb', () => srv().login('web', undefined, main, false));
+ipcMain.handle('server:loginController', (_e, url: string) => srv().login('controller', url, main, false));
 ipcMain.handle('server:refreshChannels', () => srv().refreshChannels());
-ipcMain.handle('server:loginController', (_e, url: string) => srv().loginWithController(url));
 ipcMain.handle('server:logout', () => srv().logout());
 ipcMain.handle('server:connect', () => srv().connect());
 ipcMain.handle('server:disconnect', () => srv().disconnect());
@@ -432,7 +442,7 @@ if (!app.requestSingleInstanceLock()) {
   app.whenReady().then(() => {
     // 영상 후원 미리보기: 유튜브 embed는 Referer가 없으면(file:// 페이지) 재생을 막으므로 embed 요청에만 붙인다
     session.defaultSession.webRequest.onBeforeSendHeaders({ urls: ['https://www.youtube.com/embed/*', 'https://www.youtube-nocookie.com/embed/*'] }, (d, cb) => {
-      if (!d.requestHeaders.Referer) d.requestHeaders.Referer = 'https://toon.at/';
+      if (!d.requestHeaders.Referer) d.requestHeaders.Referer = YOUTUBE_EMBED_REFERER;
       cb({ requestHeaders: d.requestHeaders });
     });
     // 권한: 기본 세션은 영상 후원 미리보기(유튜브 embed)의 전체 화면만, 로그인 창·통합 알림창은 아무것도 허용하지 않는다

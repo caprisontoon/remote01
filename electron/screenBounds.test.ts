@@ -1,3 +1,4 @@
+// screenBounds.ts 시험: 저장해 둔 창 위치가 지금 화면 안에 보이는지.
 import { describe, expect, it } from 'vitest';
 import { isMostlyVisible } from './screenBounds';
 

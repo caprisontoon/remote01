@@ -1,4 +1,5 @@
 // 자석 기능 (기획서 p27, 팟플레이어 참고): 창끼리 가까워지면 모서리가 붙는다.
+// main.ts가 위젯 독립창을 끌 때(snap)와 메인 창을 옮길 때(attachedGroup, 붙은 창 함께 이동) 쓴다. 계산만 해서 magnet.test.ts로 시험한다.
 export interface Box {
   x: number;
   y: number;

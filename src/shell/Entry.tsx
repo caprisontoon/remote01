@@ -2,7 +2,7 @@ import { ChevronLeft, ChevronRight, Download } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { api } from '../state/app';
 import { useData } from '../lib/hooks';
-import { openUrl } from '../platform';
+import { LOGIN_CANCELLED, openUrl, type LoginMethodId, type LoginMethodInfo, type PasswordLoginInput } from '../platform';
 import { Alert, Button, fieldClass } from '../components/ui';
 import { Logo } from '../components/Brand';
 import { MaintenanceView, SUPPORT_URL, SuspendedView } from '../components/StatusScreens';
@@ -12,6 +12,13 @@ import { desktop } from '../platform';
 
 const LOGIN_HELP = 'https://toon.at/streamer/login';
 const ID_MAX = 25;
+
+/**
+ * 서버 로그인 (api.serverLogin). 지금 백엔드 타입은 'web' | 'controller'만 받으므로 'password'도 넘길 수 있게 넓혀 둔다.
+ * serverBackend.serverLogin이 desktop.server.login(kind, value)으로 바뀌면 이 형 변환은 지워도 된다.
+ */
+const serverLogin = (kind: LoginMethodId, value?: string | PasswordLoginInput) =>
+  (api.serverLogin as (kind: LoginMethodId, value?: string | PasswordLoginInput) => Promise<{ ok: true } | { ok: false; error: string }>)(kind, value);
 
 function Screen({ children }: { children: React.ReactNode }) {
   return <div className="fixed inset-0 z-entry flex items-center justify-center bg-canvas text-text p-4 overflow-auto">{children}</div>;
@@ -44,13 +51,19 @@ export function Login() {
 }
 
 /**
- * 투네이션 서버(개발 서버) 로그인. 아이디·비밀번호·캡차·SNS는 투네이션 웹 로그인 창이 처리하고,
- * 로그인이 끝나면 리모컨이 세션(알림창 해시)을 받아 온다. 웹 리모컨 주소로도 연결할 수 있다.
+ * 투네이션 서버(개발 서버) 로그인. 보여 줄 로그인 방법은 메인 프로세스가 정한다
+ * (electron/server/endpoints.ts의 LOGIN_METHODS → server.loginMethods()). 순서대로 한 칸씩 그린다.
+ *  - web: 투네이션 웹 로그인 창. 아이디·비밀번호·캡차·SNS는 그 창이 처리하고, 끝나면 리모컨이 세션(알림창 해시)을 받아 온다
+ *  - controller: 웹 리모컨 주소 붙여 넣기
+ *  - password: 앱 안 아이디·비밀번호 로그인 (기존 앱 방식, 켰을 때만 보인다)
  */
 function ServerLogin() {
   const [host, setHost] = useState('');
+  const [methods, setMethods] = useState<LoginMethodInfo[] | null>(null);
   const [url, setUrl] = useState('');
-  const [busy, setBusy] = useState<string | null>(null);
+  const [id, setId] = useState('');
+  const [pw, setPw] = useState('');
+  const [busy, setBusy] = useState<LoginMethodId | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
   // 로그인이 안 될 때 원인 확인용: 서버와 주고받은 기록(비밀값은 가림)을 파일로 저장
@@ -60,19 +73,51 @@ function ServerLogin() {
   };
   useEffect(() => {
     void desktop?.server.info().then((i) => setHost(new URL(i.host).host));
+    void desktop?.server.loginMethods().then(setMethods);
   }, []);
   // 로그인 창에서 로그인을 마치면 창을 숨기고 로그인 정보를 확인한다. 그동안 버튼에 확인 중임을 보여 준다
   const [checking, setChecking] = useState(false);
   useEffect(() => desktop?.server.onEvent((ev) => ev.type === 'loginCheck' && setChecking(ev.state === 'checking')), []);
-  const run = async (kind: 'web' | 'controller') => {
+  const run = async (kind: LoginMethodId) => {
     setBusy(kind);
     setError(null);
-    const r = await api.serverLogin(kind, kind === 'controller' ? url : undefined);
+    const r = await serverLogin(kind, kind === 'controller' ? url : kind === 'password' ? { username: id, password: pw } : undefined);
     setBusy(null);
     setChecking(false);
-    if (!r.ok && r.error !== '로그인 창을 닫았습니다.') setError(r.error);
+    if (!r.ok && r.error !== LOGIN_CANCELLED) setError(r.error);
   };
   const field = `${fieldClass} w-full !h-11 px-3`;
+  /** 로그인 방법 하나의 칸. 두 번째 칸부터는 위에 구분선을 둔다 */
+  const section = (m: LoginMethodInfo, first: boolean) => {
+    const divided = first ? '' : 'mt-6 pt-4 border-t border-line';
+    switch (m.id) {
+      case 'web':
+        return (
+          <div key={m.id} className={divided}>
+            <Button size="lg" className="w-full" disabled={!!busy} onClick={() => void run('web')}>{busy === 'web' ? (checking ? '로그인 확인 중…' : '로그인 창에서 로그인해 주세요…') : m.label}</Button>
+            <p className="mt-2 text-micro text-text-tertiary text-center">투네이션 로그인 창이 열립니다. 아이디·SNS 로그인 모두 그 창에서 하면 됩니다.</p>
+          </div>
+        );
+      case 'password':
+        return (
+          <form key={m.id} className={`${divided} space-y-2`} onSubmit={(e) => { e.preventDefault(); void run('password'); }}>
+            <div className="text-caption font-semibold text-text-secondary">투네이션 통합 계정</div>
+            <input aria-label="아이디" className={field} placeholder="아이디" maxLength={ID_MAX} value={id} onChange={(e) => setId(e.target.value.slice(0, ID_MAX))} autoComplete="username" />
+            <input aria-label="비밀번호" className={field} placeholder="비밀번호" type="password" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="current-password" />
+            <Button type="submit" size="lg" className="w-full" disabled={!id.trim() || !pw || !!busy}>{busy === 'password' ? '보안 확인 창에서 계속해 주세요…' : m.label}</Button>
+          </form>
+        );
+      case 'controller':
+        return (
+          <div key={m.id} className={`${divided} space-y-2`}>
+            <div className="text-caption font-semibold text-text-secondary">{m.label}</div>
+            <input aria-label="웹 리모컨 주소" type="password" autoComplete="off" className={field} placeholder="https://…/widget/controller/…" value={url} onChange={(e) => setUrl(e.target.value)} />
+            <ControllerUrlHint url={url} />
+            <Button variant="secondary" className="w-full" disabled={!parseControllerUrl(url) || !!busy} onClick={() => void run('controller')}>{busy === 'controller' ? '연결 중…' : m.label}</Button>
+          </div>
+        );
+    }
+  };
   return (
     <Screen>
       <div className="w-full max-w-sm rounded-card bg-surface border border-line p-6">
@@ -81,14 +126,7 @@ function ServerLogin() {
           <h1 className="mt-2 text-body font-semibold text-text-secondary">크리에이터 리모컨 로그인</h1>
           <p className="mt-1 text-caption text-text-tertiary">투네이션 서버 · <b className="text-text-secondary">{host || '…'}</b></p>
         </div>
-        <Button size="lg" className="w-full" disabled={!!busy} onClick={() => void run('web')}>{busy === 'web' ? (checking ? '로그인 확인 중…' : '로그인 창에서 로그인해 주세요…') : '투네이션 로그인'}</Button>
-        <p className="mt-2 text-micro text-text-tertiary text-center">투네이션 로그인 창이 열립니다. 아이디·SNS 로그인 모두 그 창에서 하면 됩니다.</p>
-        <div className="mt-6 pt-4 border-t border-line space-y-2">
-          <div className="text-caption font-semibold text-text-secondary">웹 리모컨 주소로 연결</div>
-          <input aria-label="웹 리모컨 주소" type="password" autoComplete="off" className={field} placeholder="https://…/widget/controller/…" value={url} onChange={(e) => setUrl(e.target.value)} />
-          <ControllerUrlHint url={url} />
-          <Button variant="secondary" className="w-full" disabled={!parseControllerUrl(url) || !!busy} onClick={() => void run('controller')}>{busy === 'controller' ? '연결 중…' : '웹 리모컨 주소로 연결'}</Button>
-        </div>
+        {methods?.map((m, i) => section(m, i === 0))}
         <div className="mt-5 flex justify-center gap-4 text-caption text-text-tertiary">
           <button className="hover:underline" onClick={() => void exportLog()}>연동 기록 저장</button>
           <button className="hover:underline" onClick={() => switchDataSource('mock')}>체험용 목업 데이터로 돌아가기</button>

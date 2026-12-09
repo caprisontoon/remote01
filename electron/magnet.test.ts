@@ -1,3 +1,4 @@
+// magnet.ts 시험: 창 모서리 붙이기와 붙어 있는 창 묶음 계산.
 import { describe, expect, it } from 'vitest';
 import { attachedGroup, snap, touching } from './magnet';
 

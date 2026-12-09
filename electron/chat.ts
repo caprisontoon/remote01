@@ -3,6 +3,8 @@
 //  - 트위치: 공개 IRC wss://irc-ws.chat.twitch.tv:443 에 익명(justinfan) 접속
 //  - 치지직: 방송 상태로 chatChannelId → 접속 토큰 → wss://kr-ss1.chat.naver.com/chat (READ)
 // 끊기면 10초 뒤 다시 붙는다. 메시지 해석은 src/chat/platforms.ts.
+// 화면이 server:chatStart(채널)로 켜고, main.ts가 받은 메시지를 server:event({type:'chat'})로 보낸다.
+// generation(세대): stop()이나 새 start() 뒤에 이전 연결의 늦은 재연결이 끼어들지 않게 한다 (server/realtime.ts 머리말 참고).
 import { net } from 'electron';
 import WebSocket from 'ws';
 import { chzzkToChat, parseIrc, twitchToChat } from '../src/chat/platforms';

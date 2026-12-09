@@ -1,3 +1,4 @@
+// netUtil.ts 시험: 요청이 어떤 끝(성공·오류·시간 초과·중간 끊김)이든 정확히 한 번 끝나는지.
 import { EventEmitter } from 'node:events';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { NetTimeoutError, sendRequest } from './netUtil';

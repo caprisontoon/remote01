@@ -2,6 +2,13 @@
 import type { Donation, Shortcut, WidgetId } from './types';
 import type { LiveStatus } from './api/toonation';
 import type { HttpResult, LoginResult, ServerCall, ServerCommand, ServerEvent, ServerFetch, ServerInfo } from './api/toonaServer';
+// 로그인 방법의 이름·입력 모양은 메인 프로세스와 같은 파일을 쓴다.
+// shared.ts는 electron·Node 모듈을 가져오지 않는 타입·상수뿐이라 화면 빌드에 넣어도 된다.
+import type { LoginMethodId, LoginMethodInfo, PasswordLoginInput } from '../electron/server/login/shared';
+
+export type { LoginMethodId, LoginMethodInfo, PasswordLoginInput };
+/** 사용자가 로그인 창을 직접 닫았을 때 오는 오류 문구 (이 문구면 화면은 오류 안내를 띄우지 않는다) */
+export { LOGIN_CANCELLED } from '../electron/server/login/shared';
 
 export type UpdateStatus =
   | { state: 'idle' }
@@ -73,7 +80,7 @@ export interface DesktopBridge {
     onStatus(cb: (s: LiveStatus) => void): () => void;
     onDonation(cb: (d: Donation) => void): () => void;
   };
-  /** 투네이션 서버(개발 서버) 연동 (electron/toonaServer.ts) */
+  /** 투네이션 서버(개발 서버) 연동 (electron/server/toonaServer.ts) */
   server: {
     info(): Promise<ServerInfo>;
     configure(host: string, wsBase: string, apiHost?: string): Promise<ServerInfo>;
@@ -81,12 +88,22 @@ export interface DesktopBridge {
     call(c: ServerCall): Promise<HttpResult & { saved?: string }>;
     /** 투네이션 도메인의 텍스트 받기 (그림 후원 획 데이터) */
     fetchText(url: string): Promise<string | null>;
-    /** 투네이션 웹 로그인 창 (캡차·SNS는 웹페이지가 처리) */
+    /** 로그인 화면에 보여 줄 로그인 방법 (보여 줄 순서대로. 메인 프로세스의 endpoints.ts LOGIN_METHODS가 정한다) */
+    loginMethods(): Promise<LoginMethodInfo[]>;
+    /**
+     * 로그인. 입력은 방법마다 다르다: web = 없음, controller = 웹 리모컨 주소, password = {username, password}.
+     * 로그인 화면에 켜진 방법만 쓸 수 있다.
+     */
+    login(method: 'web'): Promise<LoginResult>;
+    login(method: 'controller', url: string): Promise<LoginResult>;
+    login(method: 'password', input: PasswordLoginInput): Promise<LoginResult>;
+    login(method: LoginMethodId, input?: string | PasswordLoginInput): Promise<LoginResult>;
+    /** login('web')의 예전 이름: 투네이션 웹 로그인 창 (캡차·SNS는 웹페이지가 처리) */
     loginWeb(): Promise<LoginResult>;
+    /** 웹 리모컨 주소(…/widget/controller/<해시>)로 연결. 로그인 화면 설정과 관계없이 늘 쓸 수 있다 (설정 화면용) */
+    loginController(url: string): Promise<LoginResult>;
     /** 연결된 방송 채널(채팅용)을 다시 받는다 */
     refreshChannels(): Promise<void>;
-    /** 웹 리모컨 주소(…/widget/controller/<해시>)로 연결 */
-    loginController(url: string): Promise<LoginResult>;
     logout(): Promise<void>;
     connect(): Promise<void>;
     disconnect(): Promise<void>;
