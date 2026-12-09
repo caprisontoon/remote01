@@ -134,7 +134,7 @@ const webPreferences = { preload, contextIsolation: true, nodeIntegration: false
 
 function createMain() {
   main = new BrowserWindow({
-    ...onScreen(state.main, { width: 1280, height: 800 }),
+    ...onScreen(state.main, state.main ?? { width: 1280, height: 800 }),
     minWidth: MAIN_MIN.width,
     minHeight: MAIN_MIN.height,
     frame: false,
@@ -161,9 +161,9 @@ function createMain() {
       const boxes = new Map<string, Box>([...detached].map(([id, d]) => [id, d.win.getBounds()]));
       for (const id of attachedGroup(last, boxes)) {
         const entry = detached.get(id)!;
-        // 크기는 저장해 둔 값으로 고정 (Windows 배율에서 setPosition을 되풀이하면 창이 조금씩 커지는 문제 방지)
+        // 크기는 고정해서 옮긴다 (Windows 배율에서 setPosition을 되풀이하면 창이 조금씩 커지는 문제 방지)
         const wb = entry.win.getBounds();
-        const size = entry.info.bounds ?? wb;
+        const size = stableSize(entry);
         entry.win.setBounds({ x: wb.x + dx, y: wb.y + dy, width: size.width, height: size.height });
         entry.info.bounds = { x: wb.x + dx, y: wb.y + dy, width: size.width, height: size.height };
       }
@@ -199,12 +199,25 @@ function notifyWidgets() {
   for (const w of BrowserWindow.getAllWindows()) w.webContents.send('widgets:changed', list);
 }
 
-function createDetached(id: string, info: DetachedInfo) {
+/**
+ * 위젯 창의 크기: 저장해 둔 크기와 실제 크기가 2px 안이면 저장한 크기를 쓴다 (Windows 배율의 반올림 오차가 쌓이지 않게).
+ * 그보다 크게 다르면 Windows 스냅(Win+방향키) 등으로 크기 조절 신호 없이 바뀐 것이라 실제 크기를 쓰고 저장한다.
+ */
+function stableSize(entry: { win: BrowserWindow; info: DetachedInfo }): { width: number; height: number } {
+  const b = entry.win.getBounds();
+  const s = entry.info.bounds;
+  if (s && Math.abs(b.width - s.width) <= 2 && Math.abs(b.height - s.height) <= 2) return { width: s.width, height: s.height };
+  entry.info.bounds = { ...(s ?? b), width: b.width, height: b.height };
+  return { width: b.width, height: b.height };
+}
+
+/** restore: 지난 실행에서 저장한 창을 다시 여는 것 (화면 밖이면 가운데로). 새로 분리할 때는 놓은 자리 그대로 연다 */
+function createDetached(id: string, info: DetachedInfo, restore = false) {
   if (detached.has(id)) {
     detached.get(id)!.win.focus();
     return;
   }
-  const place = onScreen(info.bounds, info.bounds);
+  const place = restore ? onScreen(info.bounds, info.bounds) : info.bounds;
   const win = new BrowserWindow({
     ...place,
     minWidth: WIDGET_MIN.width,
@@ -245,7 +258,7 @@ function showMain() {
 }
 
 function restoreDetached() {
-  for (const [id, info] of Object.entries(state.detached)) createDetached(id, info);
+  for (const [id, info] of Object.entries(state.detached)) createDetached(id, info, true);
 }
 
 // ---------------------------------------------------------------- IPC
@@ -324,8 +337,8 @@ ipcMain.on('widgets:dragStart', (e, sx: number, sy: number) => {
   if (!id) return;
   const d = detached.get(id)!;
   const b = d.win.getBounds();
-  // 크기는 창에서 다시 읽지 않고 저장해 둔 값을 쓴다 (Windows 배율에서 읽을 때마다 1px씩 커질 수 있어, 끌 때마다 쌓이지 않게)
-  const size = d.info.bounds ?? b;
+  // 크기는 저장해 둔 값을 기준으로 고정한다 (Windows 배율에서 읽을 때마다 1px씩 커질 수 있어, 끌 때마다 쌓이지 않게)
+  const size = stableSize(d);
   drag = { id, offX: sx - b.x, offY: sy - b.y, w: size.width, h: size.height, overMain: false };
 });
 ipcMain.on('widgets:dragMove', (e, sx: number, sy: number) => {
