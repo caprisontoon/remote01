@@ -42,13 +42,19 @@ export function snap(rect: Box, others: Box[], threshold = SNAP): Box {
   return { ...rect, x, y };
 }
 
-/** 두 창이 맞닿아 있는지 (1px 오차 허용) */
-export function touching(a: Box, b: Box): boolean {
+/**
+ * 맞닿았다고 보는 오차(px). Windows 배율(125%·150%)과 듀얼 모니터의 배율 차이 때문에
+ * 붙여 둔 창 사이가 1~2px 벌어지기도 해서 3px까지 붙은 것으로 본다.
+ */
+export const TOUCH = 3;
+
+/** 두 창이 맞닿아 있는지 (TOUCH 오차 허용) */
+export function touching(a: Box, b: Box, tol = TOUCH): boolean {
   const v = overlaps(a.y, a.y + a.height, b.y, b.y + b.height);
   const h = overlaps(a.x, a.x + a.width, b.x, b.x + b.width);
   return (
-    (v && (Math.abs(a.x + a.width - b.x) <= 1 || Math.abs(b.x + b.width - a.x) <= 1)) ||
-    (h && (Math.abs(a.y + a.height - b.y) <= 1 || Math.abs(b.y + b.height - a.y) <= 1))
+    (v && (Math.abs(a.x + a.width - b.x) <= tol || Math.abs(b.x + b.width - a.x) <= tol)) ||
+    (h && (Math.abs(a.y + a.height - b.y) <= tol || Math.abs(b.y + b.height - a.y) <= tol))
   );
 }
 
@@ -68,4 +74,40 @@ export function attachedGroup<K>(anchor: Box, windows: Map<K, Box>): K[] {
     }
   }
   return group;
+}
+
+/**
+ * 붙은 창이 메인 창의 어느 모서리를 기준으로 놓여 있는지 (축마다 하나).
+ * - after: 메인 창 오른쪽(아래쪽) 바깥. 메인의 오른쪽(아래쪽) 끝 + d 에 내 왼쪽(위쪽)을 둔다
+ * - before: 메인 창 왼쪽(위쪽) 바깥. 메인의 왼쪽(위쪽) 끝 + d 에 내 오른쪽(아래쪽)을 둔다
+ * - start: 그 밖(메인 위·아래에 붙은 창의 가로 위치 등). 메인의 왼쪽(위쪽) 끝 + d 에 내 왼쪽(위쪽)을 둔다
+ */
+export interface Anchor {
+  x: { edge: 'after' | 'before' | 'start'; d: number };
+  y: { edge: 'after' | 'before' | 'start'; d: number };
+}
+
+function anchorAxis(m0: number, mSize: number, w0: number, wSize: number): Anchor['x'] {
+  if (w0 >= m0 + mSize - TOUCH) return { edge: 'after', d: w0 - (m0 + mSize) };
+  if (w0 + wSize <= m0 + TOUCH) return { edge: 'before', d: w0 + wSize - m0 };
+  return { edge: 'start', d: w0 - m0 };
+}
+
+/** 메인 창(m)에 붙은 창(w)의 기준 모서리를 기억한다. 메인 창을 옮기기 시작할 때 한 번 부른다 */
+export function anchorTo(m: Box, w: Box): Anchor {
+  return { x: anchorAxis(m.x, m.width, w.x, w.width), y: anchorAxis(m.y, m.height, w.y, w.height) };
+}
+
+function placeAxis(a: Anchor['x'], m0: number, mSize: number, wSize: number): number {
+  if (a.edge === 'after') return m0 + mSize + a.d;
+  if (a.edge === 'before') return m0 + a.d - wSize;
+  return m0 + a.d;
+}
+
+/**
+ * 옮겨진 메인 창(m)에 맞춰 붙은 창의 새 위치를 구한다.
+ * 메인 창이 배율이 다른 모니터로 넘어가며 크기가 조금 바뀌어도, 기억한 모서리를 따라가므로 떨어지지 않는다.
+ */
+export function placeAt(m: Box, a: Anchor, size: { width: number; height: number }): Box {
+  return { x: placeAxis(a.x, m.x, m.width, size.width), y: placeAxis(a.y, m.y, m.height, size.height), width: size.width, height: size.height };
 }

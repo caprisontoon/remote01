@@ -3,13 +3,15 @@
 import { ok, note, launchApp } from '../lib.mjs';
 
 const { app, w } = await launchApp({ profile: 'profile-detach' });
-const mainB = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].getBounds());
+const mainB = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((x) => x.isVisible()).getBounds());
 const winP = app.waitForEvent('window');
 await w.evaluate((m) => window.toona.widgets.detach('vote', { screenX: m.x + m.width + 60, screenY: m.y + 100, width: 400, height: 300, title: '투표' }), mainB);
 const dw = await winP;
 await dw.waitForLoadState();
 await dw.waitForTimeout(800);
-const boundsOf = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().map((x) => x.getBounds()).find((b) => b.width === 400 || b.height === 300) ?? BrowserWindow.getAllWindows()[1].getBounds());
+// 창 찾기: 위젯 창은 주소에 #/widget/ 이 있다. 메인 창은 처음 띄운 창(w)과 같은 webContents
+const boundsOf = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((x) => x.webContents.getURL().includes('#/widget/')).getBounds());
+const mainBounds = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((x) => x.isVisible() && !x.webContents.getURL().includes('#/widget/')).getBounds());
 const b0 = await boundsOf();
 note(`분리 창 ${JSON.stringify(b0)}, 메인 창 ${JSON.stringify(mainB)}`);
 ok(b0.width === 400 && b0.height === 300, '분리 창이 요청한 크기로 열림');
@@ -33,4 +35,30 @@ await dw.evaluate((x) => window.toona.widgets.dragEnd(x, 0), right + 70);
 await dw.waitForTimeout(300);
 const b2 = await boundsOf();
 ok(b2.width === 400 && b2.height === 300, `끌기를 마친 뒤에도 크기 그대로 (${b2.width}×${b2.height})`);
+
+// 붙여 둔 뒤 메인 창을 옮긴다. 중간에 메인 창 크기가 몇 px 바뀌어도(배율이 다른 모니터로 넘어갈 때) 떨어지지 않아야 한다 (2.17.2)
+await dw.evaluate((g) => window.toona.widgets.dragStart(g.x, g.y), { x: b2.x + 50, y: b2.y + 20 });
+await moveLeftEdgeTo(right + 5);
+await dw.evaluate((x) => window.toona.widgets.dragEnd(x, 0), right + 55);
+await dw.waitForTimeout(300);
+const steps = [
+  { dx: 40, dy: 10, dw: 0, dh: 0 },
+  { dx: 80, dy: 20, dw: 3, dh: 2 }, // 배율 반올림으로 크기가 조금 바뀜
+  { dx: 120, dy: 30, dw: -4, dh: 1 },
+  { dx: 160, dy: 40, dw: -4, dh: 1 },
+];
+let stuck = true;
+for (const s of steps) {
+  await app.evaluate(({ BrowserWindow }, [m, s]) => BrowserWindow.getAllWindows().find((x) => x.isVisible() && !x.webContents.getURL().includes('#/widget/')).setBounds({ x: m.x + s.dx, y: m.y + s.dy, width: m.width + s.dw, height: m.height + s.dh }), [mainB, s]);
+  await dw.waitForTimeout(150);
+  const [m, b] = await Promise.all([mainBounds(), boundsOf()]);
+  if (Math.abs(b.x - (m.x + m.width)) > 1) {
+    stuck = false;
+    note(`떨어짐: 메인 ${JSON.stringify(m)}, 위젯 ${JSON.stringify(b)}`);
+  }
+}
+await dw.waitForTimeout(600);
+const [mEnd, bEnd] = await Promise.all([mainBounds(), boundsOf()]);
+ok(stuck && bEnd.x === mEnd.x + mEnd.width, `메인 창을 옮기고 크기가 조금 바뀌어도 위젯 창이 붙은 채 따라옴 (메인 오른쪽 ${mEnd.x + mEnd.width}, 위젯 ${bEnd.x})`);
+ok(bEnd.width === 400 && bEnd.height === 300, `따라오는 동안 위젯 크기 그대로 (${bEnd.width}×${bEnd.height})`);
 await app.close();

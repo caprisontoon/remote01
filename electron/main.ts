@@ -9,7 +9,7 @@ import { BrowserWindow, app, globalShortcut, ipcMain, screen, session, shell, ty
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { attachedGroup, snap, type Box } from './magnet';
+import { anchorTo, attachedGroup, placeAt, snap, type Anchor, type Box } from './magnet';
 import { isMostlyVisible } from './screenBounds';
 import { ToonationFeed } from './toonation';
 import { ToonaServer } from './server/toonaServer';
@@ -150,28 +150,52 @@ function createMain() {
   main.once('ready-to-show', () => main?.show());
   main.webContents.once('did-finish-load', restoreDetached);
 
+  // 메인 창을 옮기면 붙어 있는 위젯 창도 함께 이동 (p27).
+  // 함께 옮길 창(carry)은 한 번 끌기를 시작할 때만 정하고, 각 창이 메인 창의 어느 모서리에 붙어 있었는지(anchor)를
+  // 기억해 그 모서리를 따라 놓는다. 듀얼 모니터에서 배율이 다른 화면으로 넘어가면 메인 창의 크기·위치가 몇 px씩
+  // 바뀌는데, 움직일 때마다 '맞닿았는지'를 다시 따지면 그 순간 자석이 떨어졌다 (2.17.2)
   let last = main.getBounds();
+  let carry: { id: string; anchor: Anchor }[] | null = null;
+  let carryTimer: ReturnType<typeof setTimeout> | undefined;
+  const placeCarried = (m: Box) => {
+    for (const c of carry ?? []) {
+      const entry = detached.get(c.id);
+      if (!entry) continue; // 옮기는 중에 닫힌 창
+      // 크기는 고정해서 옮긴다 (Windows 배율에서 위치만 되풀이해 바꾸면 창이 조금씩 커지는 문제 방지)
+      const next = placeAt(m, c.anchor, stableSize(entry));
+      entry.win.setBounds(next);
+      entry.info.bounds = next;
+    }
+  };
+  // 끌기가 끝나면 마지막으로 한 번 더 정확히 맞춰 둔다 (모니터를 넘으며 생긴 오차 정리)
+  const endCarry = () => {
+    clearTimeout(carryTimer);
+    if (!main || !carry) return;
+    placeCarried(main.getBounds());
+    carry = null;
+    saveState();
+  };
   main.on('move', () => {
     if (!main || main.isMaximized() || main.isMinimized()) return;
     const now = main.getBounds();
-    const dx = now.x - last.x;
-    const dy = now.y - last.y;
-    if (dx || dy) {
-      // 메인 창을 옮기면 붙어 있는 위젯 창도 함께 이동 (p27)
+    if (!carry && (now.x !== last.x || now.y !== last.y)) {
       const boxes = new Map<string, Box>([...detached].map(([id, d]) => [id, d.win.getBounds()]));
-      for (const id of attachedGroup(last, boxes)) {
-        const entry = detached.get(id)!;
-        // 크기는 고정해서 옮긴다 (Windows 배율에서 setPosition을 되풀이하면 창이 조금씩 커지는 문제 방지)
-        const wb = entry.win.getBounds();
-        const size = stableSize(entry);
-        entry.win.setBounds({ x: wb.x + dx, y: wb.y + dy, width: size.width, height: size.height });
-        entry.info.bounds = { x: wb.x + dx, y: wb.y + dy, width: size.width, height: size.height };
-      }
+      carry = attachedGroup(last, boxes).map((id) => ({ id, anchor: anchorTo(last, boxes.get(id)!) }));
     }
+    if (carry) placeCarried(now);
+    // 'moved'(끌기 끝)가 오지 않는 경우를 대비해, 0.4초 동안 움직임이 없어도 끝난 것으로 본다
+    clearTimeout(carryTimer);
+    carryTimer = setTimeout(endCarry, 400);
     last = now;
     rememberMain();
   });
-  main.on('resize', rememberMain);
+  main.on('moved', endCarry);
+  main.on('resize', () => {
+    // 배율이 다른 모니터로 넘어가면 Windows가 창 크기도 바꾼다. 옮기는 중이면 붙은 창도 새 모서리에 맞춘다
+    if (main && carry) placeCarried(main.getBounds());
+    if (main) last = main.getBounds();
+    rememberMain();
+  });
   main.on('close', () => {
     rememberMain();
     // 메인을 닫으면 독립창도 닫되, 다음 실행에서 복원할 수 있게 상태는 남긴다
@@ -325,6 +349,16 @@ ipcMain.handle('widgets:list', () => [...detached].map(([id, d]) => ({ id, pinne
 /** 끄는 중인 위젯 창. 크기(w·h)는 끌기 시작 때 값으로 고정한다 (아래 dragMove 설명) */
 let drag: { id: string; offX: number; offY: number; w: number; h: number; overMain: boolean } | null = null;
 
+/**
+ * 끌기 중인 마우스 위치(화면 좌표). Windows에서는 메인 프로세스가 직접 읽는다.
+ * 배율이 다른 듀얼 모니터에서는 위젯 창이 보내 주는 좌표(screenX/Y)와 창 위치(getBounds)의 기준이 어긋나,
+ * 다른 모니터로 넘어간 창은 마우스를 제대로 따라오지 못하고 자석도 약해진 것처럼 보였다 (2.17.2).
+ * 다른 OS(그리고 자동 시험)에서는 창이 보내 준 좌표를 그대로 쓴다.
+ */
+function cursorAt(sx: number, sy: number) {
+  return process.platform === 'win32' ? screen.getCursorScreenPoint() : { x: sx, y: sy };
+}
+
 function mainContentPoint(sx: number, sy: number) {
   if (!main || main.isMinimized()) return null;
   const c = main.getContentBounds();
@@ -332,7 +366,8 @@ function mainContentPoint(sx: number, sy: number) {
   return { clientX: sx - c.x, clientY: sy - c.y };
 }
 
-ipcMain.on('widgets:dragStart', (e, sx: number, sy: number) => {
+ipcMain.on('widgets:dragStart', (e, x: number, y: number) => {
+  const { x: sx, y: sy } = cursorAt(x, y);
   const id = detachedIdOf(e);
   if (!id) return;
   const d = detached.get(id)!;
@@ -341,8 +376,9 @@ ipcMain.on('widgets:dragStart', (e, sx: number, sy: number) => {
   const size = stableSize(d);
   drag = { id, offX: sx - b.x, offY: sy - b.y, w: size.width, h: size.height, overMain: false };
 });
-ipcMain.on('widgets:dragMove', (e, sx: number, sy: number) => {
+ipcMain.on('widgets:dragMove', (e, x: number, y: number) => {
   if (!drag || detachedIdOf(e) !== drag.id) return;
+  const { x: sx, y: sy } = cursorAt(x, y);
   const d = detached.get(drag.id)!;
   const others: Box[] = [main?.getBounds(), ...[...detached].filter(([k]) => k !== drag!.id).map(([, x]) => x.win.getBounds())].filter((x): x is Rectangle => !!x);
   const next = snap({ x: Math.round(sx - drag.offX), y: Math.round(sy - drag.offY), width: drag.w, height: drag.h }, others);
@@ -358,8 +394,9 @@ ipcMain.on('widgets:dragMove', (e, sx: number, sy: number) => {
     drag.overMain = false;
   }
 });
-ipcMain.on('widgets:dragEnd', (e, sx: number, sy: number) => {
+ipcMain.on('widgets:dragEnd', (e, x: number, y: number) => {
   if (!drag || detachedIdOf(e) !== drag.id) return;
+  const { x: sx, y: sy } = cursorAt(x, y);
   const p = mainContentPoint(sx, sy);
   if (p) main!.webContents.send('widgets:drop', { id: drag.id, ...p });
   else if (drag.overMain) main?.webContents.send('widgets:dragOver', null);
