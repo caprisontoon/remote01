@@ -57,6 +57,8 @@ function ServerSettings() {
     try {
       const info = await desktop!.server.configure(host, ws, apiHost);
       if (info.host !== initial.host) return location.reload();
+      // 통합 API 주소가 바뀌어 로그아웃된 경우: 안내는 로그아웃 알림이 하고, 다시 연결하지 않는다
+      if (!info.loggedIn) return;
       setInitial({ host: info.host, ws: info.wsBase, api: info.apiHost });
       setApiHost(info.apiHost);
       setMsg({ tone: 'ok', text: '저장했습니다. 실시간 연결을 다시 시작합니다.' });

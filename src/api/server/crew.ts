@@ -21,6 +21,8 @@ export class Crew implements ServerFeature {
   /** 크루 설정 원본 (사용 켜기/끄기 요청에 그대로 쓴다) */
   private conf: Record<string, unknown> | null = null;
   private live = false;
+  /** 로그인 직후 처음 받기(load)가 끝났는지. 그 전의 확인은 '다른 곳에서 시작/종료' 알림을 띄우지 않는다 (처음 상태일 뿐) */
+  private loaded = false;
   private timer?: ReturnType<typeof setInterval>;
   private syncing = false;
   /** 이 리모컨에서 방송을 시작·종료할 때마다(요청 전후) 올린다. 그 사이에 받은 확인 결과는 버린다 */
@@ -37,6 +39,7 @@ export class Crew implements ServerFeature {
   onLeave() {
     clearInterval(this.timer);
     this.live = false;
+    this.loaded = false;
     this.stream = null;
     this.conf = null;
     this.ops++;
@@ -60,7 +63,8 @@ export class Crew implements ServerFeature {
       const isLive = !!(live as { isLive?: unknown } | null)?.isLive;
       const was = this.live;
       this.live = isLive;
-      if (was !== isLive) {
+      // 처음 받기 전(위젯이 열리며 먼저 확인한 경우 등)은 바뀐 게 아니라 처음 상태이므로 알리지 않는다
+      if (was !== isLive && this.loaded) {
         if (isLive) {
           ctx.set((s) => ({ crew: { ...s.crew, result: undefined } }));
           ctx.toast('크루 방송이 시작되었습니다. (크리에이터 페이지 등 다른 곳에서 시작)');
@@ -162,6 +166,7 @@ export class Crew implements ServerFeature {
       ]);
       if (session !== ctx.session) return;
       this.live = !!(live as { isLive?: unknown } | null)?.isLive;
+      this.loaded = true;
       this.conf = (conf as Record<string, unknown> | null) ?? null;
       if (this.conf && 'isDonation' in this.conf) ctx.set((s) => ({ usage: { ...s.usage, crew: !!this.conf?.isDonation } }));
       await this.loadManage();

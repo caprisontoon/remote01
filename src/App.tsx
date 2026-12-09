@@ -92,6 +92,11 @@ export default function App() {
     return listenWebWindows();
   }, []);
 
+  // 로그아웃·강제 로그아웃으로 진입 화면에 가면 열려 있던 설정·프리셋 창을 닫는다 (다시 로그인했을 때 저절로 다시 뜨지 않게)
+  useEffect(() => {
+    if (phase !== 'ready') uiStore.set({ settingsOpen: false, presetsOpen: false });
+  }, [phase]);
+
   // 저장된 알림창 키가 있으면 로그인 후 자동 연결
   useEffect(() => {
     if (!desktop || detachedWidgetId || isWallpaperWindow || phase !== 'ready' || dataSource === 'server') return;

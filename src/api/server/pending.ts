@@ -26,6 +26,12 @@ export class Pending implements ServerFeature {
   private drawingRefs = new Map<string, DrawingRef>();
   /** 수락·거절 요청 중인 영상·그림 카드 id → 그 사이 다른 기기(또는 서버 메아리)에서 처리됐는지 */
   private deciding = new Map<string, boolean>();
+  /**
+   * 기한이 지난 카드 확인: 서버 카드는 이 PC 시계로 지우지 않고 서버 결과를 기다린다.
+   * 결과 패킷을 놓쳐 카드가 계속 남지 않도록, 기한이 지나고 10초가 넘은 카드가 있으면 목록을 다시 받아 서버 상태를 따른다 (카드마다 한 번).
+   */
+  private expiryTimer?: ReturnType<typeof setInterval>;
+  private rechecked = new Set<string>();
 
   constructor(private ctx: ServerContext) {}
 
@@ -33,6 +39,17 @@ export class Pending implements ServerFeature {
     this.videoRefs.clear();
     this.drawingRefs.clear();
     this.deciding.clear();
+    this.rechecked.clear();
+    clearInterval(this.expiryTimer);
+    this.expiryTimer = setInterval(() => this.recheckExpired(), 5_000);
+  }
+
+  private recheckExpired() {
+    const now = Date.now();
+    const overdue = this.ctx.d.pending.filter((p) => Number.isFinite(p.deadline) && p.deadline + 10_000 < now && !this.rechecked.has(p.id));
+    if (!overdue.length) return;
+    for (const p of overdue) this.rechecked.add(p.id);
+    void this.load();
   }
 
   onReload() {
@@ -41,6 +58,9 @@ export class Pending implements ServerFeature {
 
   onLeave() {
     this.deciding.clear();
+    this.rechecked.clear();
+    clearInterval(this.expiryTimer);
+    this.expiryTimer = undefined;
   }
 
   // ------------------------------------------------------------------ 목록 (HTTP)
