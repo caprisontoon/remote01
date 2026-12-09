@@ -74,7 +74,9 @@ function patternsOf(lang: Exclude<Language, 'ko'>): Pattern[] {
       })
       .join('');
     const fixedKo = key.replace(/\{\d+\}/g, '').match(/[가-힣]/g)?.length ?? 0;
-    list.push({ re: new RegExp(`^${body}$`, 's'), order, out, strong: fixedKo >= 3 });
+    // " – " 같은 구분 기호가 있는 패턴("{0} – 성공")도 일반 문장과 헷갈릴 일이 적어 강한 패턴으로 본다
+    const separated = /[–·]/.test(key.replace(/\{\d+\}/g, ''));
+    list.push({ re: new RegExp(`^${body}$`, 's'), order, out, strong: fixedKo >= 3 || separated });
   }
   // 글자가 많이 고정된(구체적인) 패턴부터
   list.sort((a, b) => b.re.source.length - a.re.source.length);
