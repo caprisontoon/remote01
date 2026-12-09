@@ -94,8 +94,8 @@ export default function ToneAd() {
                       '완료'
                     ) : (
                       <>
-                        <span className="group-hover:hidden group-focus-within:hidden font-num text-text-tertiary">{mmss(a.durationSec)}</span>
-                        <span className="hidden group-hover:inline-flex group-focus-within:inline-flex gap-1">
+                        <span className="group-hover:hidden group-focus-visible:hidden group-has-[:focus-visible]:hidden font-num text-text-tertiary">{mmss(a.durationSec)}</span>
+                        <span className="hidden group-hover:inline-flex group-focus-visible:inline-flex group-has-[:focus-visible]:inline-flex gap-1">
                           <Tooltip label="재생"><button aria-label="재생" onClick={(e) => { e.stopPropagation(); api.playAd(a.id); }} className="w-7 h-7 rounded-control bg-brand text-text-on-brand hover:bg-brand-hover flex items-center justify-center"><Play size={12} /></button></Tooltip>
                           <Tooltip label="SKIP"><button aria-label="SKIP" onClick={(e) => { e.stopPropagation(); api.skipAd(a.id); }} className="w-7 h-7 rounded-control bg-surface-raised border border-line-strong text-text flex items-center justify-center"><SkipForward size={12} /></button></Tooltip>
                         </span>

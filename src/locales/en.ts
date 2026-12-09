@@ -652,6 +652,7 @@ const dict: Record<string, string> = {
   "웹소켓 주소는 wss:// 로 시작해야 합니다.": "The WebSocket URL must start with wss://.",
   "위시리스트": "Wishlist",
   "위젯": "Widget",
+  "위젯 {n}개": "{n} widgets",
   "위젯 닫기": "Close widget",
   "위젯 헤더를 끌어 도킹 인디케이터 위에 놓아 주세요 (ESC: 취소)": "Drag the widget header onto a docking indicator (ESC: cancel)",
   "위젯을 표시하지 못했습니다.": "Couldn't display the widget.",

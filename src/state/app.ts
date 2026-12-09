@@ -103,6 +103,8 @@ if (role === 'leader') {
   }
 
   const leaderId = Math.random().toString(36).slice(2, 10);
+  // 웹: 이 창이 연 위젯 팝업이 (다른 리모컨 탭이 아니라) 이 창을 따르도록 id를 알려 둔다 (팔로워가 window.opener로 읽는다)
+  if (typeof window !== 'undefined') (window as unknown as { __toonaLeaderId?: string }).__toonaLeaderId = leaderId;
   let queued = false;
   let full = true;
   let sentData: RemoteData | null = null;
@@ -160,8 +162,15 @@ if (role === 'leader') {
   let callSeq = 1;
   const windowId = Math.random().toString(36).slice(2, 10);
   const waiting = new Map<string, (v: unknown) => void>();
-  let leader: string | undefined;
-  let heardAt = 0;
+  // 따를 리더: 웹 팝업이면 이 창을 연 리모컨 탭으로 정한다. 모르면(설치형 등) 처음 상태를 보낸 리더를 따른다
+  let leader: string | undefined = (() => {
+    try {
+      return typeof window === 'undefined' ? undefined : (window.opener as { __toonaLeaderId?: string } | null)?.__toonaLeaderId;
+    } catch {
+      return undefined;
+    }
+  })();
+  let heardAt = leader ? Date.now() : 0;
   channel.on((raw) => {
     const msg = raw as Msg;
     if ((msg.type === 'state' || msg.type === 'patch') && msg.from) {

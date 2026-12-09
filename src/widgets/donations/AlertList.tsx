@@ -104,7 +104,7 @@ export function AlertList({ tab, compact, dense }: { tab: 'all' | 'game'; compac
                   <tr
                     key={d.id}
                     data-id={d.id}
-                    // 키보드로 행에 가면 행 버튼(재생·차단·벽지)이 나타나 Tab으로 누를 수 있다
+                    // 키보드(Tab)로 행에 가면 행 버튼(재생·차단·벽지)이 나타나 누를 수 있다. 마우스로 누른 뒤에는 남지 않게 focus-visible만 본다
                     tabIndex={0}
                     className={`group h-[46px] border-b border-line-subtle ${
                       isBlocked ? 'muted-row text-text-tertiary' : playing ? 'playing-row' : 'hover:bg-surface-sunken'
@@ -138,8 +138,8 @@ export function AlertList({ tab, compact, dense }: { tab: 'all' | 'game'; compac
                       </div>
                     </td>
                     <td className="pl-1.5 pr-[14px] text-right">
-                      <div className={`${isBlocked ? 'hidden' : 'group-hover:hidden group-focus-within:hidden'} text-caption text-text-tertiary`}>{relativeTime(d.createdAt, now)}</div>
-                      <div className={`${isBlocked ? 'flex' : 'hidden group-hover:flex group-focus-within:flex'} justify-end`}>
+                      <div className={`${isBlocked ? 'hidden' : 'group-hover:hidden group-focus-visible:hidden group-has-[:focus-visible]:hidden'} text-caption text-text-tertiary`}>{relativeTime(d.createdAt, now)}</div>
+                      <div className={`${isBlocked ? 'flex' : 'hidden group-hover:flex group-focus-visible:flex group-has-[:focus-visible]:flex'} justify-end`}>
                         <RowButtons d={d} blocked={isBlocked} />
                       </div>
                     </td>

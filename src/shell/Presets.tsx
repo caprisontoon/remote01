@@ -21,7 +21,7 @@ function presetTiles(tiles: Tiles): Tiles {
   for (const id of detached) if (next[id]) next = removeTile(next, id);
   return normalize(next);
 }
-const names = (tiles: Tiles) => (Object.keys(tiles) as WidgetId[]).map((id) => WIDGETS[id].title).join(', ');
+const names = (tiles: Tiles, t: (s: string) => string) => (Object.keys(tiles) as WidgetId[]).map((id) => t(WIDGETS[id].title)).join(', ');
 
 /** 레이아웃 프리셋 (p12). 위젯 위치·크기를 저장했다가 불러온다. 사이드 모달, 바깥 클릭 시 닫힘. */
 export function PresetsButton() {
@@ -70,7 +70,8 @@ export function PresetsPanel() {
             <h3 className="text-caption font-semibold text-text-secondary mb-2">{t('현재 상태')}</h3>
             <div className="rounded-card border border-brand bg-brand-tint p-3">
               <div className="font-semibold">{active?.name ?? '사용자 설정'}</div>
-              <div className="text-caption text-text-secondary mt-0.5">위젯 {countOf(tiles)}개 · {names(tiles)}</div>
+              {/* 개수·위젯 이름은 합친 글자라 화면 번역이 못 하므로 여기서 번역한다 */}
+              <div className="text-caption text-text-secondary mt-0.5">{t('위젯 {n}개', { n: countOf(tiles) })} · {names(tiles, t)}</div>
             </div>
           </section>
           <section>
@@ -81,7 +82,7 @@ export function PresetsPanel() {
                 <li key={p.id} className={`group rounded-card border bg-surface-raised p-3 flex items-center gap-2 ${p.id === activePresetId ? 'border-brand' : 'border-line'}`}>
                   <button className="flex-1 min-w-0 text-left" onClick={() => { layoutStore.set({ tiles: presetTiles(p.tiles), activePresetId: p.id }); close(); }}>
                     <div className="font-semibold truncate">{p.name}</div>
-                    <div className="text-caption text-text-secondary">위젯 {countOf(p.tiles)}개</div>
+                    <div className="text-caption text-text-secondary">{t('위젯 {n}개', { n: countOf(p.tiles) })}</div>
                   </button>
                   <button aria-label={`${p.name} 삭제`} onClick={() => layoutStore.set({ presets: presets.filter((x) => x.id !== p.id), activePresetId: activePresetId === p.id ? null : activePresetId })} className="p-1.5 rounded-control text-text-tertiary hover:text-danger hover:bg-surface-sunken">
                     <Trash2 size={14} />

@@ -183,8 +183,8 @@ function DrawRows({ list, compact, selectable }: { list: Donation[]; compact: bo
               <td className="px-2.5 truncate" title={d.title}>{d.title}</td>
               <td className={`px-2.5 truncate font-semibold ${d.completed ? '' : 'text-text'}`} title={d.item} translate="no">{d.item}</td>
               <td className="pl-1.5 pr-[14px] text-right">
-                <div className="group-hover:hidden group-focus-within:hidden text-caption text-text-tertiary">{relativeTime(d.createdAt, now)}</div>
-                <div className="hidden group-hover:flex group-focus-within:flex justify-end"><RowButtons d={d} blocked={false} /></div>
+                <div className="group-hover:hidden group-focus-visible:hidden group-has-[:focus-visible]:hidden text-caption text-text-tertiary">{relativeTime(d.createdAt, now)}</div>
+                <div className="hidden group-hover:flex group-focus-visible:flex group-has-[:focus-visible]:flex justify-end"><RowButtons d={d} blocked={false} /></div>
               </td>
             </tr>
           ))}
