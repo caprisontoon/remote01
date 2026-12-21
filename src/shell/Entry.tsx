@@ -9,6 +9,7 @@ import { MaintenanceView, SUPPORT_URL, SuspendedView } from '../components/Statu
 import { canUseServer, dataSource, switchDataSource } from '../lib/dataSource';
 import { isProductionHost, parseControllerUrl } from '../api/toonaServer';
 import { desktop } from '../platform';
+import { DevServerBanner, DevServerGuide, GUIDE_STEP } from './DevServerGuide';
 
 const LOGIN_HELP = 'https://toon.at/streamer/login';
 const ID_MAX = 25;
@@ -59,6 +60,7 @@ function ServerLogin() {
   const [busy, setBusy] = useState<LoginMethodId | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
+  const [guide, setGuide] = useState(false);
   // 로그인이 안 될 때 원인 확인용: 서버와 주고받은 기록(비밀값은 가림)을 파일로 저장
   const exportLog = async () => {
     const r = await desktop?.server.exportLog();
@@ -120,13 +122,15 @@ function ServerLogin() {
           <p className="mt-1 text-caption text-text-tertiary">투네이션 서버 · <b className="text-text-secondary">{host || '…'}</b></p>
         </div>
         {methods?.map((m, i) => section(m, i === 0))}
-        <div className="mt-5 flex justify-center gap-4 text-caption text-text-tertiary">
+        <div className="mt-5 flex flex-wrap justify-center gap-x-4 gap-y-1 text-caption text-text-tertiary">
+          <button className="hover:underline text-link font-semibold" onClick={() => setGuide(true)}>연결 안내 보기</button>
           <button className="hover:underline" onClick={() => void exportLog()}>연동 기록 저장</button>
           <button className="hover:underline" onClick={() => switchDataSource('mock')}>체험용 목업 데이터로 돌아가기</button>
         </div>
         {saved && <p className="mt-2 text-micro text-text-secondary text-center break-all">저장했습니다: {saved}</p>}
       </div>
       {error && <Alert title="로그인 실패" message={error} onClose={() => setError(null)} />}
+      {guide && <DevServerGuide start={GUIDE_STEP.login} onClose={() => setGuide(false)} />}
     </Screen>
   );
 }
@@ -171,7 +175,9 @@ function MockLogin() {
 
   return (
     <Screen>
-      <div className="w-full max-w-sm rounded-card bg-surface border border-line p-6">
+      {/* 카드 아래에 직원용 개발 서버 연결 띠를 붙이려고 세로로 묶는다 (설치형만, DevServerGuide.tsx) */}
+      <div className="w-full max-w-sm flex flex-col items-center my-auto">
+      <div className="w-full rounded-card bg-surface border border-line p-6">
         <div className="text-center mb-6">
           <Logo height={32} lang="kr" className="mx-auto" />
           <h1 className="mt-2 text-body font-semibold text-text-secondary">크리에이터 리모컨 로그인</h1>
@@ -201,9 +207,8 @@ function MockLogin() {
           </div>
           <p className="mt-3 text-micro text-text-tertiary text-center">※ 일부 플랫폼 로그인 기능의 "이 컴퓨터를 기억합니다" 기능은 작동되지 않습니다.</p>
         </div>
-        {canUseServer && (
-          <button className="mt-5 block mx-auto text-caption text-link hover:underline" onClick={() => switchDataSource('server')}>투네이션 서버(개발 서버)에 연결하기</button>
-        )}
+      </div>
+      {canUseServer && <DevServerBanner />}
       </div>
       {error && <Alert title="로그인 실패" message={error} onClose={() => setError(null)} />}
     </Screen>

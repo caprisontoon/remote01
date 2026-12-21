@@ -4,8 +4,8 @@ import { ok, FAKE, HASH, JWT, launchApp, loginToFake, fake, fakeLog, exportLog, 
 
 const { app, w, errors } = await launchApp();
 
-// 1) 목업 로그인 화면 → [투네이션 서버에 연결하기] → 서버 로그인 화면 (기본 주소 dev.toon.at)
-await w.getByText('투네이션 서버(개발 서버)에 연결하기').click();
+// 1) 목업 로그인 화면 → 직원용 띠의 [개발 서버로 전환] → 서버 로그인 화면 (기본 주소 dev.toon.at)
+await w.getByRole('button', { name: '개발 서버로 전환', exact: true }).click();
 await w.waitForTimeout(1500);
 ok((await w.getByText('dev.toon.at').count()) > 0, '서버 로그인 화면에 기본 서버 주소(dev.toon.at) 표시');
 await w.screenshot({ path: out('1-server-login.png') });
