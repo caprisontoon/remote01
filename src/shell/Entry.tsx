@@ -14,8 +14,9 @@ import { DevServerBanner, DevServerGuide, GUIDE_STEP } from './DevServerGuide';
 const LOGIN_HELP = 'https://toon.at/streamer/login';
 const ID_MAX = 25;
 
+/** 진입 화면 바탕. 설치형은 맨 위 40px에 창 끌기 띠(EntryBar)가 있어 그만큼 위를 비운다 */
 function Screen({ children }: { children: React.ReactNode }) {
-  return <div className="fixed inset-0 z-entry flex items-center justify-center bg-canvas text-text p-4 overflow-auto">{children}</div>;
+  return <div className={`fixed inset-0 z-entry flex items-center justify-center bg-canvas text-text p-4 overflow-auto ${desktop ? 'pt-12' : ''}`}>{children}</div>;
 }
 
 /** 스플래시 (p30) — 로고/네이밍 확정 전 임시 */

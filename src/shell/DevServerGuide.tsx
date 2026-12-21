@@ -64,8 +64,9 @@ export function DevServerGuide({ onClose, start = GUIDE_STEP.prepare }: { onClos
   const last = step === STEPS.length - 1;
   const body = [<PrepareStep key="p" />, <SwitchStep key="s" />, <LoginStep key="l" />, <CheckStep key="c" />, <HelpStep key="h" />][step];
   return (
-    <div className="fixed inset-0 z-modal flex items-center justify-center bg-scrim p-3 sm:p-6">
-      <div ref={ref} role="dialog" aria-modal aria-label="개발 서버 연결 안내" className="pop w-full max-w-3xl max-h-[92vh] flex flex-col rounded-card bg-surface border border-line shadow-float text-text overflow-hidden">
+    // 위 48px은 창 끌기 띠(TitleBar.tsx EntryBar) 자리라 비운다. 띠 아래에 닫기 버튼이 가려지지 않게
+    <div className="fixed inset-0 z-modal flex items-center justify-center bg-scrim p-3 pt-12 sm:p-6 sm:pt-12">
+      <div ref={ref} role="dialog" aria-modal aria-label="개발 서버 연결 안내" className="pop w-full max-w-3xl max-h-full flex flex-col rounded-card bg-surface border border-line shadow-float text-text overflow-hidden">
         <div className="h-11 shrink-0 flex items-center gap-2 pl-4 pr-2 border-b border-line">
           <Building2 size={16} className="text-link" />
           <h2 className="text-title-widget truncate">개발 서버 연결 안내</h2>

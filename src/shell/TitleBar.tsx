@@ -78,17 +78,17 @@ if (desktop?.window.onMaximized) {
  * 설치형 창 버튼: 압정(항상 맨 앞) + 최소화·최대화·닫기 (테두리 없는 Windows 기본 형태). 웹에서는 그리지 않는다.
  * narrow: 모바일 화면 머리줄처럼 좁은 자리용 — 버튼 폭과 간격을 줄인다.
  */
-export function WindowControls({ narrow = false }: { narrow?: boolean }) {
+export function WindowControls({ narrow = false, pin = true }: { narrow?: boolean; pin?: boolean }) {
   const { pinned, maximized } = useStore(winStore, (s) => s);
   if (!desktop) return null;
   const caption = narrow ? captionButton.replace('w-[42px]', 'w-8') : captionButton;
   return (
     <div className={`app-no-drag flex items-center ${narrow ? 'gap-1' : 'gap-1.5'}`}>
-      <Tooltip label="항상 맨 앞에" side="bottom">
+      {pin && <Tooltip label="항상 맨 앞에" side="bottom">
         <button aria-label="압정" aria-pressed={pinned} onClick={() => { desktop!.window.setPinned(!pinned); winStore.set({ pinned: !pinned }); }} className={pinned ? `${barButton} !bg-brand-tint !text-link` : barButton}>
           <Pin size={15} className={pinned ? 'fill-current' : ''} />
         </button>
-      </Tooltip>
+      </Tooltip>}
       <div className={`flex items-center ${narrow ? '' : 'ml-1'}`}>
         <button aria-label="최소화" onClick={desktop.window.minimize} className={caption}><Minus size={16} /></button>
         <button aria-label="최대화" onClick={() => { desktop!.window.toggleMaximize(); if (!desktop!.window.onMaximized) winStore.set({ maximized: !maximized }); }} className={caption}>
@@ -168,5 +168,21 @@ function LiveBadge() {
       <span className={`w-2 h-2 rounded-pill ${on ? 'bg-success' : live.state === 'error' ? 'bg-danger' : 'bg-warning blink'}`} />
       {on ? '실시간 연결' : live.state === 'error' ? '연결 오류' : '연결 중'}
     </button>
+  );
+}
+
+/**
+ * 로그인 전 화면(스플래시·로그인·점검·업데이트 등)의 설치형 상단 띠: 창 끌기 + 최소화·최대화·닫기.
+ * 진입 화면은 상단 바(TitleBar)가 없어 로그아웃 상태에서 창을 옮기거나 닫을 수 없었다 (2.17.7).
+ * 진입 화면(z-entry)과 그 위 안내 창보다 위에 있어야 해서 z-entrybar를 쓴다. 웹에서는 그리지 않는다.
+ */
+export function EntryBar() {
+  if (!desktop) return null;
+  return (
+    <div className="app-drag fixed top-0 inset-x-0 z-entrybar h-10 flex items-center justify-end pr-1.5">
+      {/* 끌기 손잡이 점무늬: 가운데에 두어 잡는 곳임을 보인다 (상단 바와 같은 모양) */}
+      <span aria-hidden className="absolute left-1/2 -translate-x-1/2 drag-grip h-2.5 w-14" />
+      <WindowControls narrow pin={false} />
+    </div>
   );
 }

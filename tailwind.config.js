@@ -51,6 +51,8 @@ export default {
         modal: '20000',
         alert: '21000',
         entry: '25000',
+        // 진입 화면의 창 끌기 띠(TitleBar.tsx EntryBar): 진입 화면과 그 위 안내 창보다 위
+        entrybar: '25500',
         // 업데이트 알림: 로그인·스플래시 같은 진입 화면 위에도 뜬다
         update: '26000',
         toast: '30000',
