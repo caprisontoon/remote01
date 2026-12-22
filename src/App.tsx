@@ -19,7 +19,7 @@ import { DOCK_HEIGHT, Dock } from './shell/Dock';
 import { Accounts, AdPopup, Expired, Login, Maintenance, Splash, Suspended, Update } from './shell/Entry';
 import { PresetsButton, PresetsPanel } from './shell/Presets';
 import { SettingsModal } from './shell/Settings';
-import { TitleBar } from './shell/TitleBar';
+import { EntryBar, TitleBar } from './shell/TitleBar';
 import { WallpaperWindow } from './shell/Wallpaper';
 import { StartupPopups } from './shell/StartupPopups';
 import { DetachedWidget } from './shell/Detached';
@@ -117,6 +117,7 @@ export default function App() {
         {phase === 'update' && <Update />}
         {phase === 'expired' && <Expired />}
         {phase === 'suspended' && <Suspended />}
+        <EntryBar />
         <UpdatePrompt />
         <Toasts />
       </>
