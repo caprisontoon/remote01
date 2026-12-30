@@ -1,6 +1,6 @@
 // 위젯 공통 틀: 제목줄(제목·닫기·압정·창 분리 버튼) + 본문. 캔버스·분리 창에서 모든 위젯을 이 틀로 감싼다.
 // 모바일 화면은 이 틀 없이 본문만 전체 화면으로 그린다 (그래서 WidgetHeader가 틀 밖일 때를 따로 처리한다).
-import { ExternalLink, Pin, Undo2, X } from 'lucide-react';
+import { CloseIcon, DetachIcon, PinIcon, UndoIcon } from '../components/icons';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useT } from '../lib/i18n';
@@ -105,28 +105,28 @@ export function WidgetFrame({
           {onReattach && (
             <Tooltip label="메인 창으로 되돌리기" side="bottom">
               <IconButton label="메인 창으로 되돌리기" onClick={onReattach}>
-                <Undo2 size={14} />
+                <UndoIcon size={16} />
               </IconButton>
             </Tooltip>
           )}
           {onDetach && (
             <Tooltip label="창 분리" side="bottom">
               <IconButton label="창 분리" onClick={(e) => onDetach((e.currentTarget as HTMLElement).closest('section')!)}>
-                <ExternalLink size={14} />
+                <DetachIcon size={17} />
               </IconButton>
             </Tooltip>
           )}
           {onTogglePin && !isFixedWidget(id) && (
             <Tooltip label={t('압정')} side="bottom">
               <IconButton label={t('압정')} aria-pressed={pinned} active={pinned} onClick={onTogglePin}>
-                <Pin size={14} className={pinned ? 'fill-current' : ''} />
+                <PinIcon size={17} />
               </IconButton>
             </Tooltip>
           )}
           {onClose && !isFixedWidget(id) && (
             <Tooltip label={t('위젯 닫기')} side="bottom">
               <IconButton label={t('위젯 닫기')} onClick={onClose}>
-                <X size={15} />
+                <CloseIcon size={15} />
               </IconButton>
             </Tooltip>
           )}

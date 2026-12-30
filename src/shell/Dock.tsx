@@ -1,7 +1,7 @@
 // PC 리모컨 하단 Dock (p10): 압정(Dock 고정) · 벽지 창 열기 · 위젯 켜기/끄기 아이콘.
 // 위젯 아이콘을 누르면 캔버스에 있으면 닫고(layoutStore), 분리 창이면 창을 닫고, 없으면 "추가 중"(uiStore.placing)으로 띄운다.
 // 아이콘 아래 점·배지·작은 글자로 위젯 상태(대기 중인 후원 수, 투표 진행, 크루 방송 중, 퀵 제어 일시 정지)를 보여 준다.
-import { Image, Pin } from 'lucide-react';
+import { ImageIcon, PinIcon } from '../components/icons';
 import { useEffect, useRef, useState } from 'react';
 import { api, layoutStore, settingsStore } from '../state/app';
 import { uiStore } from '../state/ui';
@@ -23,8 +23,8 @@ export const DOCK_HEIGHT = 60;
  * 켜짐 = brand-tint 바탕 + 1px brand-tint-line + link(BI 블루 계열) 아이콘 + 아래 live 점,
  * 꺼짐 = 바탕 없음 + text-tertiary 아이콘 (hover 때만 surface-raised).
  */
-const DOCK_ON = 'bg-brand-tint ring-1 ring-inset ring-brand-tint-line text-link';
-const DOCK_OFF = 'text-text-tertiary hover:text-text hover:bg-surface-raised';
+const DOCK_ON = 'dock-key dock-key-on';
+const DOCK_OFF = 'dock-key';
 
 /**
  * 리모컨 Dock (p10).
@@ -127,13 +127,13 @@ export function Dock() {
           <Tooltip label={pinned ? 'Dock 고정 해제' : 'Dock 고정'}>
             <button aria-label="Dock 압정" aria-pressed={pinned} onClick={() => api.updateSettings({ dockPinned: !pinned })} className={`relative shrink-0 w-[44px] h-[44px] rounded-dock-item flex items-center justify-center ${pinned ? DOCK_ON : DOCK_OFF}`}>
               {/* 켜짐 표시는 위젯과 같은 규칙 (DOCK_ON + 아래 live 점) */}
-              <Pin size={18} className={pinned ? 'fill-current' : ''} />
-              {pinned && <span className="absolute bottom-1 left-1/2 -translate-x-1/2 w-1 h-1 rounded-pill bg-live" />}
+              <PinIcon size={24} />
+              {pinned && <span className="absolute bottom-1 left-1/2 -translate-x-1/2 w-1 h-1 rounded-pill bg-live dock-dot" />}
             </button>
           </Tooltip>
           <Tooltip label={t('벽지')}>
-            <button aria-label={t('벽지')} onClick={() => openWallpaperWindow()} className="shrink-0 w-[44px] h-[44px] rounded-dock-item flex items-center justify-center text-text-tertiary hover:text-text hover:bg-surface-raised">
-              <Image size={18} />
+            <button aria-label={t('벽지')} onClick={() => openWallpaperWindow()} className="shrink-0 w-[44px] h-[44px] rounded-dock-item flex items-center justify-center dock-key">
+              <ImageIcon size={24} />
             </button>
           </Tooltip>
           <span className="shrink-0 w-px h-[24px] bg-line mx-1" />
@@ -152,15 +152,15 @@ export function Dock() {
                   onClick={() => toggle(id)}
                   className={`relative shrink-0 w-[44px] h-[44px] rounded-dock-item flex items-center justify-center transition-colors disabled:opacity-30 ${
                     pausedQuick
-                      ? 'bg-warning text-text-on-warning blink'
+                      ? 'dock-key dock-key-paused blink'
                       : on
                         ? DOCK_ON
                         : DOCK_OFF
                   }`}
                 >
-                  <Icon size={18} />
+                  <Icon size={26} />
                   {/* 켜진 위젯 = 아래 4px live 점 */}
-                  {on && !pausedQuick && <span className="absolute bottom-1 left-1/2 -translate-x-1/2 w-1 h-1 rounded-pill bg-live" />}
+                  {on && !pausedQuick && <span className="absolute bottom-1 left-1/2 -translate-x-1/2 w-1 h-1 rounded-pill bg-live dock-dot" />}
                   {badge > 0 && <Badge count={badge} className="absolute -top-1.5 -right-1.5" />}
                   {id === 'vote' && vote.status !== 'idle' && (
                     <span className={`absolute -bottom-1.5 left-1/2 -translate-x-1/2 px-1 rounded-tag text-[0.5rem] leading-3 font-bold ${vote.status === 'running' ? 'bg-brand text-text-on-brand' : vote.status === 'paused' ? 'bg-warning text-text-on-warning' : 'bg-line-strong text-text'}`}>

@@ -1,6 +1,6 @@
 // 퀵 제어 위젯: 알림·그림·뽑기 재생을 일시 정지하거나 지금 것을 건너뛴다 (dataStore.paused, api.togglePause·api.skip).
 // 모바일 화면에서는 [퀵 제어] 시트 안에 같은 컴포넌트를 그대로 넣는다.
-import { Pause, Play, SkipForward } from 'lucide-react';
+import { PauseIcon, PlayIcon, SkipIcon } from '../components/icons';
 import { useState } from 'react';
 import { api } from '../state/app';
 import { useData, useSettings, useSize } from '../lib/hooks';
@@ -24,12 +24,12 @@ function Bundle({ g, on }: { g: (typeof GROUPS)[number]; on: boolean }) {
   const hover = on ? 'hover:brightness-105' : 'hover:bg-surface-sunken';
   return (
     <div
-      className={`flex h-full min-h-[44px] max-h-[96px] self-center min-w-0 rounded-control border overflow-hidden transition-colors ${
-        on ? 'bg-warning border-warning text-text-on-warning' : 'bg-surface-raised border-line-strong text-text'
+      className={`flex h-full min-h-[44px] max-h-[96px] self-center min-w-0 overflow-hidden soft-key ${
+        on ? 'soft-key-paused' : ''
       }`}
     >
-      <button onClick={() => api.togglePause(g.kind)} aria-pressed={on} className={`flex-1 min-w-0 px-2 flex items-center justify-center gap-1.5 text-body font-semibold ${hover}`}>
-        {on ? <Play size={14} className="shrink-0" /> : <Pause size={14} className="shrink-0" />}
+      <button onClick={() => api.togglePause(g.kind)} aria-pressed={on} className={`flex-1 min-w-0 px-2 flex items-center justify-center gap-2 text-body font-semibold ${hover}`}>
+        <span className="round-key">{on ? <PlayIcon size={14} /> : <PauseIcon size={14} />}</span>
         <span className="truncate">{on ? `${t(g.pause)} 중` : t(g.pause)}</span>
       </button>
       {/* 묶음이 overflow-hidden이라 툴팁은 브라우저 기본(title)을 쓴다 */}
@@ -37,9 +37,9 @@ function Bundle({ g, on }: { g: (typeof GROUPS)[number]; on: boolean }) {
         onClick={() => api.skip(g.kind)}
         aria-label={t(g.skip)}
         title={t(g.skip)}
-        className={`w-12 shrink-0 flex items-center justify-center border-l ${on ? 'border-text-on-warning/20' : 'border-line-strong'} ${hover}`}
+        className={`w-12 shrink-0 flex items-center justify-center border-l ${on ? 'border-text-on-warning/20' : 'border-line'} ${hover}`}
       >
-        <SkipForward size={15} />
+        <SkipIcon size={18} className="shrink-0" />
       </button>
     </div>
   );
@@ -103,19 +103,19 @@ export default function QuickControl() {
               onClick={() => api.togglePause(current.kind)}
               aria-pressed={on}
               aria-label={on ? `${t(current.pause)} 중` : t(current.pause)}
-              className={`h-full min-h-[44px] max-h-[96px] self-center min-w-0 px-2 rounded-control border flex items-center justify-center gap-1.5 text-body font-semibold transition-colors ${
-                on ? 'bg-warning border-warning text-text-on-warning hover:brightness-105' : 'bg-surface-raised border-line-strong text-text hover:bg-surface-sunken'
+              className={`h-full min-h-[44px] max-h-[96px] self-center min-w-0 px-2 soft-key flex items-center justify-center gap-2 text-body font-semibold ${
+                on ? 'soft-key-paused' : ''
               }`}
             >
-              {on ? <Play size={15} className="shrink-0" /> : <Pause size={15} className="shrink-0" />}
+              <span className="round-key">{on ? <PlayIcon size={14} /> : <PauseIcon size={14} />}</span>
               <span className="truncate">{on ? `${pauseText} 중` : pauseText}</span>
             </button>
             <button
               onClick={() => api.skip(current.kind)}
               aria-label={t(current.skip)}
-              className="h-full min-h-[44px] max-h-[96px] self-center min-w-0 px-2 rounded-control border bg-surface-raised border-line-strong text-text hover:bg-surface-sunken flex items-center justify-center gap-1.5 text-body font-semibold"
+              className="h-full min-h-[44px] max-h-[96px] self-center min-w-0 px-2 soft-key flex items-center justify-center gap-2 text-body font-semibold"
             >
-              <SkipForward size={15} className="shrink-0" />
+              <SkipIcon size={18} className="shrink-0" />
               <span className="truncate">{skipText}</span>
             </button>
           </div>

@@ -15,9 +15,9 @@ export function Toggle({ on, onChange, label, size = 'md', disabled }: { on: boo
       aria-label={label}
       disabled={disabled}
       onClick={() => onChange(!on)}
-      className={`relative ${track} shrink-0 rounded-pill transition-colors duration-150 ${on ? 'bg-brand' : 'bg-line-strong'} ${disabled ? 'opacity-40 cursor-not-allowed' : ''}`}
+      className={`relative ${track} shrink-0 rounded-pill transition-colors duration-150 ${on ? 'toggle-on' : 'toggle-off'} ${disabled ? 'opacity-40 cursor-not-allowed' : ''}`}
     >
-      <span className={`absolute top-[2px] left-[2px] ${knob} rounded-pill bg-white transition-transform duration-150 ${on ? shift : ''}`} />
+      <span className={`absolute top-[2px] left-[2px] ${knob} rounded-pill toggle-knob transition-transform duration-150 ${on ? shift : ''}`} />
       <span className="sr-only">{on ? 'ON' : 'OFF'}</span>
     </button>
   );
@@ -30,13 +30,13 @@ export function Toggle({ on, onChange, label, size = 'md', disabled }: { on: boo
  */
 export function Button({ variant = 'primary', size = 'md', className = '', ...props }: React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'primary' | 'secondary' | 'outline' | 'danger'; size?: 'sm' | 'md' | 'lg' }) {
   const styles = {
-    primary: 'bg-brand text-text-on-brand hover:bg-brand-hover disabled:bg-surface-sunken disabled:text-text-tertiary disabled:border disabled:border-line',
-    secondary: 'bg-surface-raised border border-line-strong text-text hover:bg-surface-sunken disabled:text-text-tertiary',
+    primary: 'solid-key disabled:bg-surface-sunken disabled:text-text-tertiary disabled:border disabled:border-line',
+    secondary: 'soft-key !text-text disabled:text-text-tertiary',
     outline: 'bg-transparent border border-line-control text-text hover:bg-surface-raised disabled:text-text-tertiary',
-    danger: 'bg-danger text-white hover:brightness-110 disabled:opacity-50',
+    danger: 'solid-key solid-key-danger disabled:opacity-50',
   }[variant];
   const dim = size === 'lg' ? 'h-11 px-5' : size === 'sm' ? 'h-[30px] px-3' : 'h-[34px] px-4';
-  return <button type="button" className={`${dim} rounded-control text-body font-semibold whitespace-nowrap transition-colors disabled:cursor-not-allowed ${styles} ${className}`} {...props} />;
+  return <button type="button" className={`${dim} rounded-[9px] text-body font-semibold whitespace-nowrap disabled:cursor-not-allowed ${styles} ${className}`} {...props} />;
 }
 
 /** 위젯 조작·닫기 같은 아이콘 버튼: text-tertiary 아이콘, hover 시 surface-raised */
@@ -45,7 +45,7 @@ export function IconButton({ label, className = '', active, ...props }: React.Bu
     <button
       type="button"
       aria-label={label}
-      className={`w-7 h-7 shrink-0 rounded-control flex items-center justify-center transition-colors ${active ? 'bg-brand-tint text-link' : 'text-text-tertiary hover:text-text hover:bg-text/10'} ${className}`}
+      className={`w-7 h-7 shrink-0 rounded-control flex items-center justify-center transition-colors ${active ? 'soft-key-on' : 'text-text-tertiary hover:text-text hover:bg-text/10'} ${className}`}
       {...props}
     />
   );

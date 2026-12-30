@@ -1,7 +1,7 @@
 // 후원 리스트 위젯(DonationList)의 탭들이 함께 쓰는 조각:
 // 종류 표시(KindDot·KindTag), 행 버튼(재생·차단·벽지), 썸네일 미리보기, 필터·정렬 버튼, 넓이를 끌어 바꾸는 표 머리글(ResizableTh).
 // 행 버튼은 api(state/app.ts)를 바로 부르고, 필터·정렬·칸 넓이는 settingsStore(이 기기에 저장)에 둔다.
-import { ArrowDownWideNarrow, Ban, Check, ExternalLink, ListFilter, Play, PlusSquare, Undo2, X } from 'lucide-react';
+import { AddToBoardIcon, BanIcon, CheckIcon, CloseIcon, DetachIcon, FilterIcon, PlayIcon, SortIcon, UndoIcon } from '../../components/icons';
 import { useCallback, useState, type ReactNode } from 'react';
 import { api } from '../../state/app';
 import { FILTER_KINDS, FILTER_LEFT, FILTER_RIGHT, KIND_LABEL, rowActions } from '../../lib/donation';
@@ -40,14 +40,14 @@ export function RowButtons({ d, blocked, compact }: { d: Donation; blocked: bool
   const t = useT();
   const showBlock = useSettings((s) => s.showBlockButton);
   const acts = rowActions(d);
-  const btn = 'row-btn inline-flex items-center justify-center gap-1 rounded-control text-micro font-bold transition-colors';
+  const btn = 'row-btn inline-flex items-center justify-center gap-1 text-micro font-bold';
   const size = compact ? 'h-[30px] px-3' : 'w-7 h-7';
   const items: ReactNode[] = [];
   if (acts.replay) {
     items.push(
       <Tooltip key="r" label={t('재생')}>
-        <button aria-label={t('재생')} className={`${btn} ${size} bg-brand text-text-on-brand hover:bg-brand-hover`} onClick={(e) => { e.stopPropagation(); api.replay(d.id); }}>
-          <Play size={13} />{compact && t('재생')}
+        <button aria-label={t('재생')} className={`${btn} ${size} solid-key`} onClick={(e) => { e.stopPropagation(); api.replay(d.id); }}>
+          <PlayIcon size={14} />{compact && t('재생')}
         </button>
       </Tooltip>,
     );
@@ -57,10 +57,10 @@ export function RowButtons({ d, blocked, compact }: { d: Donation; blocked: bool
       <Tooltip key="b" label={blocked ? t('차단 해제') : t('차단')}>
         <button
           aria-label={blocked ? t('차단 해제') : t('차단')}
-          className={`${btn} ${size} ${blocked ? 'bg-surface-raised border border-line-strong text-text hover:bg-surface-sunken' : 'bg-transparent border border-line-control text-danger hover:bg-danger hover:border-danger hover:text-white'}`}
+          className={`${btn} ${size} ${blocked ? 'soft-key' : 'soft-key soft-key-danger'}`}
           onClick={(e) => { e.stopPropagation(); if (blocked) api.unblock(d.donorId); else api.block(d.donorId); }}
         >
-          {blocked ? <Undo2 size={13} /> : <Ban size={13} />}{compact && (blocked ? t('차단 해제') : t('차단'))}
+          {blocked ? <UndoIcon size={15} /> : <BanIcon size={15} />}{compact && (blocked ? t('차단 해제') : t('차단'))}
         </button>
       </Tooltip>,
     );
@@ -68,8 +68,8 @@ export function RowButtons({ d, blocked, compact }: { d: Donation; blocked: bool
   if (acts.wallpaper) {
     items.push(
       <Tooltip key="w" label={t('벽지 등록')}>
-        <button aria-label={t('벽지 등록')} className={`${btn} ${size} bg-surface-raised border border-line-strong text-text hover:bg-surface-sunken`} onClick={(e) => { e.stopPropagation(); api.registerWallpaper(d.id); }}>
-          <PlusSquare size={13} />{compact && t('벽지')}
+        <button aria-label={t('벽지 등록')} className={`${btn} ${size} soft-key`} onClick={(e) => { e.stopPropagation(); api.registerWallpaper(d.id); }}>
+          <AddToBoardIcon size={16} />{compact && t('벽지')}
         </button>
       </Tooltip>,
     );
@@ -87,7 +87,7 @@ export function ThumbPreview({ d }: { d: Donation }) {
         {d.text && <div className="mt-1 text-micro text-text-secondary line-clamp-2">{d.text}</div>}
         {d.kind === 'video' && d.url && (
           <button className="mt-2 w-full h-7 rounded-control bg-surface-raised border border-line-strong text-text text-micro font-bold flex items-center justify-center gap-1" onClick={() => openUrl(d.url!)}>
-            <ExternalLink size={12} /> 영상 보러 가기
+            <DetachIcon size={14} /> 영상 보러 가기
           </button>
         )}
       </div>
@@ -97,7 +97,7 @@ export function ThumbPreview({ d }: { d: Donation }) {
 
 /** 헤더 오른쪽 작은 외곽선 버튼 (필터·정렬) */
 const headButton = (on: boolean) =>
-  `h-[30px] px-2.5 rounded-control border flex items-center gap-1.5 text-caption font-medium whitespace-nowrap transition-colors ${on ? 'border-brand text-link bg-brand-tint' : 'bg-surface border-line-control text-text-secondary hover:text-text hover:bg-surface-raised'}`;
+  `h-[30px] px-2.5 flex items-center gap-1.5 text-caption font-medium whitespace-nowrap transition-colors ${on ? 'soft-key soft-key-on' : 'soft-key'}`;
 
 /** 필터 모달 (p42 ①~③). 체크 즉시 적용, 닫기 또는 바깥 클릭 시 닫힘. */
 export function FilterButton({ iconOnly }: { iconOnly?: boolean }) {
@@ -117,7 +117,7 @@ export function FilterButton({ iconOnly }: { iconOnly?: boolean }) {
   return (
     <>
       <button ref={setAnchor} aria-label={t('필터')} aria-expanded={open} onClick={() => setOpen((v) => !v)} className={headButton(!allOn)}>
-        <ListFilter size={14} />
+        <FilterIcon size={16} />
         {!iconOnly && t('필터')}
       </button>
       <Popover anchor={anchor} open={open} onClose={close} align="right" className="w-[320px]">
@@ -126,7 +126,7 @@ export function FilterButton({ iconOnly }: { iconOnly?: boolean }) {
             <input type="checkbox" className="accent-brand" checked={allOn} onChange={() => api.updateSettings({ filters: allOn ? [] : FILTER_KINDS })} />
             {t('전체 선택')}
           </label>
-          <button aria-label={t('닫기')} onClick={close} className="p-1 text-text-tertiary hover:text-text"><X size={15} /></button>
+          <button aria-label={t('닫기')} onClick={close} className="p-1 text-text-tertiary hover:text-text"><CloseIcon size={14} /></button>
         </div>
         <div className="grid grid-cols-2 gap-x-4 px-4 py-2 overflow-auto">
           <div>{FILTER_LEFT.map(box)}</div>
@@ -154,13 +154,13 @@ export function SortButton({ iconOnly }: { iconOnly?: boolean }) {
   return (
     <>
       <button ref={setAnchor} aria-label={t('정렬 옵션')} title={label} aria-expanded={open} onClick={() => setOpen((v) => !v)} className={headButton(false)}>
-        <ArrowDownWideNarrow size={14} />
+        <SortIcon size={16} />
         {!iconOnly && label}
       </button>
       <Popover anchor={anchor} open={open} onClose={close} align="right" className="w-40 py-1">
         {SORTS.map((s) => (
           <button key={s.id} onClick={() => { api.updateSettings({ sort: s.id }); close(); }} className="w-full flex items-center justify-between px-3 h-8 text-body hover:bg-surface-sunken">
-            {t(s.label)} {sort === s.id && <Check size={14} className="text-link" />}
+            {t(s.label)} {sort === s.id && <CheckIcon size={14} className="text-link" />}
           </button>
         ))}
       </Popover>

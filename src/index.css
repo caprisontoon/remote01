@@ -270,3 +270,53 @@ textarea,
   border-radius: 4px;
 }
 
+
+/*
+ * 버튼 모양. 앱 아이콘처럼 도톰한 면으로 그리고, 켜짐/꺼짐은 색과 면(채움/비움)을 함께 바꿔 한눈에 구분한다.
+ */
+@layer components {
+  /* 켜진 버튼 바탕: 앱 아이콘 파랑(#519CFF)에서 버튼 파랑으로 */
+  :root { --key-on: linear-gradient(180deg, #4f9bff 0%, #1c78f6 100%); --key-lip: rgba(255,255,255,.95); --key-edge: rgba(16,24,40,.10); --key-top: #ffffff; --key-bottom: #f1f3f7; --key-line: #d5dae2; --icon-off: #8a94a6; }
+  .dark { --key-lip: rgba(255,255,255,.07); --key-edge: rgba(0,0,0,.4); --key-top: #2a2e37; --key-bottom: #20232a; --key-line: #363b45; --icon-off: #7f8796; }
+
+  /* 보통 버튼: 살짝 솟은 면 */
+  .soft-key { border-radius: 9px; border: 1px solid var(--key-line); background: linear-gradient(180deg, var(--key-top), var(--key-bottom)); box-shadow: inset 0 1px 0 var(--key-lip), 0 1px 2px var(--key-edge); color: rgb(var(--text-secondary)); transition: color .15s, filter .15s, box-shadow .15s; }
+  .soft-key:hover { color: rgb(var(--text)); filter: brightness(1.04); }
+  .soft-key:active { box-shadow: inset 0 1px 3px var(--key-edge); }
+  div.soft-key { color: rgb(var(--text)); }
+  .soft-key-on, .soft-key-on:hover { border-color: rgb(var(--brand-tint-line)); background: rgb(var(--brand-tint)); color: rgb(var(--link)); }
+  .soft-key-danger { color: rgb(var(--danger-text)); }
+  .soft-key-danger:hover { background: rgb(var(--danger)); border-color: rgb(var(--danger)); color: #fff; }
+  .soft-key-paused, div.soft-key-paused { background: linear-gradient(180deg, #ffc46b, #ffa92e); border-color: #f29a17; color: rgb(var(--text-on-warning)); box-shadow: inset 0 1px 0 rgba(255,255,255,.4), 0 1px 2px var(--key-edge); }
+  /* 중요한 버튼 */
+  .solid-key { border-radius: 9px; background: linear-gradient(180deg, #2b84ff, rgb(var(--brand))); color: #fff; box-shadow: inset 0 1px 0 rgba(255,255,255,.28), 0 1px 2px var(--key-edge); transition: filter .15s; }
+  .solid-key:hover { filter: brightness(1.07); }
+  .solid-key-danger { background: linear-gradient(180deg, #f4584c, #d92d20); }
+  /* 퀵 제어의 둥근 버튼 (로고의 동그라미) */
+  .round-key { width: 26px; height: 26px; border-radius: 99px; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; background: var(--key-on); color: #fff; box-shadow: inset 0 1px 0 rgba(255,255,255,.35); }
+  .soft-key-paused .round-key { background: rgb(var(--text-on-warning)); color: #ffc46b; box-shadow: none; }
+  /* 토글: 켜지면 손잡이가 로고의 고리 모양 */
+  .toggle-on { background: linear-gradient(180deg, #2b84ff, rgb(var(--brand))); }
+  .toggle-off { background: rgb(var(--line-strong)); }
+  .toggle-knob { background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.25); }
+  .toggle-on .toggle-knob { background: radial-gradient(circle, rgb(var(--brand)) 0 24%, #fff 29%); }
+  .dark .toggle-off .toggle-knob { background: #a3a9b4; }
+
+  /* Dock */
+  .dock-key { border-radius: 12px; color: var(--icon-off); transition: color .15s, background .15s, box-shadow .15s; }
+  .dock-key:hover { color: rgb(var(--text)); }
+  .dock-key-paused, .dock-key-paused:hover { background: linear-gradient(180deg, #ffc46b, #ffa92e); color: rgb(var(--text-on-warning)); }
+
+  /* A 앱 아이콘형 */
+  [data-look='a'] .dock-key:not(.dock-key-on):not(.dock-key-paused):hover { background: rgb(var(--surface-sunken)); }
+  [data-look='a'] .dock-key-on { background: var(--key-on); color: #fff; box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 3px 8px rgba(28,120,246,.35); }
+  [data-look='a'] .dock-dot { display: none; }
+  /* B 투톤형 */
+  [data-look='b'] .dock-key-on { background: rgb(var(--brand-tint)); color: rgb(var(--live)); }
+  /* C 리모컨 버튼형 */
+  [data-look='c'] .dock-key { border-radius: 99px; background: linear-gradient(180deg, var(--key-top), var(--key-bottom)); box-shadow: inset 0 1px 0 var(--key-lip), 0 0 0 1px var(--key-line), 0 2px 3px var(--key-edge); }
+  [data-look='c'] .dock-key svg { transform: scale(.84); }
+  [data-look='c'] .dock-key-on { color: rgb(var(--live)); background: rgb(var(--surface)); box-shadow: inset 0 0 0 3px #519cff, 0 0 10px rgba(81,156,255,.35); }
+  [data-look='c'] .dock-key-paused { background: linear-gradient(180deg, #ffc46b, #ffa92e); }
+  [data-look='c'] .dock-dot { display: none; }
+}

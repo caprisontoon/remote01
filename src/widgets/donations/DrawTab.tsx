@@ -1,6 +1,7 @@
 // 후원 리스트 > 뽑기 탭: 뽑기 후원 목록(미완료가 위), 여러 개 골라 완료 처리, 잔여 수량 팝오버, 뽑기 검색.
 // 목록은 dataStore.donations 중 뽑기, 검색은 api.searchDraws(최근 순 최대 1,000건).
-import { Box, ChevronDown, ChevronUp, Search, X } from 'lucide-react';
+import { ChevronDown, ChevronUp, X } from 'lucide-react';
+import { DrawBoxIcon, SearchIcon } from '../../components/icons';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { api } from '../../state/app';
 import type { DrawSearchQuery } from '../../api/backend';
@@ -36,12 +37,12 @@ export function DrawToolbar({ searching, onSearchChange, iconOnly }: { searching
   const [stockOpen, setStockOpen] = useState(false);
   const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null);
   const close = useCallback(() => setStockOpen(false), []);
-  const head = 'h-[30px] px-2.5 rounded-control border flex items-center gap-1.5 text-caption font-medium whitespace-nowrap transition-colors disabled:opacity-40 disabled:cursor-not-allowed';
+  const head = 'h-[30px] px-2.5 flex items-center gap-1.5 text-caption font-medium whitespace-nowrap disabled:opacity-40 disabled:cursor-not-allowed';
   return (
     <div className="flex items-center gap-1.5">
       <Tooltip label={hasConsumable ? t('잔여 수량') : '상품 소진형 뽑기가 없습니다'} side="bottom">
-        <button ref={setAnchor} disabled={!hasConsumable} aria-label={t('잔여 수량')} onClick={() => setStockOpen((v) => !v)} className={`${head} bg-surface border-line-control text-text-secondary hover:text-text hover:bg-surface-raised`}>
-          <Box size={14} /> {!iconOnly && t('잔여 수량')}
+        <button ref={setAnchor} disabled={!hasConsumable} aria-label={t('잔여 수량')} onClick={() => setStockOpen((v) => !v)} className={`${head} soft-key`}>
+          <DrawBoxIcon size={16} /> {!iconOnly && t('잔여 수량')}
         </button>
       </Tooltip>
       <Popover anchor={anchor} open={stockOpen} onClose={close} align="right" className="w-64 p-3">
@@ -49,8 +50,8 @@ export function DrawToolbar({ searching, onSearchChange, iconOnly }: { searching
         <DrawStock />
       </Popover>
       <Tooltip label={searching ? t('닫기') : t('검색')} side="bottom">
-        <button aria-label={searching ? '검색 닫기' : '뽑기 검색'} onClick={() => onSearchChange(!searching)} className={`${head} ${searching ? 'border-brand bg-brand-tint text-link' : 'bg-surface border-line-control text-text-secondary hover:text-text hover:bg-surface-raised'}`}>
-          {searching ? <X size={14} /> : <Search size={14} />}
+        <button aria-label={searching ? '검색 닫기' : '뽑기 검색'} onClick={() => onSearchChange(!searching)} className={`${head} ${searching ? 'soft-key soft-key-on' : 'soft-key'}`}>
+          {searching ? <X size={14} /> : <SearchIcon size={15} />}
         </button>
       </Tooltip>
     </div>
