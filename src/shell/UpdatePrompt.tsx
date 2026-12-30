@@ -45,7 +45,7 @@ export function UpdatePrompt() {
         {(s.state === 'downloading' || s.state === 'downloaded') && (
           <>
             <p className="text-[0.9375rem] font-semibold">
-              Toonation Remote <span className="font-num">V{s.version}</span>
+              투네이션 리모컨 <span className="font-num">V{s.version}</span>
             </p>
             <div className="mt-4 h-2 rounded-pill bg-surface-raised border border-line overflow-hidden" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={s.state === 'downloaded' ? 100 : s.percent}>
               <div className="h-full bg-brand transition-all" style={{ width: `${s.state === 'downloaded' ? 100 : s.percent}%` }} />

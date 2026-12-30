@@ -23,7 +23,7 @@ export function DetachedWidget({ id }: { id: WidgetId }) {
   const Body = WIDGET_COMPONENTS[id];
 
   useEffect(() => {
-    document.title = `${WIDGETS[id].title} · TOONA 리모컨`;
+    document.title = `${WIDGETS[id].title} · 투네이션 리모컨`;
     if (!desktop) return startMagnet(id); // 웹: 자석
     desktop.widgets.list().then((list) => uiStore.set({ detached: list }));
     return desktop.widgets.onChanged((list) => uiStore.set({ detached: list }));

@@ -25,7 +25,7 @@ export function Splash() {
     <Screen>
       <div className="text-center">
         <Logo height={32} className="mx-auto" />
-        <p className="mt-3 text-body font-semibold text-text-secondary">Toonation Remote Control</p>
+        <p className="mt-3 text-body font-semibold text-text-secondary">투네이션 리모컨</p>
         <div className="mt-8 mx-auto w-6 h-6 rounded-pill border-2 border-live border-t-transparent animate-spin" aria-label="불러오는 중" />
       </div>
     </Screen>
@@ -40,7 +40,7 @@ const savedId = () => {
   }
 };
 
-/** 크리에이터 리모컨 로그인 (p31, 모바일 p90) */
+/** 투네이션 리모컨 로그인 (p31, 모바일 p90) */
 export function Login() {
   return dataSource === 'server' ? <ServerLogin /> : <MockLogin />;
 }
@@ -119,7 +119,7 @@ function ServerLogin() {
       <div className="w-full max-w-sm rounded-card bg-surface border border-line p-6">
         <div className="text-center mb-6">
           <Logo height={32} lang="kr" className="mx-auto" />
-          <h1 className="mt-2 text-body font-semibold text-text-secondary">크리에이터 리모컨 로그인</h1>
+          <h1 className="mt-2 text-body font-semibold text-text-secondary">투네이션 리모컨 로그인</h1>
           <p className="mt-1 text-caption text-text-tertiary">투네이션 서버 · <b className="text-text-secondary">{host || '…'}</b></p>
         </div>
         {methods?.map((m, i) => section(m, i === 0))}
@@ -181,7 +181,7 @@ function MockLogin() {
       <div className="w-full rounded-card bg-surface border border-line p-6">
         <div className="text-center mb-6">
           <Logo height={32} lang="kr" className="mx-auto" />
-          <h1 className="mt-2 text-body font-semibold text-text-secondary">크리에이터 리모컨 로그인</h1>
+          <h1 className="mt-2 text-body font-semibold text-text-secondary">투네이션 리모컨 로그인</h1>
         </div>
         <form onSubmit={submit} className="space-y-2.5">
           <div className="text-caption font-semibold text-text-secondary">투네이션 통합 계정</div>
@@ -308,7 +308,7 @@ export function Update() {
       <div className="w-full max-w-xs text-center">
         <Download size={36} className="mx-auto text-link" />
         <p className="mt-4 text-[0.875rem] font-semibold">버전이 업데이트 되었습니다.</p>
-        <p className="text-caption text-text-secondary mt-1">Toonation Remote V{version}</p>
+        <p className="text-caption text-text-secondary mt-1">투네이션 리모컨 V{version}</p>
         {progress === undefined ? (
           <Button className="mt-6 w-full" onClick={api.installUpdate}>지금 설치</Button>
         ) : (

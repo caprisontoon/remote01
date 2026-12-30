@@ -142,7 +142,7 @@ function createMain() {
     minHeight: MAIN_MIN.height,
     frame: false,
     show: false,
-    title: 'TOONA 리모컨',
+    title: '투네이션 리모컨',
     backgroundColor: '#f2f2f7',
     webPreferences,
   });

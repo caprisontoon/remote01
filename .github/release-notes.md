@@ -1,4 +1,4 @@
-## TOONA 리모컨 설치 파일 (Windows)
+## 투네이션 리모컨 설치 파일 (Windows)
 
 아래 **Assets**에서 `TOONA-Setup.exe`(또는 버전이 붙은 같은 파일)를 받아 실행하세요.
 

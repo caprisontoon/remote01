@@ -22,7 +22,7 @@ export function Logo({ height, lang = 'en', className = '' }: { height: number; 
 
 /** 리모컨 앱 아이콘. 상단 바 왼쪽(PC·모바일)에 쓴다 (2.17.9). 바탕색이 있어 다크·라이트 공용. 그림은 npm run icons가 만든다. */
 export function RemoconIcon({ size = 28 }: { size?: number }) {
-  return <img src={remoconIcon} alt="TOONA 리모컨" width={size} height={size} className="block shrink-0 select-none" draggable={false} />;
+  return <img src={remoconIcon} alt="투네이션 리모컨" width={size} height={size} className="block shrink-0 select-none" draggable={false} />;
 }
 
 /** 심볼(＋○○)만. 위젯 독립창 제목처럼 작은 자리에 쓴다. 왼쪽 원이 반투명이라 다크·라이트 공용. */
