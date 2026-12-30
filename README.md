@@ -78,7 +78,7 @@ electron/       설치형 메인 프로세스
   alertboxMirror.ts  재생 중인 후원 싱크용 숨은 알림창
   main.ts · preload.ts · updater.ts · chat.ts · magnet.ts
 e2e/            가짜 투네이션 서버 + 실제 앱 시험 (npm run e2e)
-scripts/        빌드·개발 실행·번역 확인(i18n-extract.cjs)
+scripts/        빌드·개발 실행·앱 아이콘 만들기(npm run icons)·번역 확인(i18n-extract.cjs)
 ```
 
 ## 기획서 대응
