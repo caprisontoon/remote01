@@ -49,6 +49,8 @@
   --warning-text: 181 71 8; /* #B54708 */
   --text-on-warning: 26 18 5; /* #1A1205 */
   --danger: 217 45 32; /* #D92D20 */
+  /* 투표 예약 표시 (2.17.14) */
+  --reserved: 124 58 237; /* #7C3AED */
 
   --shadow-float: 0 12px 32px rgba(16, 24, 40, 0.14);
   /* 모달 뒤 가림막: 라이트는 옅게 */
@@ -295,6 +297,9 @@ textarea,
   .solid-key:hover { filter: brightness(1.07); }
   .solid-key-danger { background: linear-gradient(180deg, #f4584c, #d92d20); }
   .solid-key:disabled, .soft-key:disabled { background: rgb(var(--surface-sunken)); color: rgb(var(--text-tertiary)); box-shadow: inset 0 0 0 1px rgb(var(--line)); filter: none; }
+  /* 나란한 버튼 줄: 폭을 똑같이 나누고, 좁아서 글자가 다 안 들어가면 다음 줄로 넘긴다 (글자가 버튼 밖으로 나가던 문제, 2.17.14) */
+  .action-row { display: flex; flex-wrap: wrap; gap: 6px; }
+  .action-row > button { flex: 1 1 0; min-width: max-content; padding-inline: 8px; }
   /* 퀵 제어의 둥근 버튼 (로고의 동그라미) */
   .round-key { width: 26px; height: 26px; border-radius: 99px; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; background: var(--key-on); color: #fff; box-shadow: inset 0 1px 0 rgba(255,255,255,.35); }
   .soft-key-paused .round-key { background: rgb(var(--text-on-warning)); color: #ffc46b; box-shadow: none; }

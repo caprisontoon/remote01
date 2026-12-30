@@ -14,6 +14,7 @@ import { desktop, openWallpaperWindow } from '../platform';
 import { closeWidgetWindow } from './webWindows';
 import type { WidgetId } from '../types';
 import { DOCK_ORDER, WIDGETS } from '../widgets/meta';
+import { VOTE_STATUS_CLASS, VOTE_STATUS_SHORT } from '../widgets/voteStatus';
 import { Badge, Tooltip } from '../components/ui';
 
 export const DOCK_HEIGHT = 60;
@@ -24,6 +25,8 @@ export const DOCK_HEIGHT = 60;
  */
 const DOCK_ON = 'dock-key dock-key-on';
 const DOCK_OFF = 'dock-key';
+/** 아이콘 아래에 걸치는 상태 글자(투표 진행·정지·예약, 크루 LIVE). 둘레에 Dock 바탕색 테를 둘러 아이콘과 겹쳐도 또렷하다 */
+const STATUS_TAG = 'absolute -bottom-[7px] left-1/2 -translate-x-1/2 px-[5px] rounded-[5px] text-[10px] leading-[14px] font-bold whitespace-nowrap ring-2 ring-surface';
 
 /**
  * 리모컨 Dock (p10).
@@ -158,12 +161,10 @@ export function Dock() {
                   <Icon size={26} />
                   {badge > 0 && <Badge count={badge} className="absolute -top-1.5 -right-1.5" />}
                   {id === 'vote' && vote.status !== 'idle' && (
-                    <span className={`absolute -bottom-1.5 left-1/2 -translate-x-1/2 px-1 rounded-tag text-[0.5rem] leading-3 font-bold ${vote.status === 'running' ? 'bg-brand text-text-on-brand' : vote.status === 'paused' ? 'bg-warning text-text-on-warning' : 'bg-line-strong text-text'}`}>
-                      {vote.status === 'running' ? '진행' : vote.status === 'paused' ? '정지' : '예약'}
-                    </span>
+                    <span className={`${STATUS_TAG} ${VOTE_STATUS_CLASS[vote.status]}`}>{VOTE_STATUS_SHORT[vote.status]}</span>
                   )}
                   {id === 'crew' && crewLiveSince && (
-                    <span className={`absolute -bottom-1.5 left-1/2 -translate-x-1/2 px-1 rounded-tag text-[0.5rem] leading-3 font-bold ${usageMaster ? 'bg-danger text-white' : 'bg-warning text-text-on-warning'}`}>LIVE</span>
+                    <span className={`${STATUS_TAG} ${usageMaster ? 'bg-danger text-white' : 'bg-warning text-text-on-warning'}`}>LIVE</span>
                   )}
                 </button>
               </Tooltip>

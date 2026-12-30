@@ -29,6 +29,7 @@ export default {
       live: v('live'),
       warning: { DEFAULT: v('warning'), text: v('warning-text') },
       scrim: 'var(--scrim)',
+      reserved: v('reserved'),
       danger: { DEFAULT: v('danger'), text: v('danger-text'), tint: v('danger-tint'), line: v('danger-line') },
       // 방송 스튜디오 토큰 (docs/studio/방송스튜디오-디자인-20261203-1530.md)
       success: { DEFAULT: v('success') },

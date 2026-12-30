@@ -84,7 +84,7 @@ function Card({ p, now, onOpen }: { p: PendingItem; now: number; onOpen: () => v
           <span className="text-caption font-semibold text-link shrink-0">{t('미리보기')} ▶</span>
         </button>
       )}
-      <div className="mt-2.5 grid grid-cols-2 gap-1.5">
+      <div className="mt-2.5 action-row">
         {p.kind === 'quest' && !p.accepted && (
           <>
             <Button onClick={() => api.acceptPending(p.id)}>{t('수락')}</Button>
@@ -168,7 +168,7 @@ function PlayQuestion({ p, now, onBack }: { p: Extract<PendingItem, { kind: 'pla
           </>
         )}
       </div>
-      <div className="p-2.5 grid grid-cols-2 gap-1.5 border-t border-line">
+      <div className="p-2.5 action-row border-t border-line">
         <Button variant="outline" onClick={() => { api.giveUpPlay(p.id); onBack(); }}>포기</Button>
         <Button disabled={!answer.trim()} onClick={() => { api.submitPlay(p.id, answer); onBack(); }}>정답 제출</Button>
       </div>
@@ -205,7 +205,7 @@ function DrawingPreview({ p, onBack }: { p: Extract<PendingItem, { kind: 'drawin
         <div className="text-body font-semibold text-text">[그림] {p.title}</div>
         <div className="text-caption text-text-secondary">{p.nickname} · <Cash value={p.cash} /> 캐시</div>
       </div>
-      <div className="p-2.5 grid grid-cols-2 gap-1.5 border-t border-line">
+      <div className="p-2.5 action-row border-t border-line">
         <Button onClick={() => { api.acceptPending(p.id); onBack(); }}>{t('수락')}</Button>
         <Button variant="outline" onClick={() => { api.rejectPending(p.id); onBack(); }}>{t('거절')}</Button>
       </div>
@@ -244,7 +244,7 @@ function VideoPreview({ p, onBack }: { p: Extract<PendingItem, { kind: 'video' }
         <div className="text-caption text-text-secondary">{p.nickname} · <Cash value={p.cash} /> 캐시</div>
         <button onClick={() => openUrl(p.url)} className="text-caption font-semibold text-link flex items-center gap-1"><DetachIcon size={14} /> 영상 보러 가기</button>
       </div>
-      <div className="p-2.5 grid grid-cols-2 gap-1.5 border-t border-line">
+      <div className="p-2.5 action-row border-t border-line">
         <Button onClick={() => { api.acceptPending(p.id); onBack(); }}>{t('수락')}</Button>
         <Button variant="outline" onClick={() => { api.rejectPending(p.id); onBack(); }}>{t('거절')}</Button>
       </div>

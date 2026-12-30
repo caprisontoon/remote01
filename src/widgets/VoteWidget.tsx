@@ -9,6 +9,7 @@ import { VOTE_ITEM_MAX, VOTE_ITEM_TEXT_MAX, emptyVoteForm, validateVote, voteDur
 import type { VoteForm } from '../types';
 import { Button, Confirm, Toggle, fieldClass } from '../components/ui';
 import { dateTime as fmt, pad2 } from '../lib/format';
+import { VOTE_STATUS_CLASS } from './voteStatus';
 
 /** 투표 (p74~78) */
 export default function VoteWidget() {
@@ -66,7 +67,7 @@ function VoteSetup() {
 
         <div>
           <span className="font-semibold text-text">투표 시간</span>
-          <div className="mt-1 flex items-center gap-1">
+          <div className="mt-1 flex flex-wrap items-center gap-1">
             {(['hours', 'minutes', 'seconds'] as const).map((k, i) => (
               <span key={k} className="flex items-center gap-1">
                 <input
@@ -151,7 +152,7 @@ function VoteRunning() {
   const now = useNow();
   const [confirmEnd, setConfirmEnd] = useState(false);
   const f = vote.form!;
-  const status = vote.status;
+  const status = vote.status as keyof typeof VOTE_STATUS_CLASS; // 투표가 없을 때(idle)는 이 화면을 그리지 않는다
   // 시간 수정: 투표 시간 칸을 고친 뒤 [시간 수정]을 누르면 새 총 시간으로 바뀐다 (기존 앱과 같은 방식)
   const [time, setTime] = useState({ hours: f.hours, minutes: f.minutes, seconds: f.seconds });
   const timeRef = useRef<HTMLInputElement | null>(null);
@@ -181,7 +182,7 @@ function VoteRunning() {
     <div className="h-full flex flex-col text-body">
       <div className="flex-1 overflow-auto p-3 space-y-3">
         <div className="flex items-center gap-2">
-          <span className={`px-2 py-0.5 rounded-tag text-micro font-bold whitespace-nowrap ${status === 'running' ? 'bg-danger text-white' : status === 'paused' ? 'bg-warning text-text-on-warning' : 'bg-line-strong text-text'}`}>
+          <span className={`px-2 py-0.5 rounded-tag text-micro font-bold whitespace-nowrap ${VOTE_STATUS_CLASS[status]}`}>
             {status === 'running' ? '투표 진행 중' : status === 'paused' ? '투표 정지 중' : '예약 대기 중'}
           </span>
           {status === 'running' && vote.endsAt && <span className="font-num font-semibold text-link">- {hms(vote.endsAt - now)}</span>}
@@ -195,7 +196,7 @@ function VoteRunning() {
           </div>
           <div>
             {label('투표 시간')}
-            <div className="flex items-center gap-1">
+            <div className="flex flex-wrap items-center gap-1">
               {(['hours', 'minutes', 'seconds'] as const).map((k, i) => (
                 <span key={k} className="flex items-center gap-1">
                   <input
@@ -253,7 +254,7 @@ function VoteRunning() {
         </section>
       </div>
       {/* 하단 고정 (p80 ①): 시간 수정 · 정지/재개(예약 중이면 예약 대기 중) · 종료 */}
-      <div className="shrink-0 p-2.5 grid grid-cols-3 gap-1.5 border-t border-line">
+      <div className="shrink-0 p-2.5 action-row border-t border-line">
         <Button onClick={modify}>{t('시간 수정')}</Button>
         {status === 'running' && <Button variant="secondary" onClick={() => api.pauseVote()}>{t('투표 정지')}</Button>}
         {status === 'paused' && <Button variant="secondary" onClick={() => api.resumeVote()}>{t('투표 재개')}</Button>}
