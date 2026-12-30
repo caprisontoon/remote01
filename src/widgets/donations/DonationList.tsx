@@ -17,6 +17,14 @@ const TABS: { id: ListTab; label: string }[] = [
   { id: 'draw', label: '뽑기' },
 ];
 
+// 위젯 폭 기준 (px, 글자 크기 100%일 때)
+/** 이보다 좁으면 표 대신 카드. 절반 폭(약 640px)에서도 표를 유지한다 */
+const CARD_WIDTH = 520;
+/** 이보다 좁으면 머리줄 버튼은 아이콘만 (텍스트 크기 125·150%에서도 탭이 잘리지 않게) */
+const ICON_ONLY_WIDTH = 640;
+/** 이보다 좁으면 표는 유지하되 칸 기본 폭을 줄여 내용 칸을 남긴다 */
+const DENSE_WIDTH = 900;
+
 /** 후원 리스트 위젯 (p37~59). 닫기·압정·분리가 없는 고정 위젯이다. */
 export default function DonationList() {
   const t = useT();
@@ -25,14 +33,11 @@ export default function DonationList() {
   const unseen = useData((d) => d.unseen);
   const [ref, width] = useWidth<HTMLDivElement>();
   const scale = useSettings((s) => s.textScale) / 100;
-  // 표 → 카드 전환 폭. 절반 폭(약 640px)에서도 표를 유지하고, 그보다 좁을 때만 카드로 바꾼다. 글자 크기에 비례해 넓힌다
-  const compact = width > 0 && width < 520 * scale;
-  // 중간 폭: 표는 유지하되 종류·닉네임 칸 기본 폭을 줄여 내용 칸을 남긴다
-  const dense = width > 0 && width < 900 * scale;
-  // 뽑기 탭은 칸이 하나 더 많아 640px부터 카드로 바꾼다
-  const drawCompact = width > 0 && width < 640 * scale;
-  // 좁으면 헤더 버튼은 아이콘만 남긴다 (텍스트 크기 125·150%에서도 탭이 잘리지 않게)
-  const narrow = width > 0 && width < 640 * scale;
+  // 폭 기준은 모든 탭이 같다. 탭마다 다르면 같은 위젯이 탭을 바꿀 때 표↔카드로 달라 보인다 (2.17.9). 글자 크기에 비례해 넓힌다
+  const narrowerThan = (limit: number) => width > 0 && width < limit * scale;
+  const compact = narrowerThan(CARD_WIDTH);
+  const dense = narrowerThan(DENSE_WIDTH);
+  const iconOnly = narrowerThan(ICON_ONLY_WIDTH);
 
   // 보고 있는 탭은 확인한 것으로 처리 → 배지 off (p42 ⑤)
   useEffect(() => {
@@ -60,12 +65,12 @@ export default function DonationList() {
           ))}
         </div>
         <div className="ml-auto self-center flex items-center gap-1.5">
-          {tab === 'all' && <FilterButton iconOnly={narrow} />}
-          {tab === 'draw' ? <DrawToolbar searching={searching} onSearchChange={setSearching} iconOnly={narrow} /> : <SortButton iconOnly={narrow} />}
+          {tab === 'all' && <FilterButton iconOnly={iconOnly} />}
+          {tab === 'draw' ? <DrawToolbar searching={searching} onSearchChange={setSearching} iconOnly={iconOnly} /> : <SortButton iconOnly={iconOnly} />}
         </div>
       </WidgetHeader>
       <div className="flex-1 min-h-0">
-        {tab === 'draw' ? <DrawTab compact={drawCompact} searching={searching} /> : <AlertList tab={tab} compact={compact} dense={dense} />}
+        {tab === 'draw' ? <DrawTab compact={compact} dense={dense} searching={searching} /> : <AlertList tab={tab} compact={compact} dense={dense} />}
       </div>
     </div>
   );

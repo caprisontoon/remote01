@@ -23,6 +23,7 @@ const ICONS = [
   { file: 'public/icons/icon-512.png', size: 512, round: ROUND, mark: MARK_SIZE },
   { file: 'public/icons/icon-192.png', size: 192, round: ROUND, mark: MARK_SIZE },
   { file: 'public/icons/favicon-64.png', size: 64, round: ROUND, mark: MARK_SIZE },
+  { file: 'src/assets/brand/remocon-icon-96.png', size: 96, round: ROUND, mark: MARK_SIZE }, // 상단 바 왼쪽
   { file: 'public/icons/apple-touch-icon.png', size: 180, round: 0, mark: TOUCH_MARK_SIZE },
   { file: 'public/icons/icon-maskable-512.png', size: 512, round: 0, mark: MASKABLE_MARK_SIZE },
 ];

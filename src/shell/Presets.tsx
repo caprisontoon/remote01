@@ -7,7 +7,7 @@ import { uiStore } from '../state/ui';
 import { useStore } from '../state/store';
 import { normalize, removeTile } from '../layout/grid';
 import { useT } from '../lib/i18n';
-import { Button, IconButton, Modal, fieldClass } from '../components/ui';
+import { Button, Confirm, IconButton, Modal, fieldClass } from '../components/ui';
 import { uid } from '../api/mockData';
 import { WIDGETS } from '../widgets/meta';
 import type { Tiles, WidgetId } from '../types';
@@ -46,6 +46,9 @@ export function PresetsPanel() {
   // 이름 입력 창: 'new' = 현재 레이아웃 저장, 프리셋 id = 그 프리셋 이름 바꾸기, null = 닫힘
   const [naming, setNaming] = useState<'new' | string | null>(null);
   const [name, setName] = useState('');
+  // 삭제할지 묻고 있는 프리셋 id. 되돌릴 수 없어 확인을 받는다 (2.17.9)
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const deleting = presets.find((p) => p.id === deletingId);
   const active = presets.find((p) => p.id === activePresetId);
   const close = () => uiStore.set({ presetsOpen: false });
 
@@ -64,6 +67,10 @@ export function PresetsPanel() {
     }
     setName('');
     setNaming(null);
+  };
+  const remove = (id: string) => {
+    layoutStore.set({ presets: presets.filter((p) => p.id !== id), activePresetId: activePresetId === id ? null : activePresetId });
+    setDeletingId(null);
   };
 
   return (
@@ -96,7 +103,7 @@ export function PresetsPanel() {
                   <button aria-label={`${p.name} ${t('이름 바꾸기')}`} title={t('이름 바꾸기')} onClick={() => openNaming(p.id, p.name)} className="p-1.5 rounded-control text-text-tertiary hover:text-text hover:bg-surface-sunken">
                     <Pencil size={14} />
                   </button>
-                  <button aria-label={`${p.name} 삭제`} title={t('삭제')} onClick={() => layoutStore.set({ presets: presets.filter((x) => x.id !== p.id), activePresetId: activePresetId === p.id ? null : activePresetId })} className="p-1.5 rounded-control text-text-tertiary hover:text-danger hover:bg-surface-sunken">
+                  <button aria-label={`${p.name} 삭제`} title={t('삭제')} onClick={() => setDeletingId(p.id)} className="p-1.5 rounded-control text-text-tertiary hover:text-danger hover:bg-surface-sunken">
                     <Trash2 size={14} />
                   </button>
                 </li>
@@ -124,6 +131,16 @@ export function PresetsPanel() {
             <input autoFocus maxLength={20} value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && save()} placeholder="예) 토크 방송" className={`${fieldClass} w-full h-[34px]`} />
           </div>
         </Modal>
+      )}
+      {deleting && (
+        <Confirm
+          danger
+          confirmLabel={t('삭제')}
+          message={t('프리셋을 삭제하시겠습니까?')}
+          note={<><b translate="no" className="block truncate font-semibold text-text">{deleting.name}</b>{t('삭제한 프리셋은 되돌릴 수 없습니다.')}</>}
+          onConfirm={() => remove(deleting.id)}
+          onCancel={() => setDeletingId(null)}
+        />
       )}
     </div>
   );

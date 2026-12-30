@@ -18,7 +18,7 @@ const userText = (d: Donation) => d.kind === 'text' || d.kind === 'mini';
 type Hover = { d: Donation; x: number; y: number; mode: 'text' | 'thumb' } | null;
 
 /** 통합 알림·게임 탭 리스트. 넓으면 표, 좁으면 카드(반응형 UI, p50~53). */
-export function AlertList({ tab, compact, dense }: { tab: 'all' | 'game'; compact: boolean; dense?: boolean }) {
+export function AlertList({ tab, compact, dense }: { tab: 'all' | 'game'; compact: boolean; dense: boolean }) {
   const t = useT();
   const now = useNow(15_000);
   const donations = useData((d) => d.donations);

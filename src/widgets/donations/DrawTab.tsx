@@ -22,11 +22,11 @@ const defaultQuery = (): DrawSearchQuery => {
 };
 
 /** 뽑기 탭 (p45~49, 반응형 p54~59). */
-export function DrawTab({ compact, searching }: { compact: boolean; searching: boolean }) {
+export function DrawTab({ compact, dense, searching }: { compact: boolean; dense: boolean; searching: boolean }) {
   const donations = useData((d) => d.donations);
   const list = useMemo(() => sortDraws(donations.filter((d) => d.kind === 'draw')), [donations]);
-  if (searching) return <DrawSearch compact={compact} />;
-  return <DrawRows list={list} compact={compact} selectable />;
+  if (searching) return <DrawSearch compact={compact} dense={dense} />;
+  return <DrawRows list={list} compact={compact} dense={dense} selectable />;
 }
 
 /** 뽑기 탭 툴바 오른쪽: 잔여 수량 / 검색 버튼 */
@@ -61,7 +61,7 @@ export function DrawToolbar({ searching, onSearchChange, iconOnly }: { searching
  * 뽑기 목록 (표 또는 카드). selectable이면 체크해서 [완료 처리]할 수 있다 — 검색 결과에서는 끈다.
  * 완료 처리할 수 있는 것은 아직 완료하지 않은 항목뿐이다 (open_ = 미완료 목록).
  */
-function DrawRows({ list, compact, selectable }: { list: Donation[]; compact: boolean; selectable: boolean }) {
+function DrawRows({ list, compact, dense, selectable }: { list: Donation[]; compact: boolean; dense: boolean; selectable: boolean }) {
   const t = useT();
   const now = useNow(15_000);
   const playingIds = useData((d) => d.playingIds);
@@ -69,8 +69,10 @@ function DrawRows({ list, compact, selectable }: { list: Donation[]; compact: bo
   const [menuOpen, setMenuOpen] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
+  // 칸 기본 폭. 중간 폭(dense)에서는 줄여서, 통합 알림 탭과 같은 폭(650px)부터 가로 스크롤이 생기게 한다 (2.17.9)
+  const col = dense ? { nick: 122, cash: 88, name: 90 } : { nick: 170, cash: 96, name: 120 };
   // 표 최소 폭 (체크박스 58px 포함)
-  const tableMin = useTableMinWidth([{ col: 'draw.nick', width: 170 }, { col: 'draw.cash', width: 96 }, { col: 'draw.name', width: 120 }, { col: 'draw.prize', fill: true }, { col: 'draw.time', width: 132, min: 72 }], selectable ? 58 : 0);
+  const tableMin = useTableMinWidth([{ col: 'draw.nick', width: col.nick }, { col: 'draw.cash', width: col.cash }, { col: 'draw.name', width: col.name }, { col: 'draw.prize', fill: true }, { col: 'draw.time', width: 132, min: 72 }], selectable ? 58 : 0);
   const open_ = list.filter((d) => !d.completed);
   const allChecked = open_.length > 0 && open_.every((d) => checked.has(d.id));
   const sel = [...checked].filter((id) => open_.some((d) => d.id === id));
@@ -160,9 +162,9 @@ function DrawRows({ list, compact, selectable }: { list: Donation[]; compact: bo
                 </div>
               </th>
             )}
-            <ResizableTh col="draw.nick" width={170}>{t('닉네임(ID)')}</ResizableTh>
-            <ResizableTh col="draw.cash" width={96} className="text-right">{t('후원 캐시')}</ResizableTh>
-            <ResizableTh col="draw.name" width={120}>뽑기 이름</ResizableTh>
+            <ResizableTh col="draw.nick" width={col.nick}>{t('닉네임(ID)')}</ResizableTh>
+            <ResizableTh col="draw.cash" width={col.cash} className="text-right">{t('후원 캐시')}</ResizableTh>
+            <ResizableTh col="draw.name" width={col.name}>뽑기 이름</ResizableTh>
             <ResizableTh col="draw.prize" fill>상품</ResizableTh>
             <ResizableTh col="draw.time" width={132} min={72} handle="left" className="!px-[14px] text-right">{t('일시')}</ResizableTh>
           </tr>
@@ -196,7 +198,7 @@ function DrawRows({ list, compact, selectable }: { list: Donation[]; compact: bo
 }
 
 /** 뽑기 검색 (p47~49). 검색 옵션은 모달, 결과는 최근 순 최대 1,000건. */
-function DrawSearch({ compact }: { compact: boolean }) {
+function DrawSearch({ compact, dense }: { compact: boolean; dense: boolean }) {
   const boards = useData((d) => d.drawBoards);
   const [query, setQuery] = useState<DrawSearchQuery>(defaultQuery);
   const [optionsOpen, setOptionsOpen] = useState(false);
@@ -236,7 +238,7 @@ function DrawSearch({ compact }: { compact: boolean }) {
         ) : results.length === 0 ? (
           <Empty>{'일치하는 결과가 없습니다.\n뽑기 이름, 기간, 금액 등의 검색 옵션을 사용해 보세요.'}</Empty>
         ) : (
-          <DrawRows list={results} compact={compact} selectable={false} />
+          <DrawRows list={results} compact={compact} dense={dense} selectable={false} />
         )}
       </div>
       {optionsOpen && (
