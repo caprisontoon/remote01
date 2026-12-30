@@ -1,4 +1,4 @@
-// PC 리모컨 상단 바 (p9, p13): 투네이션 로고 · 공지 · 실시간 연결 상태 · 알림(종) · 설정 · (설치형) 압정/창 버튼.
+// PC 리모컨 상단 바 (p9, p13): 리모컨 아이콘 · 공지 · 실시간 연결 상태 · 알림(종) · 설정 · (설치형) 압정/창 버튼.
 // 알림 버튼(AlarmButton)과 설치형 창 버튼(WindowControls)은 모바일 화면(MobileApp) 머리줄에서도 함께 쓴다.
 // 데이터: 공지·알림·실시간 연결 상태는 dataStore(useData), 설정 열기는 uiStore. 창 조작은 platform.ts의 desktop.window.
 import { Bell, Copy, Megaphone, Minus, Pin, Settings, Square, X } from 'lucide-react';
@@ -11,7 +11,7 @@ import { useData, useNow, useOutsideClick } from '../lib/hooks';
 import { useT } from '../lib/i18n';
 import { desktop, openUrl } from '../platform';
 import { Badge, Tooltip } from '../components/ui';
-import { Logo } from '../components/Brand';
+import { RemoconIcon } from '../components/Brand';
 import { createStore, useStore } from '../state/store';
 
 /** 상단 바 아이콘 버튼: 36×36 사각(radius-control) + 1px line */
@@ -20,7 +20,7 @@ const barButton = 'w-9 h-9 rounded-control border border-line flex items-center 
 /** 창 버튼: 테두리 없이 hover 때만 바탕 */
 const captionButton = 'w-[42px] h-9 rounded-control flex items-center justify-center text-text-secondary hover:text-text hover:bg-surface-raised transition-colors';
 
-/** 상단 바: 투네이션 BI · 공지 · 알림 · 설정 · (설치형) 압정/창 버튼 (p9, p13) */
+/** 상단 바: 리모컨 아이콘 · 공지 · 알림 · 설정 · (설치형) 압정/창 버튼 (p9, p13) */
 export function TitleBar() {
   const t = useT();
   const notice = useData((d) => d.notice);
@@ -29,7 +29,7 @@ export function TitleBar() {
     // 설치형: 상단 바 전체가 창 끌기 영역(app-drag)이고 버튼만 제외(app-no-drag). 위쪽 8px 여백까지 끌기 영역에 넣는다
     <header className={`relative z-titlebar shrink-0 flex items-center gap-2.5 px-1.5 ${desktop ? 'app-drag -mt-2 pt-2 h-[52px]' : 'h-[44px]'}`}>
       <button className="app-no-drag shrink-0" aria-label="투네이션 홈페이지 새 창" onClick={() => openUrl('https://toon.at')}>
-        <Logo height={20} />
+        <RemoconIcon />
       </button>
       <button
         onClick={() => notice.url && openUrl(notice.url)}

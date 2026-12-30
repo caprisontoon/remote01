@@ -1,7 +1,8 @@
 // 웹앱(PWA) 서비스 워커: 설치한 웹 리모컨이 인터넷이 잠깐 끊겨도 열리게 하고, 새 배포는 다음 실행 때 바로 반영한다.
 // - 페이지(index.html): 네트워크 먼저 → 실패하면 저장본. 그래서 새 버전을 올리면 다음에 열 때 새 화면이 뜬다.
+// - icons/는 이름에 해시가 없어 저장본이 계속 쓰인다. 아이콘을 바꾸면 아래 CACHE 번호를 올린다 (2.17.8).
 // - assets/ (파일 이름에 해시가 붙은 JS·CSS·폰트·이미지): 저장본 먼저 → 없으면 받아서 저장.
-const CACHE = 'toona-remote-v2';
+const CACHE = 'toona-remote-v3';
 
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => {

@@ -1,0 +1,31 @@
+<!-- 리모컨 앱 아이콘 그림 (2.17.8). 투네이션 로고(+ 와 동그라미 두 개)를 리모컨 버튼으로 쓰고, 오른쪽 위로 신호가 나간다.
+     바탕색과 크기별 PNG는 scripts/make-icons.mjs가 만든다. 고친 뒤 npm run icons -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <!-- 로고처럼 앞 글자가 다음 동그라미 모양대로 살짝 파이게 한다 -->
+    <mask id="cut-plus" maskUnits="userSpaceOnUse" x="0" y="0" width="2000" height="737">
+      <rect width="2000" height="737" fill="#fff"/><circle cx="1025" cy="368.5" r="391" fill="#000"/>
+    </mask>
+    <mask id="cut-ring" maskUnits="userSpaceOnUse" x="0" y="0" width="2000" height="737">
+      <rect width="2000" height="737" fill="#fff"/><circle cx="1664" cy="368.5" r="397" fill="#000"/>
+    </mask>
+  </defs>
+  <g transform="rotate(-45 256 256)">
+    <!-- 리모컨 몸통 -->
+    <rect x="-12" y="166" width="424" height="180" rx="72" fill="#fff"/>
+    <!-- 투네이션 심볼 (docs/design/brand/toonation-symbol.png와 같은 비율) -->
+    <g transform="translate(20 189.7) scale(.18)">
+      <g fill="#509BFF" mask="url(#cut-plus)">
+        <rect x="261.5" y="1" width="215" height="735" rx="107.5"/>
+        <rect x="2" y="261" width="735" height="215" rx="107.5"/>
+      </g>
+      <circle cx="1025" cy="368.5" r="242" fill="none" stroke="#A8CCFF" stroke-width="186" mask="url(#cut-ring)"/>
+      <circle cx="1664" cy="368.5" r="242" fill="none" stroke="#509BFF" stroke-width="186"/>
+    </g>
+    <!-- 신호 -->
+    <g fill="none" stroke="#fff" stroke-width="22" stroke-linecap="round">
+      <path d="M440 218a54 54 0 0 1 0 76"/>
+      <path d="M477 181a106 106 0 0 1 0 150"/>
+    </g>
+  </g>
+</svg>

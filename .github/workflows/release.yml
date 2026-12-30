@@ -8,7 +8,7 @@ name: release
 #   버전별     https://github.com/caprisontoon/remote01/releases/download/v<버전>/TOONA-Setup-<버전>.exe
 on:
   push:
-    branches: [main, 'claude/vigilant-euler-3wydak', 'claude/trusting-wozniak-ghvzg2']
+    branches: [main, 'claude/vigilant-euler-3wydak', 'claude/trusting-wozniak-ghvzg2', 'claude/project-thread-esju9r']
     tags: ['v*']
 
 permissions:
@@ -70,5 +70,5 @@ jobs:
             gh release upload "$TAG" "${files[@]}" --clobber
           else
             # 태그가 없으면 지금 빌드한 커밋에 만든다
-            gh release create "$TAG" "${files[@]}" --target "$GITHUB_SHA" --title "TOONA 리모컨 $TAG" --notes-file .github/release-notes.md --latest
+            gh release create "$TAG" "${files[@]}" --target "$GITHUB_SHA" --title "투네이션 리모컨 $TAG" --notes-file .github/release-notes.md --latest
           fi

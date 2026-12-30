@@ -280,7 +280,7 @@ export function InfoSettings() {
   const method = useData((d) => d.session.user?.loginMethod ?? '-');
   return (
     <div className="text-body text-text space-y-4">
-      <h3 className="text-title-widget">투네이션 크리에이터 리모컨</h3>
+      <h3 className="text-title-widget">투네이션 리모컨</h3>
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2">
         <dt className="text-text-secondary">리모컨 버전</dt><dd>{version} <span className="text-text-tertiary">({import.meta.env.VITE_BUILD})</span></dd>
         <dt className="text-text-secondary">로그인 방법</dt><dd>{method}</dd>
