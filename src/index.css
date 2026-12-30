@@ -52,6 +52,13 @@
   /* 투표 예약 표시 (2.17.14) */
   --reserved: 124 58 237; /* #7C3AED */
 
+  /* Dock 바: 위젯 위로 올라와도 묻히지 않게 위젯 바탕과 다른 색 + 진한 테두리 + 둘레 띠 (2.17.15) */
+  --dock: 220 232 250; /* #DCE8FA */
+  --dock-line: 143 176 224; /* #8FB0E0 */
+  --dock-hover: 196 215 243; /* #C4D7F3 */
+  --dock-icon: #5f7190;
+  --dock-shadow: 0 0 0 3px rgba(255, 255, 255, 0.7), 0 12px 30px rgba(16, 40, 80, 0.32);
+
   --shadow-float: 0 12px 32px rgba(16, 24, 40, 0.14);
   /* 모달 뒤 가림막: 라이트는 옅게 */
   --scrim: rgba(16, 24, 40, 0.3);
@@ -100,6 +107,13 @@
   --warning-text: 255 181 71; /* #FFB547 */
   --text-on-warning: 26 18 5; /* #1A1205 */
   --danger: 240 68 56; /* #F04438 */
+
+  /* Dock 바 (2.17.15) */
+  --dock: 43 58 84; /* #2B3A54 */
+  --dock-line: 91 115 156; /* #5B739C */
+  --dock-hover: 60 79 112; /* #3C4F70 */
+  --dock-icon: #a9b7cf;
+  --dock-shadow: 0 0 0 3px rgba(5, 8, 13, 0.55), 0 14px 34px rgba(0, 0, 0, 0.7);
 
   --shadow-float: 0 12px 32px rgba(0, 0, 0, 0.5);
   --scrim: rgba(0, 0, 0, 0.5);
@@ -311,11 +325,12 @@ textarea,
   .dark .toggle-off .toggle-knob { background: #a3a9b4; }
 
   /* Dock */
+  .dock-bar { --icon-off: var(--dock-icon); background: rgb(var(--dock)); border: 1px solid rgb(var(--dock-line)); box-shadow: var(--dock-shadow); }
   .dock-key { border-radius: 12px; color: var(--icon-off); transition: color .15s, background .15s, box-shadow .15s; }
   .dock-key:hover { color: rgb(var(--text)); }
   .dock-key-paused, .dock-key-paused:hover { background: linear-gradient(180deg, #ffc46b, #ffa92e); color: rgb(var(--text-on-warning)); }
 
-  .dock-key:not(.dock-key-on, .dock-key-paused):hover { background: rgb(var(--surface-sunken)); }
+  .dock-key:not(.dock-key-on, .dock-key-paused):hover { background: rgb(var(--dock-hover)); }
   .dock-key-on, .dock-key-on:hover { background: var(--key-on); color: #fff; box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 3px 8px rgba(28,120,246,.35); }
   /* 모바일 위젯 목록·분리 창 제목 앞의 아이콘 칸 (켜고 끄는 버튼이 아니라 늘 파란 바탕) */
   .icon-tile { display: flex; align-items: center; justify-content: center; border-radius: 11px; background: var(--key-on); color: #fff; box-shadow: inset 0 1px 0 rgba(255,255,255,.35); }

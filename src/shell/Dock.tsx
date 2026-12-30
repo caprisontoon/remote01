@@ -26,7 +26,7 @@ export const DOCK_HEIGHT = 60;
 const DOCK_ON = 'dock-key dock-key-on';
 const DOCK_OFF = 'dock-key';
 /** 아이콘 아래에 걸치는 상태 글자(투표 진행·정지·예약, 크루 LIVE). 둘레에 Dock 바탕색 테를 둘러 아이콘과 겹쳐도 또렷하다 */
-const STATUS_TAG = 'absolute -bottom-[7px] left-1/2 -translate-x-1/2 px-[5px] rounded-[5px] text-[10px] leading-[14px] font-bold whitespace-nowrap ring-2 ring-surface';
+const STATUS_TAG = 'absolute -bottom-[7px] left-1/2 -translate-x-1/2 px-[5px] rounded-[5px] text-[10px] leading-[14px] font-bold whitespace-nowrap ring-2 ring-dock';
 
 /**
  * 리모컨 Dock (p10).
@@ -125,7 +125,7 @@ export function Dock() {
         className={`fixed left-1/2 -translate-x-1/2 bottom-2 z-dock max-w-[calc(100vw-16px)] transition-all duration-300 ${visible ? 'translate-y-0 opacity-100' : 'translate-y-[120%] opacity-0 pointer-events-none'}`}
       >
         {/* Dock 전체 폭은 약 650px. 이 Dock은 창 폭이 768px을 넘을 때만(PC 화면) 보이므로 가로 스크롤 없이 한 줄로 다 들어간다 */}
-        <div className="flex items-center gap-1 p-[6px] rounded-widget bg-surface border border-line shadow-float">
+        <div className="flex items-center gap-1 p-[6px] rounded-widget dock-bar">
           <Tooltip label={pinned ? 'Dock 고정 해제' : 'Dock 고정'}>
             <button aria-label="Dock 압정" aria-pressed={pinned} onClick={() => api.updateSettings({ dockPinned: !pinned })} className={`relative shrink-0 w-[44px] h-[44px] rounded-dock-item flex items-center justify-center ${pinned ? DOCK_ON : DOCK_OFF}`}>
               <PinIcon size={24} />
@@ -136,7 +136,7 @@ export function Dock() {
               <ImageIcon size={24} />
             </button>
           </Tooltip>
-          <span className="shrink-0 w-px h-[24px] bg-line mx-1" />
+          <span className="shrink-0 w-px h-[24px] bg-dock-line mx-1" />
           {DOCK_ORDER.map((id) => {
             const meta = WIDGETS[id];
             const Icon = meta.icon;
