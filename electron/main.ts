@@ -11,6 +11,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { anchorTo, attachedGroup, placeAt, snap, type Anchor, type Box } from './magnet';
 import { isMostlyVisible } from './screenBounds';
+import { keepOpeningBounds, sameBounds } from './openingBounds';
 import { logWindow, scaleAt, watchDisplays, windowLogSnapshot } from './windowLog';
 import { ToonationFeed } from './toonation';
 import { ToonaServer } from './server/toonaServer';
@@ -50,16 +51,23 @@ let state: SavedState = { detached: {} };
 let saveTimer: NodeJS.Timeout | undefined;
 function saveState() {
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => {
-    try {
-      fs.writeFileSync(statePath(), JSON.stringify(state, null, 2));
-    } catch {
-      /* 저장 실패는 무시 (다음 저장 때 재시도) */
-    }
-  }, 300);
+  saveTimer = setTimeout(saveStateNow, 300);
+}
+/** 바로 저장. 끌 때는 300ms를 기다리는 동안 프로그램이 먼저 끝나 마지막 크기·위치를 잃는다 (2.17.11) */
+function saveStateNow() {
+  clearTimeout(saveTimer);
+  try {
+    fs.writeFileSync(statePath(), JSON.stringify(state, null, 2));
+  } catch {
+    /* 저장 실패는 무시 (다음 저장 때 재시도) */
+  }
 }
 
 let main: BrowserWindow | null = null;
+/** 메인 창이 아직 열리는 중인지 (openingBounds.ts). 여는 중에 바뀐 크기·위치는 저장하지 않는다 */
+let isMainOpening = () => false;
+/** 앱을 끄는 중. 위젯 창이 메인 창보다 먼저 닫혀도 다음 실행 때 되살린다 (업데이트 설치 때도 같다) */
+let quitting = false;
 /** keepInState: 앱 종료로 닫힐 때만 true — 다음 실행에서 복원한다 (p26 리모컨 종료 시 상태 저장) */
 /** holdSizeUntil: 이 시각까지는 프로그램이 옮기는 중이라, 크기가 바뀌면 사용자가 바꾼 게 아니라 보고 되돌린다 (moveWidget 설명) */
 type DetachedEntry = { win: BrowserWindow; info: DetachedInfo; keepInState: boolean; holdSizeUntil: number; restores: number };
@@ -135,9 +143,17 @@ function guardNavigation(win: BrowserWindow) {
 
 const webPreferences = { preload, contextIsolation: true, nodeIntegration: false, sandbox: true };
 
+/** 저장된 메인 창 위치·크기. 최소 크기보다 작으면 배율 문제로 잘못 저장된 값이라 버린다 (2.17.10까지 그렇게 저장될 수 있었다) */
+function savedMainBounds(): Rectangle | undefined {
+  const saved = state.main;
+  return saved && saved.width >= MAIN_MIN.width && saved.height >= MAIN_MIN.height ? saved : undefined;
+}
+
 function createMain() {
+  const saved = savedMainBounds();
+  const place = onScreen(saved, saved ?? { width: 1280, height: 800 });
   main = new BrowserWindow({
-    ...onScreen(state.main, state.main ?? { width: 1280, height: 800 }),
+    ...place,
     minWidth: MAIN_MIN.width,
     minHeight: MAIN_MIN.height,
     frame: false,
@@ -146,6 +162,9 @@ function createMain() {
     backgroundColor: '#f2f2f7',
     webPreferences,
   });
+  if (saved && place === saved) {
+    isMainOpening = keepOpeningBounds(main, saved, (got) => logWindow('메인 창 크기·위치 바로잡음 (여는 중, 모니터 배율 때문일 수 있음)', 'main', { want: saved, got, scale: scaleAt(got) }));
+  }
   if (state.maximized) main.maximize();
   logWindow('메인 창 열림', 'main', { bounds: main.getBounds(), saved: state.main, maximized: state.maximized, scale: scaleAt(main.getBounds()) });
   guardNavigation(main);
@@ -186,6 +205,11 @@ function createMain() {
   main.on('move', () => {
     if (!main || main.isMaximized() || main.isMinimized()) return;
     const now = main.getBounds();
+    // 여는 중에 자리를 바로잡는 것은 사용자가 옮긴 게 아니므로 위젯 창을 데려가지 않는다
+    if (isMainOpening()) {
+      last = now;
+      return;
+    }
     if (!carry && (now.x !== last.x || now.y !== last.y)) {
       const boxes = new Map<string, Box>([...detached].map(([id, d]) => [id, d.win.getBounds()]));
       // 크기는 옮기기 시작할 때 값으로 고정한다 (모니터를 넘으며 바뀐 크기를 따라가지 않게)
@@ -212,6 +236,7 @@ function createMain() {
   });
   main.on('close', () => {
     rememberMain();
+    saveStateNow();
     // 메인을 닫으면 독립창도 닫되, 다음 실행에서 복원할 수 있게 상태는 남긴다
     for (const d of detached.values()) {
       d.keepInState = true;
@@ -226,9 +251,13 @@ function createMain() {
 }
 
 function rememberMain() {
-  if (!main) return;
+  if (!main || isMainOpening()) return;
   state.maximized = main.isMaximized();
-  if (!state.maximized && !main.isMinimized()) state.main = main.getBounds();
+  if (!state.maximized && !main.isMinimized()) {
+    // 반올림 오차만큼만 다르면 저장한 값을 그대로 둔다 (켤 때마다 1px씩 쌓이지 않게)
+    const now = main.getBounds();
+    if (!state.main || !sameBounds(now, state.main)) state.main = now;
+  }
   saveState();
 }
 
@@ -327,10 +356,12 @@ function createDetached(id: string, info: DetachedInfo, restore = false) {
       if (!win.isDestroyed()) win.setBounds(entry.info.bounds);
     });
   });
+  // 배율이 다른 모니터에서는 만들 때 준 크기와 다르게 열릴 수 있어 한 번 더 지정한다 (openingBounds.ts 설명, 2.17.11)
+  if (restore) moveWidget(entry, info.bounds);
   win.on('closed', () => {
     logWindow('위젯 창 닫힘', id);
     detached.delete(id);
-    if (!entry.keepInState) delete state.detached[id];
+    if (!entry.keepInState && !quitting) delete state.detached[id];
     saveState();
     notifyWidgets();
   });
@@ -591,6 +622,11 @@ if (!app.requestSingleInstanceLock()) {
     watchDisplays();
     createMain();
     setupUpdater();
+  });
+  app.on('before-quit', () => {
+    quitting = true;
+    rememberMain();
+    saveStateNow();
   });
   app.on('will-quit', () => {
     globalShortcut.unregisterAll();
