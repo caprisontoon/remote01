@@ -145,24 +145,26 @@
 - **위젯 틀**: `surface` 바탕, 1px `line` 테두리, `radius-widget`. 제목줄 44px, 아래 1px `line`. 제목 왼쪽, 위젯 조작 버튼(분리·압정·닫기)은 오른쪽에 `text-tertiary` 아이콘으로.
 - **탭**: 밑줄형. 선택 = `text` + 2px `live` 밑줄, 비선택 = `text-secondary`. 세그먼트 컨트롤(알약형)은 쓰지 않는다. 설정의 테마·글자 크기처럼 2~3개 중 하나 고르는 곳만 사각 세그먼트(`surface-raised` 바탕, 선택 칸 `brand`)를 쓴다.
 - **버튼**
-  - 주 버튼: `brand` 바탕, `text-on-brand`, `radius-control`. 비활성 = `surface-sunken` 바탕 + 1px `line` + `text-tertiary` **[v1.1]**
-  - 보조 버튼: `surface-raised` 바탕 + 1px `line-strong`
-  - 외곽선 버튼: 투명 + 1px `line-control`
+  - 주 버튼: `brand` 계열 세로 그라데이션(`.solid-key`), 흰 글자, 모서리 9px. 비활성 = `surface-sunken` 바탕 + 1px `line` + `text-tertiary` **[2.17.12]**
+  - 보조 버튼: 살짝 솟은 면(`.soft-key`), 모서리 9px. 켜짐 = `brand-tint` 바탕 + `link` 글자 **[2.17.12]**
+  - 외곽선 버튼: 보조 버튼과 같은 모양 **[2.17.12]**
   - 위험 버튼: `danger` 바탕, 흰 글자
   - 확인 창 버튼은 오른쪽 아래 가로 배치 [취소](보조) · [확인](주). **삭제·차단·초기화·종료처럼 되돌릴 수 없는 확인은 [확인] 자리에 위험 버튼**을 쓰고 라벨을 동작 이름으로 쓴다(예: [삭제]) **[v1.1]**
   - 행 위 조작 버튼(차단 등): 평소 외곽선 + 색 아이콘, 버튼에 올렸을 때만 색 바탕 **[v1.1]**
-- **토글**: ON = `brand`, OFF = `line-strong`. iOS 초록 토글은 없앤다.
+- **토글**: ON = `brand` 계열 + 손잡이 안에 파란 점(로고의 고리), OFF = `line-strong` + 민무늬 손잡이 **[2.17.12]**.
 - **슬라이더** **[v1.1]**: 트랙 4px `line-strong`(다크는 `line-control`), 채운 부분 `brand`, 손잡이 16px 원 `#FFFFFF` + 1px `line-strong` + `shadow-float`의 1/3 세기. 브라우저 기본 모양을 쓰지 않는다.
 - **창 버튼** **[v1.1]**: 최소화·최대화·닫기는 테두리 없음, hover 때만 `surface-raised` 바탕(닫기는 `danger` 바탕 + 흰 아이콘).
 - **표(후원 리스트)**: 헤더 행 `surface-sunken`. 행 사이 1px `line-subtle`, hover 시 `surface-sunken`.
 - **재생 중인 후원 행(p43)**: `brand-tint` 바탕 + 왼쪽 3px `live` 막대(`box-shadow: inset 3px 0 0`). 빨간 막대 깜빡임은 없앤다.
 - **퀵 제어**: 일시 정지 버튼과 스킵 버튼(아이콘만, 툴팁·접근성 이름 "○○ 스킵")을 1px 테두리로 묶은 한 덩어리. 평소 `surface-raised`, 일시 정지 중에는 그 묶음 전체가 `warning` 바탕 + `text-on-warning` 글자 + 라벨 "○○ 일시 정지 중" **[v1.1: 띄어쓰기는 기획서 문구를 따른다]**. 버튼 높이는 위젯 높이에 맞춰 44~96px.
 - **숫자 배지**: `danger` 바탕, 흰 `badge` 글자, `radius-pill`, 최소 16px.
-- **Dock**: `surface` + 1px `line` + `shadow-float`. 켜진 위젯과 압정 켜짐 = `surface-raised` 바탕 + `text` 아이콘 + 아래 4px `live` 점 **[v1.1]**. 꺼진 위젯 = 투명 + `text-tertiary` 아이콘.
+- **Dock**: `surface` + 1px `line` + `shadow-float`. 켜진 위젯과 압정 켜짐 = 앱 아이콘처럼 파란 바탕(`--key-on`) + 흰 아이콘, 꺼진 위젯 = 바탕 없이 회색(`--icon-off`) 아이콘, 퀵 제어 일시 정지 중 = 주황 바탕. 아이콘 26px **[2.17.12]**.
 - **공지 바**: `brand-tint` 바탕 + 1px `brand-tint-line`, 왼쪽에 `brand` 바탕 "공지" 태그. 서버의 관리자 지정 색(`background`/`color`)은 쓰지 않는다 **[v1.1]**.
 - **알림 목록**: 안 읽은 알림 = `brand-tint` 바탕 + 굵은 제목, 읽은 알림 = `surface` 바탕 + `text-secondary`.
 - **토스트**: 화면 아래 가운데, Dock 바로 위. 상단 바 아이콘을 가리지 않는다.
 - **포커스**: 키보드 포커스 시 2px `live` 바깥선(`outline-offset: 2px`).
+
+- **아이콘** **[2.17.12]**: `src/components/icons/`에 직접 그린 것만 쓴다. 굵고 둥근 면, 진한 앞 조각 + 연한 뒤 조각(진하기 48%), 겹치는 자리는 1.5px 파인다.
 
 ## 6. 로고 **[v1.2]**
 

@@ -1,7 +1,7 @@
 // 모바일 웹 리모컨 화면 (p88~112). 창 폭이 768px 이하면 App.tsx가 PC 화면 대신 이 화면을 그린다 (설치형 창을 좁혀도 같다).
 // 캔버스 대신 후원 리스트가 전체 화면이고, 다른 위젯·설정은 아래쪽 버튼에서 시트·전체 화면 페이지로 연다.
 // 위젯 본문은 PC와 같은 컴포넌트(widgets/registry.tsx)를 위젯 틀 없이 그린다.
-import { ArrowLeft, ChevronRight, Command, Image, Pause, Settings, SkipForward, X } from 'lucide-react';
+import { ArrowLeftIcon, ChevronRightIcon, CloseIcon, ImageIcon, PauseIcon, SettingsIcon, SkipIcon, WidgetsIcon } from '../components/icons';
 import { useEffect, useState, type ReactNode } from 'react';
 import { api } from '../state/app';
 import { useData } from '../lib/hooks';
@@ -51,7 +51,7 @@ export function MobileApp() {
         <button className="app-no-drag" onClick={() => openUrl('https://toon.at')} aria-label="투네이션 홈페이지 새 창"><RemoconIcon /></button>
         <div className="app-no-drag ml-auto flex items-center gap-1.5">
           <AlarmButton />
-          <button aria-label={t('설정')} onClick={() => setPage({ kind: 'settings' })} className="w-9 h-9 rounded-control border border-line flex items-center justify-center text-text-secondary hover:text-text"><Settings size={17} /></button>
+          <button aria-label={t('설정')} onClick={() => setPage({ kind: 'settings' })} className="w-9 h-9 soft-key flex items-center justify-center"><SettingsIcon size={19} /></button>
           <WindowControls narrow />
         </div>
       </header>
@@ -67,12 +67,12 @@ export function MobileApp() {
       {/* 기능 버튼 (p107) */}
       <nav className="shrink-0 px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] bg-canvas border-t border-line">
         <div className="grid grid-cols-2 gap-1.5">
-        <button onClick={() => setSheet('widgets')} className="relative h-11 rounded-control bg-surface-raised border border-line-strong text-text hover:bg-surface-sunken flex items-center justify-center gap-2 font-semibold text-body">
-          <Command size={18} /> 리모컨 위젯
+        <button onClick={() => setSheet('widgets')} className="relative h-11 soft-key soft-key-strong flex items-center justify-center gap-2 font-semibold text-body">
+          <WidgetsIcon size={20} /> 리모컨 위젯
           <Badge count={pendingCount} className="absolute top-1.5 right-3" />
         </button>
-        <button onClick={() => setSheet('quick')} className={`h-11 rounded-control border flex items-center justify-center gap-2 font-semibold text-body ${paused ? 'bg-warning border-warning text-text-on-warning' : 'bg-surface-raised border-line-strong text-text hover:bg-surface-sunken'}`}>
-          <Pause size={16} /><SkipForward size={16} /> {t('퀵 제어')}
+        <button onClick={() => setSheet('quick')} className={`h-11 soft-key flex items-center justify-center gap-2 font-semibold text-body ${paused ? 'soft-key-paused' : '!text-text'}`}>
+          <PauseIcon size={18} /><SkipIcon size={18} /> {t('퀵 제어')}
         </button>
         </div>
       </nav>
@@ -86,13 +86,13 @@ export function MobileApp() {
               return (
                 <li key={id}>
                   <button onClick={() => { setSheet(null); setPage({ kind: 'widget', id }); }} className="w-full flex items-center gap-3 px-4 py-3 text-left border-b border-line-subtle hover:bg-surface-sunken">
-                    <span className="w-9 h-9 rounded-dock-item bg-surface-raised border border-line text-text-secondary flex items-center justify-center"><Icon size={18} /></span>
+                    <span className="w-10 h-10 icon-tile"><Icon size={24} /></span>
                     <span className="flex-1 min-w-0">
                       <span className="block text-body font-semibold text-text">{t(m.title)}</span>
                       <span className="block text-caption text-text-secondary">{m.description}</span>
                     </span>
                     {id === 'pending' && <Badge count={pendingCount} />}
-                    <ChevronRight size={16} className="text-text-tertiary" />
+                    <ChevronRightIcon size={16} className="text-text-tertiary" />
                   </button>
                 </li>
               );
@@ -123,7 +123,7 @@ function Sheet({ title, onClose, children }: { title: string; onClose: () => voi
       <div className="pop w-full max-h-[80vh] overflow-auto rounded-t-widget bg-surface border-t border-line shadow-float text-text pb-[env(safe-area-inset-bottom)]">
         <div className="sticky top-0 z-10 flex items-center justify-between h-12 pl-4 pr-2 bg-surface border-b border-line">
           <h2 className="text-title-widget">{title}</h2>
-          <IconButton label="닫기" onClick={onClose}><X size={18} /></IconButton>
+          <IconButton label="닫기" onClick={onClose}><CloseIcon size={18} /></IconButton>
         </div>
         {children}
       </div>
@@ -135,7 +135,7 @@ function FullPage({ title, onBack, children }: { title: string; onBack: () => vo
   return (
     <div className="fixed inset-0 z-[14000] flex flex-col bg-surface text-text">
       <header className={`h-12 shrink-0 flex items-center gap-2 px-2 bg-canvas border-b border-line ${desktop ? 'app-drag pr-1.5' : ''}`}>
-        <button aria-label="뒤로 가기" onClick={onBack} className="app-no-drag p-2 text-text-secondary hover:text-text"><ArrowLeft size={18} /></button>
+        <button aria-label="뒤로 가기" onClick={onBack} className="app-no-drag p-2 text-text-secondary hover:text-text"><ArrowLeftIcon size={20} /></button>
         <h2 className="text-title-widget truncate">{title}</h2>
         <div className="ml-auto"><WindowControls narrow /></div>
       </header>
@@ -161,12 +161,12 @@ function SettingsPage({ onBack, onOpen }: { onBack: () => void; onOpen: (tab: Se
   const item = 'w-full flex items-center justify-between px-4 h-12 text-body font-semibold border-b border-line-subtle hover:bg-surface-sunken';
   return (
     <FullPage title={t('설정')} onBack={onBack}>
-      <button className={item} onClick={() => onOpen('basic')}>{t('기본')} <ChevronRight size={16} className="text-text-tertiary" /></button>
-      <button className={item} onClick={() => onOpen('shortcut')}>{t('단축키')} <ChevronRight size={16} className="text-text-tertiary" /></button>
-      {desktop && <button className={item} onClick={() => onOpen('live')}>{t('투네이션 연동')} <ChevronRight size={16} className="text-text-tertiary" /></button>}
-      {desktop && <button className={item} onClick={() => onOpen('update')}>{t('업데이트')} <ChevronRight size={16} className="text-text-tertiary" /></button>}
-      <button className={item} onClick={() => onOpen('info')}>{t('정보')} <ChevronRight size={16} className="text-text-tertiary" /></button>
-      <button className={item} onClick={() => openWallpaperWindow()}><span className="flex items-center gap-2"><Image size={16} /> {t('벽지')}</span> <ChevronRight size={16} className="text-text-tertiary" /></button>
+      <button className={item} onClick={() => onOpen('basic')}>{t('기본')} <ChevronRightIcon size={16} className="text-text-tertiary" /></button>
+      <button className={item} onClick={() => onOpen('shortcut')}>{t('단축키')} <ChevronRightIcon size={16} className="text-text-tertiary" /></button>
+      {desktop && <button className={item} onClick={() => onOpen('live')}>{t('투네이션 연동')} <ChevronRightIcon size={16} className="text-text-tertiary" /></button>}
+      {desktop && <button className={item} onClick={() => onOpen('update')}>{t('업데이트')} <ChevronRightIcon size={16} className="text-text-tertiary" /></button>}
+      <button className={item} onClick={() => onOpen('info')}>{t('정보')} <ChevronRightIcon size={16} className="text-text-tertiary" /></button>
+      <button className={item} onClick={() => openWallpaperWindow()}><span className="flex items-center gap-2"><ImageIcon size={18} /> {t('벽지')}</span> <ChevronRightIcon size={16} className="text-text-tertiary" /></button>
       <button className={`${item} text-danger`} onClick={() => setLogout(true)}>{t('로그아웃')}</button>
       {logout && <Confirm danger confirmLabel={t('로그아웃')} message={t('로그아웃 하시겠습니까?')} onConfirm={() => { setLogout(false); api.logout(); }} onCancel={() => setLogout(false)} />}
     </FullPage>

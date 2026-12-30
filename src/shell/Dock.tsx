@@ -1,6 +1,6 @@
 // PC 리모컨 하단 Dock (p10): 압정(Dock 고정) · 벽지 창 열기 · 위젯 켜기/끄기 아이콘.
 // 위젯 아이콘을 누르면 캔버스에 있으면 닫고(layoutStore), 분리 창이면 창을 닫고, 없으면 "추가 중"(uiStore.placing)으로 띄운다.
-// 아이콘 아래 점·배지·작은 글자로 위젯 상태(대기 중인 후원 수, 투표 진행, 크루 방송 중, 퀵 제어 일시 정지)를 보여 준다.
+// 배지·작은 글자로 위젯 상태(대기 중인 후원 수, 투표 진행, 크루 방송 중, 퀵 제어 일시 정지)를 보여 준다.
 import { ImageIcon, PinIcon } from '../components/icons';
 import { useEffect, useRef, useState } from 'react';
 import { api, layoutStore, settingsStore } from '../state/app';
@@ -19,9 +19,8 @@ import { Badge, Tooltip } from '../components/ui';
 export const DOCK_HEIGHT = 60;
 
 /**
- * 켜짐/꺼짐을 색으로 대비시킨다.
- * 켜짐 = brand-tint 바탕 + 1px brand-tint-line + link(BI 블루 계열) 아이콘 + 아래 live 점,
- * 꺼짐 = 바탕 없음 + text-tertiary 아이콘 (hover 때만 surface-raised).
+ * 켜짐/꺼짐은 색과 면을 함께 바꿔 구분한다 (2.17.12, 모양은 index.css의 .dock-key).
+ * 켜짐 = 앱 아이콘처럼 파란 바탕 + 흰 그림, 꺼짐 = 바탕 없이 회색 그림.
  */
 const DOCK_ON = 'dock-key dock-key-on';
 const DOCK_OFF = 'dock-key';
@@ -126,9 +125,7 @@ export function Dock() {
         <div className="flex items-center gap-1 p-[6px] rounded-widget bg-surface border border-line shadow-float">
           <Tooltip label={pinned ? 'Dock 고정 해제' : 'Dock 고정'}>
             <button aria-label="Dock 압정" aria-pressed={pinned} onClick={() => api.updateSettings({ dockPinned: !pinned })} className={`relative shrink-0 w-[44px] h-[44px] rounded-dock-item flex items-center justify-center ${pinned ? DOCK_ON : DOCK_OFF}`}>
-              {/* 켜짐 표시는 위젯과 같은 규칙 (DOCK_ON + 아래 live 점) */}
               <PinIcon size={24} />
-              {pinned && <span className="absolute bottom-1 left-1/2 -translate-x-1/2 w-1 h-1 rounded-pill bg-live dock-dot" />}
             </button>
           </Tooltip>
           <Tooltip label={t('벽지')}>
@@ -159,8 +156,6 @@ export function Dock() {
                   }`}
                 >
                   <Icon size={26} />
-                  {/* 켜진 위젯 = 아래 4px live 점 */}
-                  {on && !pausedQuick && <span className="absolute bottom-1 left-1/2 -translate-x-1/2 w-1 h-1 rounded-pill bg-live dock-dot" />}
                   {badge > 0 && <Badge count={badge} className="absolute -top-1.5 -right-1.5" />}
                   {id === 'vote' && vote.status !== 'idle' && (
                     <span className={`absolute -bottom-1.5 left-1/2 -translate-x-1/2 px-1 rounded-tag text-[0.5rem] leading-3 font-bold ${vote.status === 'running' ? 'bg-brand text-text-on-brand' : vote.status === 'paused' ? 'bg-warning text-text-on-warning' : 'bg-line-strong text-text'}`}>

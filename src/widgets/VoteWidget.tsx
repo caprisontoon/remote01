@@ -1,6 +1,6 @@
 // 투표 위젯: 투표가 없으면 만들기 화면(VoteSetup), 진행·정지·예약 중이면 진행 화면(VoteRunning).
 // 상태는 dataStore.vote, 동작은 api.startVote·pauseVote·setVoteTime 등.
-import { CalendarClock, X } from 'lucide-react';
+import { CloseIcon, ScheduleIcon } from '../components/icons';
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../state/app';
 import { useData, useNow } from '../lib/hooks';
@@ -115,7 +115,7 @@ function VoteSetup() {
                   onChange={(e) => set({ items: form.items.map((x, j) => (j === i ? e.target.value : x)) })}
                 />
                 {form.items.length > 2 && (
-                  <button aria-label="항목 삭제" onClick={() => set({ items: form.items.filter((_, j) => j !== i) })} className="w-[30px] shrink-0 rounded-control text-text-tertiary hover:text-text hover:bg-surface-raised flex items-center justify-center"><X size={14} /></button>
+                  <button aria-label="항목 삭제" onClick={() => set({ items: form.items.filter((_, j) => j !== i) })} className="w-[30px] shrink-0 rounded-control text-text-tertiary hover:text-text hover:bg-surface-raised flex items-center justify-center"><CloseIcon size={14} /></button>
                 )}
               </div>
             ))}
@@ -127,7 +127,7 @@ function VoteSetup() {
 
         <div className="rounded-card bg-surface-raised border border-line p-2.5 space-y-2">
           <div className="flex items-center justify-between">
-            <span className="font-semibold text-text flex items-center gap-1"><CalendarClock size={14} /> 투표 시작 예약</span>
+            <span className="font-semibold text-text flex items-center gap-1"><ScheduleIcon size={16} /> 투표 시작 예약</span>
             <Toggle size="sm" on={form.reserve} onChange={(v) => set({ reserve: v })} label="투표 시작 예약" />
           </div>
           {form.reserve && (

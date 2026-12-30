@@ -1,6 +1,6 @@
 // 리모컨 아이콘을 그리는 틀. 앱 아이콘(build/icon-mark.svg)과 같은 규칙으로 그린다:
 // 굵고 둥근 면, 진한 앞 조각 + 연한 뒤 조각 두 톤, 앞 조각이 지나가는 자리만큼 뒤 조각이 파인다.
-// 아이콘 모양 데이터는 glyphs.ts, 색은 글자색(currentColor)을 따른다.
+// 아이콘 모양 데이터는 index.ts, 색은 글자색(currentColor)을 따른다.
 import { useId, type ReactElement } from 'react';
 
 /** 한 조각: 채운 면(round = 모서리 둥글기) 또는 굵은 선(line = 선 굵기). 24×24 좌표 */

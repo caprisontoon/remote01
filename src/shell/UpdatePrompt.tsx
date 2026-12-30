@@ -1,5 +1,5 @@
 // 설치형 자동 업데이트 알림창. 업데이트 상태는 메인 프로세스(electron/updater.ts)가 desktop.updates로 알려 준다.
-import { Download } from 'lucide-react';
+import { DownloadIcon } from '../components/icons';
 import { useEffect, useState } from 'react';
 import { desktop, type UpdateStatus } from '../platform';
 import { APP_VERSION } from '../state/data';
@@ -27,7 +27,7 @@ export function UpdatePrompt() {
         {s.state === 'available' && (
           <>
             <div className="flex items-center gap-2">
-              <Download size={18} className="text-link shrink-0" />
+              <DownloadIcon size={20} className="text-link shrink-0" />
               <p className="text-[0.9375rem] font-semibold">새 버전이 있습니다.</p>
             </div>
             <p className="mt-2 text-body text-text-secondary">

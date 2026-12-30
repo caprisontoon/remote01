@@ -1,6 +1,6 @@
 // 리모컨 진입 화면 중 운영 정보로 뜨는 두 화면: 점검(p34), 이용 정지.
 // 상태에 기대지 않아서 관리자 웹이 미리 보기로 똑같이 그린다.
-import { Ban, ExternalLink, RefreshCw, Wrench } from 'lucide-react';
+import { BanIcon, DetachIcon, RefreshIcon, WrenchIcon } from './icons';
 import { SANCTION_REASON_LABEL, formatDateTime, formatRange, type SanctionReason } from '../api/server';
 import { Button } from './primitives';
 
@@ -14,7 +14,7 @@ export interface MaintenanceInfo {
 export function MaintenanceView({ info, onRetry, onOpenNotice }: { info?: MaintenanceInfo; onRetry?: () => void; onOpenNotice?: (url: string) => void }) {
   return (
     <div className="w-full max-w-sm text-center">
-      <Wrench size={40} className="mx-auto text-text-tertiary" />
+      <WrenchIcon size={40} className="mx-auto text-text-tertiary" />
       <p className="mt-4 text-[0.9375rem] font-semibold">현재 점검 중입니다.</p>
       {info ? (
         <>
@@ -30,11 +30,11 @@ export function MaintenanceView({ info, onRetry, onOpenNotice }: { info?: Mainte
       <div className="mt-6 flex justify-center gap-2">
         {info?.noticeUrl && (
           <Button variant="secondary" onClick={() => onOpenNotice?.(info.noticeUrl!)}>
-            <span className="inline-flex items-center gap-1"><ExternalLink size={13} /> 점검 공지</span>
+            <span className="inline-flex items-center gap-1"><DetachIcon size={15} /> 점검 공지</span>
           </Button>
         )}
         <Button onClick={onRetry}>
-          <span className="inline-flex items-center gap-1"><RefreshCw size={13} /> 새로 고침</span>
+          <span className="inline-flex items-center gap-1"><RefreshIcon size={15} /> 새로 고침</span>
         </Button>
       </div>
     </div>
@@ -53,7 +53,7 @@ export const SUPPORT_URL = 'https://help.toon.at/hc/ko/requests/new';
 export function SuspendedView({ info, onLogout, onContact }: { info: SuspendedInfo; onLogout?: () => void; onContact?: () => void }) {
   return (
     <div className="w-full max-w-sm text-center">
-      <Ban size={40} className="mx-auto text-danger" />
+      <BanIcon size={40} className="mx-auto text-danger" />
       <p className="mt-4 text-[0.9375rem] font-semibold">리모컨 이용이 제한된 계정입니다.</p>
       <p className="mt-1 text-body text-text-secondary break-keep">운영 정책 위반으로 리모컨 이용이 정지되었습니다.</p>
       <dl className="mt-4 rounded-card bg-surface border border-line px-4 py-3 text-left text-body grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5">

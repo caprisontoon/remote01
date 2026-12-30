@@ -1,8 +1,7 @@
 // PC 리모컨 상단 바 (p9, p13): 리모컨 아이콘 · 공지 · 실시간 연결 상태 · 알림(종) · 설정 · (설치형) 압정/창 버튼.
 // 알림 버튼(AlarmButton)과 설치형 창 버튼(WindowControls)은 모바일 화면(MobileApp) 머리줄에서도 함께 쓴다.
 // 데이터: 공지·알림·실시간 연결 상태는 dataStore(useData), 설정 열기는 uiStore. 창 조작은 platform.ts의 desktop.window.
-import { Copy, Minus, Square, X } from 'lucide-react';
-import { BellIcon, MegaphoneIcon, PinIcon, SettingsIcon } from '../components/icons';
+import { BellIcon, CloseIcon, MaximizeIcon, MegaphoneIcon, MinusIcon, PinIcon, RestoreIcon, SettingsIcon } from '../components/icons';
 import { useCallback, useState } from 'react';
 import { api } from '../state/app';
 import { uiStore } from '../state/ui';
@@ -91,11 +90,11 @@ export function WindowControls({ narrow = false, pin = true }: { narrow?: boolea
         </button>
       </Tooltip>}
       <div className={`flex items-center ${narrow ? '' : 'ml-1'}`}>
-        <button aria-label="최소화" onClick={desktop.window.minimize} className={caption}><Minus size={16} /></button>
+        <button aria-label="최소화" onClick={desktop.window.minimize} className={caption}><MinusIcon size={16} /></button>
         <button aria-label="최대화" onClick={() => { desktop!.window.toggleMaximize(); if (!desktop!.window.onMaximized) winStore.set({ maximized: !maximized }); }} className={caption}>
-          {maximized ? <Copy size={13} /> : <Square size={13} />}
+          {maximized ? <RestoreIcon size={15} /> : <MaximizeIcon size={13} />}
         </button>
-        <button aria-label="닫기" onClick={desktop.window.close} className={`${caption} hover:!bg-danger hover:!text-white`}><X size={16} /></button>
+        <button aria-label="닫기" onClick={desktop.window.close} className={`${caption} hover:!bg-danger hover:!text-white`}><CloseIcon size={16} /></button>
       </div>
     </div>
   );

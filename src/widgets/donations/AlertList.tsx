@@ -1,6 +1,6 @@
 // 후원 리스트 > 통합 알림·게임 탭. 넓으면 표(칸 넓이 조절), 좁으면 카드. 필터·정렬은 설정(settingsStore)을 따른다.
 // 재생 중인 후원(dataStore.playingIds)은 파란 행으로 강조하고, 화면 밖에 있으면 [재생 중인 후원] 버튼으로 바로 갈 수 있다.
-import { ArrowUp, ChevronDown, ChevronUp, ExternalLink } from 'lucide-react';
+import { ArrowUpIcon, ChevronDownIcon, ChevronUpIcon, DetachIcon } from '../../components/icons';
 import { EmoteText } from '../../components/EmoteText';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { contentText, relativeTime, sortDonations, tabOf } from '../../lib/donation';
@@ -163,13 +163,13 @@ export function AlertList({ tab, compact, dense }: { tab: 'all' | 'game'; compac
 
       <div className="absolute right-3 bottom-3 flex flex-col items-end gap-2 z-20">
         {showTop && (
-          <button onClick={() => scroller.current?.scrollTo({ top: 0, behavior: 'smooth' })} className="h-[30px] px-3 rounded-control bg-surface-raised border border-line-strong text-text shadow-float text-caption font-semibold flex items-center gap-1">
-            <ArrowUp size={13} /> Top
+          <button onClick={() => scroller.current?.scrollTo({ top: 0, behavior: 'smooth' })} className="h-[30px] px-3 soft-key soft-key-strong text-caption font-semibold flex items-center gap-1">
+            <ArrowUpIcon size={15} /> Top
           </button>
         )}
         {playingBelow && (
-          <button onClick={scrollToPlaying} className="h-[30px] px-3 rounded-control bg-brand text-text-on-brand shadow-float text-caption font-semibold flex items-center gap-1">
-            재생 중인 후원 <ChevronDown size={13} />
+          <button onClick={scrollToPlaying} className="h-[30px] px-3 solid-key text-caption font-semibold flex items-center gap-1">
+            재생 중인 후원 <ChevronDownIcon size={13} />
           </button>
         )}
       </div>
@@ -185,7 +185,7 @@ function Card({ d, now, blocked, playing, open, onToggle }: { d: Donation; now: 
       <button onClick={onToggle} className={`w-full px-[14px] py-2.5 text-left ${blocked ? '' : 'hover:bg-surface-sunken'}`}>
         <div className="flex items-center justify-between gap-2">
           <KindDot kind={d.kind} className="text-caption text-text-secondary" />
-          <span className="shrink-0 text-caption text-text-tertiary flex items-center gap-0.5">{relativeTime(d.createdAt, now)} {open ? <ChevronUp size={12} /> : null}</span>
+          <span className="shrink-0 text-caption text-text-tertiary flex items-center gap-0.5">{relativeTime(d.createdAt, now)} {open ? <ChevronUpIcon size={12} /> : null}</span>
         </div>
         <div className="mt-1 flex items-baseline justify-between gap-2">
           <div className="flex items-baseline gap-1.5 min-w-0">
@@ -206,7 +206,7 @@ function Card({ d, now, blocked, playing, open, onToggle }: { d: Donation; now: 
               <img src={d.thumbnail} alt="영상의 썸네일 이미지" className="w-full aspect-video object-cover" />
               <div className="p-2 text-caption font-semibold text-text">{d.title}</div>
               <button className="w-full h-8 border-t border-line text-caption font-semibold text-link flex items-center justify-center gap-1 hover:bg-surface-raised" onClick={() => d.url && openUrl(d.url)}>
-                <ExternalLink size={12} /> 영상 보러 가기
+                <DetachIcon size={14} /> 영상 보러 가기
               </button>
             </div>
           )}

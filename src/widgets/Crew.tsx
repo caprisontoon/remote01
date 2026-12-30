@@ -1,6 +1,6 @@
 // 크루 후원 위젯: 크루 방송 준비 → 방송 중(점수·기여도 수정, 내역) → 종료 결과 화면.
 // 상태는 dataStore.crew, 동작은 api.startCrew·endCrew·adjustCrew 등. 시작 가능 여부 같은 규칙은 lib/crew.ts에 모았다.
-import { Download, ExternalLink, Flame, History, Minus, Plus, Target } from 'lucide-react';
+import { DetachIcon, DownloadIcon, FlameIcon, HistoryIcon, MinusIcon, PlusIcon, TargetIcon } from '../components/icons';
 import { useEffect, useState, type ReactNode } from 'react';
 import { api } from '../state/app';
 import { useData, useNow } from '../lib/hooks';
@@ -76,7 +76,7 @@ function OpenUsage({ label = '후원 사용 열기' }: { label?: string }) {
 function SettingsLink() {
   return (
     <button className="text-caption text-link font-semibold inline-flex flex-wrap items-center gap-1 text-left break-keep" onClick={() => void settingsUrl().then(openUrl)}>
-      방송 설정 페이지 <ExternalLink size={11} />
+      방송 설정 페이지 <DetachIcon size={13} />
     </button>
   );
 }
@@ -122,13 +122,13 @@ function BroadcastInfo({ crew }: { crew: CrewState }) {
           <p className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-caption text-text-secondary">
             {crew.event.on && (
               <span>
-                <Flame size={12} className="inline -mt-0.5 mr-1 text-warning-text" />
+                <FlameIcon size={14} className="inline -mt-0.5 mr-1 text-warning-text" />
                 후원 점수 X{crew.event.score} · 기여도 X{crew.event.contribution}
               </span>
             )}
             {crew.goal.on && (
               <span>
-                <Target size={12} className="inline -mt-0.5 mr-1" />
+                <TargetIcon size={14} className="inline -mt-0.5 mr-1" />
                 후원 목표 <span className="font-num">{num(crew.goal.score)}</span>점
               </span>
             )}
@@ -238,7 +238,7 @@ function Live({ gate }: { gate: CrewGate }) {
           onEdit={(member, field) => setEdit({ member, field })}
           extra={
             <button className="text-caption text-link font-semibold inline-flex items-center gap-1" onClick={() => setHistory(true)}>
-              <History size={12} /> 점수 / 기여도 내역
+              <HistoryIcon size={14} /> 점수 / 기여도 내역
             </button>
           }
         />
@@ -426,7 +426,7 @@ function AdjustDialog({ member, field, onClose }: { member: CrewMember; field: M
           {([1, -1] as const).map((s) => (
             <label key={s} className="flex items-center gap-1.5 cursor-pointer text-text">
               <input type="radio" name="sign" className="accent-brand" checked={sign === s} onChange={() => setSign(s)} />
-              {s === 1 ? <Plus size={13} /> : <Minus size={13} />}
+              {s === 1 ? <PlusIcon size={13} /> : <MinusIcon size={13} />}
               {s === 1 ? '플러스' : '마이너스'}
             </label>
           ))}
@@ -471,7 +471,7 @@ function HistoryDialog({ crew, onClose }: { crew: CrewState; onClose: () => void
         <div className="flex items-center justify-between">
           <h3 className="text-caption font-bold text-text-secondary">상세 내역 <span className="font-num font-normal">{num(logs.length)}건</span></h3>
           <Button size="sm" variant="outline" disabled={!logs.length} onClick={() => downloadLogs(crew)}>
-            <span className="inline-flex items-center gap-1"><Download size={13} /> 다운로드</span>
+            <span className="inline-flex items-center gap-1"><DownloadIcon size={15} /> 다운로드</span>
           </Button>
         </div>
         <div className="overflow-x-auto rounded-card border border-line">

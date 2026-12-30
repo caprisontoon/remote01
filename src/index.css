@@ -272,7 +272,7 @@ textarea,
 
 
 /*
- * 버튼 모양. 앱 아이콘처럼 도톰한 면으로 그리고, 켜짐/꺼짐은 색과 면(채움/비움)을 함께 바꿔 한눈에 구분한다.
+ * 버튼 모양. 앱 아이콘처럼 도톰한 면으로 그리고, 켜짐/꺼짐은 색과 면(채움/비움)을 함께 바꿔 한눈에 구분한다 (2.17.12).
  */
 @layer components {
   /* 켜진 버튼 바탕: 앱 아이콘 파랑(#519CFF)에서 버튼 파랑으로 */
@@ -284,14 +284,16 @@ textarea,
   .soft-key:hover { color: rgb(var(--text)); filter: brightness(1.04); }
   .soft-key:active { box-shadow: inset 0 1px 3px var(--key-edge); }
   div.soft-key { color: rgb(var(--text)); }
+  .soft-key-strong { color: rgb(var(--text)); }
   .soft-key-on, .soft-key-on:hover { border-color: rgb(var(--brand-tint-line)); background: rgb(var(--brand-tint)); color: rgb(var(--link)); }
   .soft-key-danger { color: rgb(var(--danger-text)); }
   .soft-key-danger:hover { background: rgb(var(--danger)); border-color: rgb(var(--danger)); color: #fff; }
-  .soft-key-paused, div.soft-key-paused { background: linear-gradient(180deg, #ffc46b, #ffa92e); border-color: #f29a17; color: rgb(var(--text-on-warning)); box-shadow: inset 0 1px 0 rgba(255,255,255,.4), 0 1px 2px var(--key-edge); }
+  .soft-key-paused, div.soft-key-paused, .soft-key-paused:hover { background: linear-gradient(180deg, #ffc46b, #ffa92e); border-color: #f29a17; color: rgb(var(--text-on-warning)); box-shadow: inset 0 1px 0 rgba(255,255,255,.4), 0 1px 2px var(--key-edge); }
   /* 중요한 버튼 */
   .solid-key { border-radius: 9px; background: linear-gradient(180deg, #2b84ff, rgb(var(--brand))); color: #fff; box-shadow: inset 0 1px 0 rgba(255,255,255,.28), 0 1px 2px var(--key-edge); transition: filter .15s; }
   .solid-key:hover { filter: brightness(1.07); }
   .solid-key-danger { background: linear-gradient(180deg, #f4584c, #d92d20); }
+  .solid-key:disabled, .soft-key:disabled { background: rgb(var(--surface-sunken)); color: rgb(var(--text-tertiary)); box-shadow: inset 0 0 0 1px rgb(var(--line)); filter: none; }
   /* 퀵 제어의 둥근 버튼 (로고의 동그라미) */
   .round-key { width: 26px; height: 26px; border-radius: 99px; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; background: var(--key-on); color: #fff; box-shadow: inset 0 1px 0 rgba(255,255,255,.35); }
   .soft-key-paused .round-key { background: rgb(var(--text-on-warning)); color: #ffc46b; box-shadow: none; }
@@ -307,16 +309,8 @@ textarea,
   .dock-key:hover { color: rgb(var(--text)); }
   .dock-key-paused, .dock-key-paused:hover { background: linear-gradient(180deg, #ffc46b, #ffa92e); color: rgb(var(--text-on-warning)); }
 
-  /* A 앱 아이콘형 */
-  [data-look='a'] .dock-key:not(.dock-key-on):not(.dock-key-paused):hover { background: rgb(var(--surface-sunken)); }
-  [data-look='a'] .dock-key-on { background: var(--key-on); color: #fff; box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 3px 8px rgba(28,120,246,.35); }
-  [data-look='a'] .dock-dot { display: none; }
-  /* B 투톤형 */
-  [data-look='b'] .dock-key-on { background: rgb(var(--brand-tint)); color: rgb(var(--live)); }
-  /* C 리모컨 버튼형 */
-  [data-look='c'] .dock-key { border-radius: 99px; background: linear-gradient(180deg, var(--key-top), var(--key-bottom)); box-shadow: inset 0 1px 0 var(--key-lip), 0 0 0 1px var(--key-line), 0 2px 3px var(--key-edge); }
-  [data-look='c'] .dock-key svg { transform: scale(.84); }
-  [data-look='c'] .dock-key-on { color: rgb(var(--live)); background: rgb(var(--surface)); box-shadow: inset 0 0 0 3px #519cff, 0 0 10px rgba(81,156,255,.35); }
-  [data-look='c'] .dock-key-paused { background: linear-gradient(180deg, #ffc46b, #ffa92e); }
-  [data-look='c'] .dock-dot { display: none; }
+  .dock-key:not(.dock-key-on, .dock-key-paused):hover { background: rgb(var(--surface-sunken)); }
+  .dock-key-on, .dock-key-on:hover { background: var(--key-on); color: #fff; box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 3px 8px rgba(28,120,246,.35); }
+  /* 모바일 위젯 목록의 아이콘 칸 (켜고 끄는 버튼이 아니라 늘 파란 바탕) */
+  .icon-tile { display: flex; align-items: center; justify-content: center; border-radius: 11px; background: var(--key-on); color: #fff; box-shadow: inset 0 1px 0 rgba(255,255,255,.35); }
 }

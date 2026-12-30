@@ -130,3 +130,113 @@ export const TrashIcon = createIcon({
   back: [line('M3.6 5.6h16.8', 2.8), line('M9.4 3h5.2', 2.4)],
 });
 export const SearchIcon = createIcon({ front: [line('M4 10.4a6.4 6.4 0 1 0 12.8 0a6.4 6.4 0 1 0-12.8 0z', 3)], back: [line('M16 16l4.6 4.6', 3.4)] });
+
+/* ── 방향·창 버튼 (한 가지 색의 굵은 선) ── */
+export const ChevronLeftIcon = createIcon({ front: [line('M14.8 5.4L8.2 12l6.6 6.6', 3)] });
+export const ChevronRightIcon = createIcon({ front: [line('M9.2 5.4l6.6 6.6-6.6 6.6', 3)] });
+export const ChevronUpIcon = createIcon({ front: [line('M5.4 14.8L12 8.2l6.6 6.6', 3)] });
+export const ChevronDownIcon = createIcon({ front: [line('M5.4 9.2l6.6 6.6 6.6-6.6', 3)] });
+export const FirstIcon = createIcon({ front: [line('M11.4 6L5.4 12l6 6', 2.8)], back: [line('M18.6 6l-6 6 6 6', 2.8)] });
+export const LastIcon = createIcon({ front: [line('M12.6 6l6 6-6 6', 2.8)], back: [line('M5.4 6l6 6-6 6', 2.8)] });
+export const ArrowLeftIcon = createIcon({ front: [line('M11 5l-7 7 7 7', 2.8), line('M4.6 12h15.6', 2.8)] });
+export const ArrowRightIcon = createIcon({ front: [line('M13 5l7 7-7 7', 2.8), line('M19.4 12H3.8', 2.8)] });
+export const ArrowUpIcon = createIcon({ front: [line('M5 11l7-7 7 7', 2.8), line('M12 4.6v15.6', 2.8)] });
+export const SwapIcon = createIcon({ front: [line('M7.4 3.6L3.4 7.6l4 4', 2.6), line('M4.2 7.6h16', 2.6)], back: [line('M16.6 12.4l4 4-4 4', 2.6), line('M19.8 16.4h-16', 2.6)] });
+export const MinusIcon = createIcon({ front: [line('M5 12h14', 3)] });
+export const PlusIcon = createIcon({ front: [line('M12 5v14', 3), line('M5 12h14', 3)] });
+export const MaximizeIcon = createIcon({ front: [line('M7 4.4h10A2.6 2.6 0 0 1 19.6 7v10a2.6 2.6 0 0 1-2.6 2.6H7A2.6 2.6 0 0 1 4.4 17V7A2.6 2.6 0 0 1 7 4.4z', 2.6)] });
+export const RestoreIcon = createIcon({
+  front: [line('M5.6 8.6h7.8a2 2 0 0 1 2 2v7.8a2 2 0 0 1-2 2H5.6a2 2 0 0 1-2-2v-7.8a2 2 0 0 1 2-2z', 2.4)],
+  back: [line('M9 3.6h9.4a2 2 0 0 1 2 2V15', 2.4)],
+});
+
+/* ── 위젯을 놓을 자리 (캔버스 가장자리) ── */
+const PANEL = [box(2, 2.6, 20, 18.8, 4.6)];
+export const PanelTopIcon = createIcon({ front: [box(5, 5.6, 14, 4.6, 1.6)], back: PANEL });
+export const PanelBottomIcon = createIcon({ front: [box(5, 13.8, 14, 4.6, 1.6)], back: PANEL });
+export const PanelLeftIcon = createIcon({ front: [box(5, 5.6, 4.8, 12.8, 1.6)], back: PANEL });
+export const PanelRightIcon = createIcon({ front: [box(14.2, 5.6, 4.8, 12.8, 1.6)], back: PANEL });
+
+/* ── 설정·벽지·위젯 안의 작은 아이콘 ── */
+export const WidgetsIcon = createIcon({
+  front: [box(2.4, 2.4, 8.6, 8.6, 2.8), box(13, 13, 8.6, 8.6, 2.8), box(2.4, 13, 8.6, 8.6, 2.8)],
+  back: [circle(17.3, 6.7, 4.3)],
+});
+export const ResetIcon = createIcon({ front: [line('M5.2 8.2A8 8 0 1 1 4 12.6', 2.8), line('M4.6 3.6v5h5', 2.8)] });
+export const RefreshIcon = createIcon({
+  front: [line('M4 11a8.2 8.2 0 0 1 14.4-4.2l1.4 1.6', 2.7), line('M20.2 3.8v4.8h-4.8', 2.7)],
+  back: [line('M20 13a8.2 8.2 0 0 1-14.4 4.2l-1.4-1.6', 2.7), line('M3.8 20.2v-4.8h4.8', 2.7)],
+});
+export const DownloadIcon = createIcon({
+  front: [line('M12 3.4v11', 2.8), line('M7.2 10l4.8 4.8 4.8-4.8', 2.8)],
+  back: [line('M3.8 16.4v1.8a2.6 2.6 0 0 0 2.6 2.6h11.2a2.6 2.6 0 0 0 2.6-2.6v-1.8', 2.8)],
+});
+export const FileDownIcon = createIcon({
+  front: [line('M16.4 12v8.4', 2.6), line('M12.8 17.2l3.6 3.6 3.6-3.6', 2.6)],
+  back: [fill('M5.8 2.6h7l5.6 5.6v12H5.8z', 2.6)],
+});
+export const CopyIcon = createIcon({ front: [box(8.4, 8.4, 13.2, 13.2, 3.8)], back: [box(2.4, 2.4, 13.2, 13.2, 3.8)] });
+export const SaveIcon = createIcon({
+  front: [fill('M4 4h12.4L20 7.6V20H4z', 3)],
+  holes: [line('M8.4 7.2h5.2', 2.4), circle(12, 14.8, 2.7)],
+});
+const EYE = fill('M2.6 12C4.6 8 8 5.8 12 5.8s7.4 2.2 9.4 6.2c-2 4-5.4 6.2-9.4 6.2S4.6 16 2.6 12z', 1.8);
+export const EyeIcon = createIcon({ front: [circle(12, 12, 3.4)], back: [EYE] });
+export const EyeOffIcon = createIcon({ front: [line('M4.4 4.4l15.2 15.2', 2.8)], back: [EYE], backHoles: [circle(12, 12, 3)] });
+export const TimerIcon = createIcon({
+  front: [circle(12, 13.6, 8.2)],
+  holes: [line('M12 9.4v4.4l2.6 1.6', 2.2)],
+  back: [line('M9.6 2.6h4.8', 2.4), line('M19.4 5.4l1.2 1.2', 2.4)],
+});
+export const ScheduleIcon = createIcon({
+  front: [circle(16.4, 16.4, 5.8)],
+  holes: [line('M16.4 13.6v3l1.8 1.1', 1.9)],
+  back: [box(2, 4, 17.6, 16.6, 4), line('M6.8 2.6v3', 2.4), line('M14.8 2.6v3', 2.4)],
+  backHoles: [line('M5.8 10h10', 1.8)],
+});
+export const HistoryIcon = createIcon({
+  front: [line('M12 7.6v4.8l3.2 2', 2.7)],
+  back: [line('M4.8 8A8.4 8.4 0 1 1 3.6 12.4', 2.7), line('M4.2 3.8v4.6h4.6', 2.7)],
+});
+export const FlameIcon = createIcon({
+  front: [fill('M12 12.6c1.8 1.8 3.2 3.2 3.2 5.2a3.2 3.2 0 0 1-6.4 0c0-2 1.4-3.4 3.2-5.2z', 0.8)],
+  back: [fill('M12.6 2.8c.6 3.4 6.4 5.6 6.4 11.4a7 7 0 0 1-14 0c0-2.6 1.2-4.4 2.6-5.8.4 1.4 1 2.2 1.8 2.6-.2-3.4 1-6.4 3.2-8.2z', 1.2)],
+});
+export const TargetIcon = createIcon({ front: [circle(12, 12, 3.6)], back: [line('M3.6 12a8.4 8.4 0 1 0 16.8 0a8.4 8.4 0 1 0-16.8 0z', 3)] });
+export const HelpIcon = createIcon({
+  front: [circle(12, 12, 9.8)],
+  holes: [line('M9.4 9.4a2.7 2.7 0 1 1 3.9 2.4c-.9.4-1.3.9-1.3 1.7', 2.2), circle(12, 17, 1.4)],
+});
+export const WrenchIcon = createIcon({
+  front: [fill('M20.4 7.2a5.4 5.4 0 0 1-7.2 6.2l-6.4 6.4a1.9 1.9 0 0 1-2.7-2.7l6.4-6.4a5.4 5.4 0 0 1 6.2-7.2l-2.9 2.9.6 2.8 2.8.6z', 1.8)],
+});
+
+/* ── 개발 서버 연결 안내 ── */
+export const BuildingIcon = createIcon({
+  front: [box(3, 2.2, 11.6, 19.6, 3)],
+  holes: [line('M7 7h3.6', 2.1), line('M7 11.4h3.6', 2.1), line('M8.8 17v4', 2.8)],
+  back: [box(11, 8.8, 10.4, 13, 3)],
+});
+export const KeyIcon = createIcon({
+  front: [circle(8, 15.6, 5.8)],
+  holes: [circle(7.4, 16.2, 2)],
+  back: [line('M11.6 12L20 3.6', 3), line('M16 8l3 3', 2.8)],
+});
+export const MonitorIcon = createIcon({ front: [box(2, 3, 20, 13.8, 3.6)], holes: [line('M6.4 12.4h5', 2.1)], back: [line('M12 17v3.4', 3), line('M7.8 20.8h8.4', 2.4)] });
+export const ClickIcon = createIcon({
+  front: [fill('M9.4 9.4l11.2 4.2-4.8 2.2-2.2 4.8z', 2.4)],
+  back: [line('M8.6 2.6v2.6', 2.6), line('M2.6 8.6h2.6', 2.6), line('M4.2 4.2l1.6 1.6', 2.6), line('M13 4.2l-1.4 1.6', 2.6), line('M4.2 13l1.6-1.4', 2.6)],
+});
+export const SignalIcon = createIcon({
+  front: [circle(12, 12, 3)],
+  back: [line('M7.4 7.4a6.5 6.5 0 0 0 0 9.2', 2.5), line('M16.6 7.4a6.5 6.5 0 0 1 0 9.2', 2.5), line('M4 4a11.3 11.3 0 0 0 0 16', 2.5), line('M20 4a11.3 11.3 0 0 1 0 16', 2.5)],
+});
+export const ShieldAlertIcon = createIcon({
+  front: [fill('M12 2.8l7.8 2.8v5.8c0 4.8-3.2 8.2-7.8 9.8-4.6-1.6-7.8-5-7.8-9.8V5.6z', 1.8)],
+  holes: [line('M12 7.6v5', 2.5), circle(12, 16.4, 1.5)],
+});
+export const UserIcon = createIcon({ front: [circle(12, 7.4, 4.8)], back: [fill('M4 20.2c0-3.8 3.4-6.2 8-6.2s8 2.4 8 6.2c0 .5-.4.8-.8.8H4.8c-.4 0-.8-.3-.8-.8z', 1.4)] });
+export const WifiOffIcon = createIcon({
+  front: [line('M4.4 4.4l15.2 15.2', 2.8)],
+  back: [line('M2.8 9.4a13.4 13.4 0 0 1 18.4 0', 2.7), line('M6.4 13.4a8.2 8.2 0 0 1 11.2 0', 2.7), circle(12, 18.6, 2)],
+});

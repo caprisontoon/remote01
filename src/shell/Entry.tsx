@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, Download } from 'lucide-react';
+import { ChevronLeftIcon, ChevronRightIcon, DownloadIcon } from '../components/icons';
 import { useEffect, useState } from 'react';
 import { api } from '../state/app';
 import { useData } from '../lib/hooks';
@@ -261,8 +261,8 @@ export function AdPopup() {
           </button>
           {n > 1 && (
             <>
-              <button aria-label="이전" onClick={() => setI((i + n - 1) % n)} className="absolute left-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-pill bg-black/40 text-white flex items-center justify-center"><ChevronLeft size={18} /></button>
-              <button aria-label="다음" onClick={() => setI((i + 1) % n)} className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-pill bg-black/40 text-white flex items-center justify-center"><ChevronRight size={18} /></button>
+              <button aria-label="이전" onClick={() => setI((i + n - 1) % n)} className="absolute left-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-pill bg-black/40 text-white flex items-center justify-center"><ChevronLeftIcon size={18} /></button>
+              <button aria-label="다음" onClick={() => setI((i + 1) % n)} className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-pill bg-black/40 text-white flex items-center justify-center"><ChevronRightIcon size={18} /></button>
               <div className="absolute bottom-2 inset-x-0 flex justify-center gap-1.5">
                 {banners.map((_, k) => <span key={k} className={`w-1.5 h-1.5 rounded-pill ${k === i ? 'bg-white' : 'bg-white/40'}`} />)}
               </div>
@@ -306,7 +306,7 @@ export function Update() {
   return (
     <Screen>
       <div className="w-full max-w-xs text-center">
-        <Download size={36} className="mx-auto text-link" />
+        <DownloadIcon size={36} className="mx-auto text-link" />
         <p className="mt-4 text-[0.875rem] font-semibold">버전이 업데이트 되었습니다.</p>
         <p className="text-caption text-text-secondary mt-1">투네이션 리모컨 V{version}</p>
         {progress === undefined ? (

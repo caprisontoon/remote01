@@ -86,7 +86,7 @@ export function ThumbPreview({ d }: { d: Donation }) {
         <div className="text-micro font-bold text-text line-clamp-2">{d.kind === 'video' ? d.title : `${d.item} ${d.quantity ?? 1}개`}</div>
         {d.text && <div className="mt-1 text-micro text-text-secondary line-clamp-2">{d.text}</div>}
         {d.kind === 'video' && d.url && (
-          <button className="mt-2 w-full h-7 rounded-control bg-surface-raised border border-line-strong text-text text-micro font-bold flex items-center justify-center gap-1" onClick={() => openUrl(d.url!)}>
+          <button className="mt-2 w-full h-7 soft-key soft-key-strong text-micro font-bold flex items-center justify-center gap-1" onClick={() => openUrl(d.url!)}>
             <DetachIcon size={14} /> 영상 보러 가기
           </button>
         )}

@@ -1,6 +1,6 @@
 // 투네애드 위젯: 집행할 광고 목록과 재생·SKIP, 광고 자동 재생 켜기/끄기 (dataStore.ads·adAutoPlay).
 // 위젯이 넓으면 표, 좁으면(460px 미만, 텍스트 크기에 비례) 눌러서 펼치는 목록으로 보인다.
-import { HelpCircle, Play, SkipForward } from 'lucide-react';
+import { HelpIcon, PlayIcon, SkipIcon } from '../components/icons';
 import { useState } from 'react';
 import { api } from '../state/app';
 import { useData, useSettings, useWidth } from '../lib/hooks';
@@ -36,7 +36,7 @@ export default function ToneAd() {
         <span className="flex items-center gap-1.5">
           <span className="font-semibold text-text truncate">광고 자동 재생</span>
           <Tooltip label="광고비 지원 캐시조건 · 수수료 포함 캐시 금액 · 정상 PLAY 완료 시 지급" side="bottom">
-            <HelpCircle size={13} className="text-text-tertiary" />
+            <HelpIcon size={15} className="text-text-tertiary" />
           </Tooltip>
           <Toggle size="sm" on={autoPlay} onChange={api.setAdAutoPlay} label="광고 자동 재생" />
         </span>
@@ -96,8 +96,8 @@ export default function ToneAd() {
                       <>
                         <span className="group-hover:hidden group-focus-visible:hidden group-has-[:focus-visible]:hidden font-num text-text-tertiary">{mmss(a.durationSec)}</span>
                         <span className="hidden group-hover:inline-flex group-focus-visible:inline-flex group-has-[:focus-visible]:inline-flex gap-1">
-                          <Tooltip label="재생"><button aria-label="재생" onClick={(e) => { e.stopPropagation(); api.playAd(a.id); }} className="w-7 h-7 rounded-control bg-brand text-text-on-brand hover:bg-brand-hover flex items-center justify-center"><Play size={12} /></button></Tooltip>
-                          <Tooltip label="SKIP"><button aria-label="SKIP" onClick={(e) => { e.stopPropagation(); api.skipAd(a.id); }} className="w-7 h-7 rounded-control bg-surface-raised border border-line-strong text-text flex items-center justify-center"><SkipForward size={12} /></button></Tooltip>
+                          <Tooltip label="재생"><button aria-label="재생" onClick={(e) => { e.stopPropagation(); api.playAd(a.id); }} className="w-7 h-7 solid-key flex items-center justify-center"><PlayIcon size={14} /></button></Tooltip>
+                          <Tooltip label="SKIP"><button aria-label="SKIP" onClick={(e) => { e.stopPropagation(); api.skipAd(a.id); }} className="w-7 h-7 soft-key flex items-center justify-center"><SkipIcon size={14} /></button></Tooltip>
                         </span>
                       </>
                     )}

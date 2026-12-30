@@ -1,7 +1,6 @@
 // 후원 리스트 > 뽑기 탭: 뽑기 후원 목록(미완료가 위), 여러 개 골라 완료 처리, 잔여 수량 팝오버, 뽑기 검색.
 // 목록은 dataStore.donations 중 뽑기, 검색은 api.searchDraws(최근 순 최대 1,000건).
-import { ChevronDown, ChevronUp, X } from 'lucide-react';
-import { DrawBoxIcon, SearchIcon } from '../../components/icons';
+import { ChevronDownIcon, ChevronUpIcon, CloseIcon, DrawBoxIcon, SearchIcon } from '../../components/icons';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { api } from '../../state/app';
 import type { DrawSearchQuery } from '../../api/backend';
@@ -51,7 +50,7 @@ export function DrawToolbar({ searching, onSearchChange, iconOnly }: { searching
       </Popover>
       <Tooltip label={searching ? t('닫기') : t('검색')} side="bottom">
         <button aria-label={searching ? '검색 닫기' : '뽑기 검색'} onClick={() => onSearchChange(!searching)} className={`${head} ${searching ? 'soft-key soft-key-on' : 'soft-key'}`}>
-          {searching ? <X size={14} /> : <SearchIcon size={15} />}
+          {searching ? <CloseIcon size={14} /> : <SearchIcon size={15} />}
         </button>
       </Tooltip>
     </div>
@@ -124,7 +123,7 @@ function DrawRows({ list, compact, dense, selectable }: { list: Donation[]; comp
                     </div>
                     <div className="text-right shrink-0">
                       <Cash value={d.cash} className={d.completed ? '' : 'text-text'} />
-                      <div className="text-caption text-text-tertiary flex items-center gap-0.5 justify-end">{relativeTime(d.createdAt, now)}{open === d.id ? <ChevronUp size={11} /> : <ChevronDown size={11} />}</div>
+                      <div className="text-caption text-text-tertiary flex items-center gap-0.5 justify-end">{relativeTime(d.createdAt, now)}{open === d.id ? <ChevronUpIcon size={11} /> : <ChevronDownIcon size={11} />}</div>
                     </div>
                   </div>
                   <div className={`mt-1 ${d.completed ? '' : 'text-text-body'} ${open === d.id ? '' : 'truncate'}`} translate="no">{d.title} / <b className="font-semibold">{d.item}</b></div>
@@ -152,7 +151,7 @@ function DrawRows({ list, compact, dense, selectable }: { list: Donation[]; comp
                   </Tooltip>
                   {sel.length > 0 && (
                     <Tooltip label="완료" side="bottom">
-                      <button aria-label="완료 메뉴" onClick={() => setMenuOpen((v) => !v)} className="p-0.5 rounded-tag text-text-secondary hover:bg-surface-raised"><ChevronDown size={13} /></button>
+                      <button aria-label="완료 메뉴" onClick={() => setMenuOpen((v) => !v)} className="p-0.5 rounded-tag text-text-secondary hover:bg-surface-raised"><ChevronDownIcon size={13} /></button>
                     </Tooltip>
                   )}
                   {menuOpen && sel.length > 0 && (
@@ -225,7 +224,7 @@ function DrawSearch({ compact, dense }: { compact: boolean; dense: boolean }) {
         <div className="relative flex-1">
           <input ref={input} value={query.keyword} onChange={(e) => setQuery({ ...query, keyword: e.target.value })} placeholder="뽑기 검색" className={`${fieldClass} w-full pr-7`} />
           {query.keyword && (
-            <button type="button" aria-label="검색어 지우기" onClick={() => { setQuery({ ...query, keyword: '' }); input.current?.focus(); }} className="absolute right-1.5 top-1/2 -translate-y-1/2 p-0.5 text-text-tertiary hover:text-text"><X size={13} /></button>
+            <button type="button" aria-label="검색어 지우기" onClick={() => { setQuery({ ...query, keyword: '' }); input.current?.focus(); }} className="absolute right-1.5 top-1/2 -translate-y-1/2 p-0.5 text-text-tertiary hover:text-text"><CloseIcon size={13} /></button>
           )}
         </div>
         <Button type="submit" size="sm">검색</Button>
