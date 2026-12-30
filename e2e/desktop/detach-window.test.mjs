@@ -1,6 +1,6 @@
 // 위젯 독립창: 끌어도 크기가 변하지 않고, 메인 창 가장자리 14px 안에서 자석처럼 붙는지 (2.17.0 → 2.17.1 회귀 시험).
 // 실제 마우스 대신 분리 창의 끌기 API(dragStart/dragMove/dragEnd, 화면 좌표)로 움직인다.
-import { ok, note, launchApp, exportLog } from '../lib.mjs';
+import { ok, note, launchApp, exportLog, out } from '../lib.mjs';
 
 const { app, w } = await launchApp({ profile: 'profile-detach' });
 const mainB = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((x) => x.isVisible()).getBounds());
@@ -15,6 +15,8 @@ const mainBounds = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAl
 const b0 = await boundsOf();
 note(`분리 창 ${JSON.stringify(b0)}, 메인 창 ${JSON.stringify(mainB)}`);
 ok(b0.width === 400 && b0.height === 300, '분리 창이 요청한 크기로 열림');
+ok((await dw.locator('section > header .icon-tile svg').count()) === 1, '제목 앞에 위젯 아이콘이 보임 (2.17.13)');
+await dw.screenshot({ path: out('detached.png') });
 
 // 끌기: 창 안 (50, 20) 지점을 잡고 여러 번 움직인다
 const grab = { x: b0.x + 50, y: b0.y + 20 };

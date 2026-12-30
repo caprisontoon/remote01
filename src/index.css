@@ -65,24 +65,25 @@
   color-scheme: light;
 }
 
+/* 다크: 브랜드 파랑이 살짝 감도는 어두운색. 위젯 제목줄과 선은 본문과 또렷이 구분되게 밝다 (2.17.13) */
 .dark {
-  --canvas: 14 15 18; /* #0E0F12 */
-  --surface: 23 25 30; /* #17191E */
-  --surface-raised: 31 34 40; /* #1F2228 */
-  --surface-sunken: 27 30 35; /* #1B1E23 */
-  --surface-head: 35 39 46; /* #23272E */
-  --brand-tint: 31 43 62; /* #1F2B3E */
-  --brand-tint-line: 39 62 93; /* #273E5D */
+  --canvas: 13 17 24; /* #0D1118 */
+  --surface: 20 26 37; /* #141A25 */
+  --surface-raised: 29 37 50; /* #1D2532 */
+  --surface-sunken: 25 32 45; /* #19202D */
+  --surface-head: 38 50 68; /* #263244 */
+  --brand-tint: 28 48 80; /* #1C3050 */
+  --brand-tint-line: 46 82 134; /* #2E5286 */
 
-  --line: 38 42 49; /* #262A31 */
-  --line-subtle: 34 37 43; /* #22252B */
-  --line-strong: 46 51 59; /* #2E333B */
-  --line-control: 53 58 67; /* #353A43 */
+  --line: 53 66 87; /* #354257 */
+  --line-subtle: 38 49 66; /* #263142 */
+  --line-strong: 69 84 110; /* #45546E */
+  --line-control: 99 118 150; /* #637696 */
 
   --text: 242 244 247; /* #F2F4F7 */
   --text-body: 208 213 221; /* #D0D5DD */
-  --text-secondary: 163 169 180; /* #A3A9B4 */
-  --text-tertiary: 141 148 160; /* #8D94A0 */
+  --text-secondary: 169 180 198; /* #A9B4C6 */
+  --text-tertiary: 149 163 184; /* #95A3B8 */
   --text-on-brand: 255 255 255; /* #FFFFFF */
   /* [v1.2] BI 라이트 블루 */
   --link: 168 205 255; /* #A8CDFF */
@@ -101,7 +102,7 @@
   --shadow-float: 0 12px 32px rgba(0, 0, 0, 0.5);
   --scrim: rgba(0, 0, 0, 0.5);
   --shadow-knob: 0 4px 11px rgba(0, 0, 0, 0.17);
-  --slider-track: var(--line-control);
+  --slider-track: var(--line-strong);
 
   /* 방송 스튜디오 */
   --danger-text: 255 122 112; /* #FF7A70 */
@@ -277,7 +278,7 @@ textarea,
 @layer components {
   /* 켜진 버튼 바탕: 앱 아이콘 파랑(#519CFF)에서 버튼 파랑으로 */
   :root { --key-on: linear-gradient(180deg, #4f9bff 0%, #1c78f6 100%); --key-lip: rgba(255,255,255,.95); --key-edge: rgba(16,24,40,.10); --key-top: #ffffff; --key-bottom: #f1f3f7; --key-line: #d5dae2; --icon-off: #8a94a6; }
-  .dark { --key-lip: rgba(255,255,255,.07); --key-edge: rgba(0,0,0,.4); --key-top: #2a2e37; --key-bottom: #20232a; --key-line: #363b45; --icon-off: #7f8796; }
+  .dark { --key-lip: rgba(255,255,255,.07); --key-edge: rgba(0,0,0,.4); --key-top: #2a364a; --key-bottom: #202838; --key-line: #404e64; --icon-off: #8492aa; }
 
   /* 보통 버튼: 살짝 솟은 면 */
   .soft-key { border-radius: 9px; border: 1px solid var(--key-line); background: linear-gradient(180deg, var(--key-top), var(--key-bottom)); box-shadow: inset 0 1px 0 var(--key-lip), 0 1px 2px var(--key-edge); color: rgb(var(--text-secondary)); transition: color .15s, filter .15s, box-shadow .15s; }
@@ -311,6 +312,6 @@ textarea,
 
   .dock-key:not(.dock-key-on, .dock-key-paused):hover { background: rgb(var(--surface-sunken)); }
   .dock-key-on, .dock-key-on:hover { background: var(--key-on); color: #fff; box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 3px 8px rgba(28,120,246,.35); }
-  /* 모바일 위젯 목록의 아이콘 칸 (켜고 끄는 버튼이 아니라 늘 파란 바탕) */
+  /* 모바일 위젯 목록·분리 창 제목 앞의 아이콘 칸 (켜고 끄는 버튼이 아니라 늘 파란 바탕) */
   .icon-tile { display: flex; align-items: center; justify-content: center; border-radius: 11px; background: var(--key-on); color: #fff; box-shadow: inset 0 1px 0 rgba(255,255,255,.35); }
 }
