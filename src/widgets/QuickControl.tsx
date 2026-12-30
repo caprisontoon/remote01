@@ -65,7 +65,7 @@ export default function QuickControl() {
           onClick={() => api.togglePause(current.kind)}
           aria-pressed={on}
           aria-label={on ? `${t(current.pause)} 중` : t(current.pause)}
-          className={`h-full min-h-[44px] max-h-[96px] self-center min-w-0 px-2 soft-key flex items-center justify-center gap-2 text-body font-semibold ${
+          className={`h-full min-h-[44px] max-h-[96px] self-center min-w-0 px-2 soft-key soft-key-strong flex items-center justify-center gap-2 text-body font-semibold ${
             on ? 'soft-key-paused' : ''
           }`}
         >
@@ -75,7 +75,7 @@ export default function QuickControl() {
         <button
           onClick={() => api.skip(current.kind)}
           aria-label={t(current.skip)}
-          className="h-full min-h-[44px] max-h-[96px] self-center min-w-0 px-2 soft-key flex items-center justify-center gap-2 text-body font-semibold"
+          className="h-full min-h-[44px] max-h-[96px] self-center min-w-0 px-2 soft-key soft-key-strong flex items-center justify-center gap-2 text-body font-semibold"
         >
           <SkipIcon size={18} className="shrink-0" />
           <span className="truncate">{skipText}</span>
