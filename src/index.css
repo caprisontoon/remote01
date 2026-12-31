@@ -28,6 +28,8 @@
   --line-subtle: 238 240 243; /* #EEF0F3 */
   /* 라이트 조정: 보조 버튼·입력칸·꺼진 토글 테두리가 흰 바탕에서 3:1 이상이 되도록 #D0D5DD → #868FA0 */
   --line-strong: 134 143 160; /* #868FA0 */
+  --volume-fill: 176 206 250;
+  --volume-edge: 0 106 245;
   --line-control: 134 143 160; /* #868FA0 */
 
   /* [v1.2] BI 잉크 */
@@ -87,6 +89,8 @@
   --line: 53 66 87; /* #354257 */
   --line-subtle: 38 49 66; /* #263142 */
   --line-strong: 69 84 110; /* #45546E */
+  --volume-fill: 18 69 145;
+  --volume-edge: 81 156 255;
   --line-control: 99 118 150; /* #637696 */
 
   --text: 242 244 247; /* #F2F4F7 */
@@ -234,6 +238,74 @@ textarea,
 /* 차단한 후원자 · 완료한 뽑기 행: 진한 회색 바탕 + 회색 글자 (다른 행과 확실히 구분) */
 .muted-row {
   background: rgb(var(--surface-head));
+}
+
+/*
+ * 볼륨 제어 위젯의 채움 막대 (2.17.20): 줄 전체가 슬라이더다. 채운 길이는 .slider와 같이 --fill로 받는다.
+ * 창이 낮으면 줄 높이를 24px까지 줄여 더 많이 보이게 하고, 넓으면 두 칸으로 나눈다.
+ */
+.volume-widget {
+  --row-min: 24px;
+  --rows-max: 276px; /* 7줄이 이보다 커지지 않게 (한 줄 약 34px) */
+  height: 100%;
+  padding: 8px;
+  container-type: inline-size;
+}
+.volume-rows {
+  display: grid;
+  gap: 5px;
+  grid-auto-rows: minmax(var(--row-min), 1fr);
+  min-height: min(100%, var(--rows-max));
+}
+.volume-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+  padding: 0 9px;
+  overflow: hidden;
+  border-radius: 7px;
+  background: linear-gradient(to right, rgb(var(--volume-fill)) var(--fill), rgb(var(--surface-sunken)) var(--fill));
+  box-shadow: inset 0 0 0 1px rgb(var(--line));
+  font-size: 13px;
+  line-height: 18px;
+}
+.volume-row:hover { box-shadow: inset 0 0 0 1px rgb(var(--live)); }
+.volume-row:has(:focus-visible) { box-shadow: inset 0 0 0 2px rgb(var(--live)); }
+.volume-row input {
+  -webkit-appearance: none;
+  appearance: none;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+/* 손잡이 폭이 크면 누른 자리와 채움 끝이 어긋난다 */
+.volume-row input::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 2px; height: 100%; }
+.volume-row input::-moz-range-thumb { width: 2px; height: 100%; border: 0; }
+@media (pointer: coarse) {
+  .volume-widget { --row-min: 34px; } /* 손가락으로 누를 크기 */
+}
+/* 휴대폰은 폭이 340px을 넘어도 세로 자리가 넉넉해, 막대를 길게 쓰도록 한 칸으로 둔다 */
+@media (pointer: fine) {
+  @container (min-width: 340px) {
+    .volume-rows { grid-template-columns: 1fr 1fr; min-height: min(100%, calc(var(--rows-max) * 4 / 7)); }
+  }
+}
+/* 한 칸이 넓을 때만 채움 끝에 진한 선을 긋는다. 좁으면 이름·숫자와 겹친다 */
+@container ((min-width: 232px) and (max-width: 339.9px)) or (min-width: 480px) {
+  .volume-row-edge::before {
+    content: '';
+    position: absolute;
+    inset: 0 auto 0 calc(var(--fill) - 3px);
+    width: 3px;
+    background: rgb(var(--volume-edge));
+  }
 }
 
 /*
