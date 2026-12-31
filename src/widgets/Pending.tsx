@@ -99,7 +99,7 @@ function Card({ p, now, onOpen }: { p: PendingItem; now: number; onOpen: () => v
         )}
         {p.kind === 'luckybox' && <LuckyBoxPicker p={p} />}
         {p.kind === 'play' && (
-          <Button className="col-span-2" variant={p.challenging ? 'secondary' : 'primary'} onClick={() => { if (!p.challenging) api.startPlay(p.id); onOpen(); }}>
+          <Button variant={p.challenging ? 'secondary' : 'primary'} onClick={() => { if (!p.challenging) api.startPlay(p.id); onOpen(); }}>
             {p.challenging ? t('도전 중') : t('도전')}
           </Button>
         )}
@@ -118,7 +118,7 @@ function Card({ p, now, onOpen }: { p: PendingItem; now: number; onOpen: () => v
 function LuckyBoxPicker({ p }: { p: Extract<PendingItem, { kind: 'luckybox' }> }) {
   const [box, setBox] = useState<number | null>(null);
   return (
-    <div className="col-span-2 space-y-1.5">
+    <div className="w-full space-y-1.5">
       <div className="grid grid-cols-6 gap-1">
         {Array.from({ length: p.boxes }, (_, i) => i + 1).map((n) => (
           <button key={n} aria-pressed={box === n} onClick={() => setBox(n)} className={`h-[30px] text-caption font-semibold font-num ${box === n ? 'solid-key' : 'soft-key soft-key-strong'}`}>

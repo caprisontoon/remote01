@@ -67,14 +67,15 @@ function VoteSetup() {
 
         <div>
           <span className="font-semibold text-text">투표 시간</span>
+          {/* 시·분·초를 한 줄에 똑같이 나누고, 한 칸이 5.25rem보다 좁아질 때만 다음 줄로 넘긴다 */}
           <div className="mt-1 flex flex-wrap items-center gap-1">
             {(['hours', 'minutes', 'seconds'] as const).map((k, i) => (
-              <span key={k} className="flex items-center gap-1">
+              <span key={k} className="flex flex-1 min-w-[5.25rem] items-center gap-1">
                 <input
                   ref={i === 0 ? (el) => { refs.current.time = el; } : undefined}
                   aria-label={['시간', '분', '초'][i]}
                   inputMode="numeric"
-                  className={`${field} w-14 text-center`}
+                  className={`${field} min-w-0 text-center`}
                   placeholder="00"
                   value={form[k]}
                   onChange={(e) => set({ [k]: digits(e.target.value).slice(0, i === 0 ? 3 : 2) })}
