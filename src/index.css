@@ -240,6 +240,46 @@ textarea,
   background: rgb(var(--surface-head));
 }
 
+/* 후원 필터 창 (2.17.22): 묶음 제목 줄 + 항목. 플랫폼 셋은 나란히, 좁은 화면(휴대폰·작은 창)에서는 위아래로 */
+.filter-group-title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 32px;
+  padding: 0 9px;
+  border-radius: 8px;
+  background: rgb(var(--surface-head));
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.filter-groups { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 6px; padding: 12px; overflow: auto; }
+.filter-group { min-width: 0; }
+.filter-group-2 { grid-column: span 2; }
+.filter-group-4 { grid-column: span 4; }
+.filter-list { display: grid; padding-top: 4px; }
+.filter-group-2 .filter-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.filter-group-4 .filter-list { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.filter-item {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  min-height: 30px;
+  padding: 3px 4px 3px 9px;
+  border-radius: 8px;
+  font-size: 13px;
+  line-height: 18px;
+  cursor: pointer;
+}
+.filter-item:hover { background: rgb(var(--surface-sunken)); }
+.filter-item-wide { grid-column: span 2; }
+@media (max-width: 515px) {
+  .filter-groups { grid-template-columns: minmax(0, 1fr); }
+  .filter-group-2, .filter-group-4, .filter-item-wide { grid-column: auto; }
+  .filter-group .filter-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
 /*
  * 볼륨 제어 위젯의 채움 막대 (2.17.20): 줄 전체가 슬라이더다. 채운 길이는 .slider와 같이 --fill로 받는다.
  * 창이 낮으면 줄 높이를 24px까지 줄여 더 많이 보이게 하고, 넓으면 두 칸으로 나눈다.

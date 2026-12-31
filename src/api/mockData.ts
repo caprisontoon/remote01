@@ -57,6 +57,8 @@ export function makeDonation(kind: DonationKind, createdAt: number): Donation {
     case 'text':
     case 'mini':
       return { ...base, text: pick(TEXTS) };
+    case 'crew':
+      return { ...base, text: `[치즈냥] ${pick(TEXTS)}` };
     case 'signature':
       return { ...base, title: '시그니처 #3 하트뿅뿅', text: pick(TEXTS) };
     case 'voice':
@@ -104,13 +106,13 @@ export function makeDonation(kind: DonationKind, createdAt: number): Donation {
 
 /** 시뮬레이터가 새로 들어오는 후원 종류를 고를 때 쓰는 가중치. */
 export const INCOMING_KINDS: DonationKind[] = [
-  'text', 'text', 'text', 'mini', 'video', 'voice', 'roulette', 'wishlist', 'gift', 'signature', 'game', 'draw', 'draw',
+  'text', 'text', 'text', 'mini', 'video', 'voice', 'roulette', 'wishlist', 'gift', 'signature', 'game', 'draw', 'draw', 'crew',
   'quest', 'luckybox', 'play', 'drawing', 'vote', 'ytSuperchat', 'chzzkCheese', 'twitchBits', 'twitchRaid', 'ytMembership',
 ];
 
 export function initialDonations(now: number): Donation[] {
   const offsets = [5e3, 40e3, 3 * 60e3, 10 * 60e3, 3 * 3600e3, 19 * 3600e3, 3 * 86400e3, 29 * 86400e3, 60 * 86400e3, 330 * 86400e3, 5 * 365 * 86400e3];
-  const kinds: DonationKind[] = ['text', 'video', 'mini', 'roulette', 'wishlist', 'quest', 'drawing', 'gift', 'luckybox', 'play', 'signature', 'voice', 'chzzkSubscribe', 'twitchRaid', 'ytSuperchat', 'creatorTts'];
+  const kinds: DonationKind[] = ['text', 'video', 'mini', 'roulette', 'wishlist', 'quest', 'drawing', 'gift', 'luckybox', 'play', 'signature', 'voice', 'chzzkSubscribe', 'twitchRaid', 'ytSuperchat', 'creatorTts', 'crew'];
   const list: Donation[] = [];
   kinds.forEach((k, i) => list.push(makeDonation(k, now - offsets[i % offsets.length] - i * 1000)));
   for (let i = 0; i < 12; i++) list.push(makeDonation('game', now - offsets[i % offsets.length] - i * 7000));

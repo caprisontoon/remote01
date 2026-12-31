@@ -12,7 +12,7 @@ import { Cash, Empty } from '../../components/ui';
 import { KindLabel, ResizableTh, RowButtons, ThumbPreview, useTableMinWidth } from './parts';
 
 /** 내용 칸이 후원자가 쓴 글 그대로인 후원 (번역하지 않는다) */
-const userText = (d: Donation) => d.kind === 'text' || d.kind === 'mini';
+const userText = (d: Donation) => d.kind === 'text' || d.kind === 'mini' || d.kind === 'crew';
 
 /** 내용 칸에 마우스를 올렸을 때 띄우는 미리보기 (전체 글 또는 썸네일). x·y는 위젯 안 위치 */
 type Hover = { d: Donation; x: number; y: number; mode: 'text' | 'thumb' } | null;

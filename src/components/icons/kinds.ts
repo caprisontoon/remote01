@@ -59,6 +59,7 @@ export const KIND_ICON: Record<DonationKind, RemoteIcon> = {
   luckybox: LuckyBox,
   play: Quiz,
   draw: DrawBoxIcon,
+  crew: CrewIcon,
   creatorTts: MegaphoneIcon,
   ytSubscribe: Star,
   ytSuperchat: Coin,

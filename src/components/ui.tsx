@@ -116,6 +116,9 @@ export function Tooltip({ label, children, side = 'top' }: { label: string; chil
   );
 }
 
+/** 팝오버와 화면 가장자리 사이 */
+const EDGE_GAP = 8;
+
 /**
  * 버튼 아래에 뜨는 팝오버. 문서 맨 위(body)에 그려서 위젯 틀에 잘리지 않고, Dock보다 위에 온다.
  * 바깥을 누르면 닫힌다 (anchor를 누른 경우는 anchor의 onClick이 처리).
@@ -130,7 +133,7 @@ export function Popover({ anchor, open, onClose, align = 'left', side = 'bottom'
       // 좁은 창에서도 화면 밖으로 나가지 않게 가장자리 8px 안쪽으로 제한한다
       // side='top': 아래 공간이 없는 곳(화면 아래쪽 줄)에서는 위로 연다
       const v = side === 'top' ? { bottom: window.innerHeight - r.top + 6 } : { top: r.bottom + 6 };
-      setPos(align === 'left' ? { ...v, left: Math.max(8, r.left) } : { ...v, right: Math.max(8, window.innerWidth - r.right) });
+      setPos(align === 'left' ? { ...v, left: Math.max(EDGE_GAP, r.left) } : { ...v, right: Math.max(EDGE_GAP, window.innerWidth - r.right) });
     };
     place();
     window.addEventListener('resize', place);
@@ -140,6 +143,12 @@ export function Popover({ anchor, open, onClose, align = 'left', side = 'bottom'
       window.removeEventListener('scroll', place, true);
     };
   }, [open, anchor, align, side]);
+  // 오른쪽에 맞춘 넓은 창이 좁은 화면에서 왼쪽 밖으로 나가면 그만큼 오른쪽으로 옮긴다 (2.17.22 후원 필터)
+  useLayoutEffect(() => {
+    if (!panel.current || pos?.right === undefined) return;
+    const fit = Math.max(EDGE_GAP, Math.min(pos.right, window.innerWidth - panel.current.offsetWidth - EDGE_GAP));
+    if (fit !== pos.right) setPos({ ...pos, right: fit });
+  }, [pos]);
   useEffect(() => {
     if (!open) return;
     const h = (e: PointerEvent) => {

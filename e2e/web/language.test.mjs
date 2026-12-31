@@ -29,7 +29,9 @@ ok(!(await has('Donations')) && (await has('설정')), '한국어로 되돌리�
 await p.selectOption('#lang', 'en');
 await p.keyboard.press('Escape');
 await p.waitForTimeout(8000);
-const text = await bodyText(p);
+// 목업 후원 메시지에도 "방금"이 들어 있을 수 있으므로, 번역하지 않는 글(translate="no")은 빼고 본다 (2.17.22)
+const text = await p.evaluate(() => { const parts = []; const tw = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); for (let n = tw.nextNode(); n; n = tw.nextNode()) if (!n.parentElement.closest('[translate=no]')) parts.push(n.nodeValue); return parts.join('\n'); });
+ok(text.includes('Just now'), '시간 표시가 영어로 보임');
 const leftover = text.match(/방금|\d+\s*(초|분|시간) 전/g) ?? [];
 ok(leftover.length === 0, `영어로 두고 8초 뒤에도 시간 표시가 번역된 상태 ${leftover.length ? JSON.stringify(leftover) : ''}`);
 // 목업 후원 메시지처럼 사용자가 쓴 글은 번역하지 않는 게 맞다 (참고로만 출력)

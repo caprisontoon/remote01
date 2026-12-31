@@ -1129,6 +1129,15 @@ const dict: Record<string, string> = {
   "크리에이터 페이지 리모컨 창의 주소 복사": "Copy the URL of the remote window on the creator page",
   "테스트 후원": "Test donation",
   "투네이션 직원용 · 개발 서버 연결": "For Toonation staff · Dev server connection",
-  "회사 네트워크 또는 VPN": "Office network or VPN"
+  "회사 네트워크 또는 VPN": "Office network or VPN",
+  "3개월": "3 months",
+  "구독선물": "Gift sub",
+  "구독선물 개수": "Gift sub count",
+  "비트": "Bits",
+  "오늘": "Today",
+  "초기화": "Reset",
+  "최근 7일": "7 days",
+  "치즈": "Cheese",
+  "한 달": "1 month"
 };
 export default dict;

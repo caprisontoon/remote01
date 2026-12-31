@@ -77,7 +77,7 @@
   - `result.content[]`: `{adjustType(CUSTOM_ADJUST = 수동), memberName, score, contribution, multiplyDescription, createdDateTime}`
   - 엑셀은 주소 끝에 `/excel`
 - **웹소켓:** `eventType === "CREW_CONF"` → `payload.isDonation`. 점수는 실시간으로 오지 않는다(방송 정보를 다시 받아야 한다).
-- **크루 후원 알림:** `code_ex 1600`, `content.crew = {memberName, crew_donation_type(TEXT|SIGNATURE|UP), seasonName, broadcastName}`. UP은 목록에 넣지 않는다.
+- **크루 후원 알림:** `code_ex 1600`, `content.crew = {memberName, crew_donation_type(TEXT|SIGNATURE|UP), seasonName, broadcastName}`. UP은 목록에 넣지 않는다. 리스트에서는 "크루" 종류로 표시한다 (2.17.22, 그전에는 텍스트로 표시).
 
 ## 뽑기 (룰렛 v2) — 서버 주소
 - **목록:** `GET /streamer/fetch/roulette_v2/list/{hash}`. 최상위 키로 온다.

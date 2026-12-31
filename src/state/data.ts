@@ -93,6 +93,7 @@ export const DEFAULT_SETTINGS: Settings = {
   shortcuts: [],
   dockPinned: true,
   filters: FILTER_KINDS,
+  filtersVersion: 0, // 저장된 값이 없던 예전 설정과 구분하려고 0에서 시작하고, 불러온 뒤 app.ts가 올린다
   sort: 'recent',
   columnWidths: {},
   liveAlertbox: '',
