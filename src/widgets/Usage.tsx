@@ -24,6 +24,13 @@ const ITEMS: { key: UsageKey; label: string }[] = [
   { key: 'crew', label: '크루' },
 ];
 
+/** 후원 종류 카드의 보통 최소 폭. 칸이 넓을 때 세 줄, 네 줄로 늘어나는 기준 */
+const CARD_MIN = '6rem';
+/** 두 줄일 때 카드가 줄어들 수 있는 최소 폭. 가장 긴 이름(위시리스트)이 잘리지 않는 폭이고, 이보다 좁아져야 한 줄이 된다 (2.17.16) */
+const CARD_MIN_TWO_COLUMNS = '4.5rem';
+/** 가운데 값은 '두 줄로 나눈 카드 폭' (0.5rem = 카드 사이 간격 gap-2). 보통 최소 폭으로 두 줄이 안 되면 이 폭까지 카드를 줄여 두 줄을 지킨다 */
+const ITEM_COLUMNS = `repeat(auto-fill, minmax(min(100%, max(${CARD_MIN_TWO_COLUMNS}, min(${CARD_MIN}, (100% - 0.5rem) / 2))), 1fr))`;
+
 /**
  * 후원 사용 (p69~70). 크리에이터 페이지 설정과 연동되며, 전체 OFF면 도네이터 페이지의 모든 후원 메뉴가 비활성화된다.
  * [크루 후원] 위젯과 함께 동작한다 (규칙은 lib/crew.ts):
@@ -56,7 +63,7 @@ export default function Usage() {
         </div>
         <div className="shrink-0"><Toggle on={master} onChange={setMaster} label="후원 기능 사용" /></div>
       </div>
-      <div className="grid grid-cols-[repeat(auto-fill,minmax(min(6rem,100%),1fr))] gap-2">
+      <div className="grid gap-2" style={{ gridTemplateColumns: ITEM_COLUMNS }}>
         {ITEMS.map((i) => {
           const crewLive = i.key === 'crew' && live;
           return (
