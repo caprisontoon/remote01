@@ -11,6 +11,7 @@ import { dataSource } from '../lib/dataSource';
 import { desktop } from '../platform';
 import type { Preset, Settings, Tiles } from '../types';
 import { DEFAULT_SETTINGS, type RemoteData } from './data';
+import { FILTERS_VERSION, migrateFilters } from '../lib/donation';
 import { createStore } from './store';
 import { normalize } from '../layout/grid';
 
@@ -52,7 +53,12 @@ function save(key: string, value: unknown) {
 }
 
 export const dataStore = createStore<RemoteData>(initialData());
-export const settingsStore = createStore<Settings>(load(SETTINGS_KEY, DEFAULT_SETTINGS));
+const savedSettings = load(SETTINGS_KEY, DEFAULT_SETTINGS);
+export const settingsStore = createStore<Settings>({
+  ...savedSettings,
+  filters: migrateFilters(savedSettings.filters, savedSettings.filtersVersion),
+  filtersVersion: FILTERS_VERSION,
+});
 
 /** 초기 노출 위젯: 후원 리스트, 퀵 제어 (p20) */
 export const DEFAULT_TILES: Tiles = {

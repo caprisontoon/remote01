@@ -17,6 +17,7 @@ import {
   parseLoginSession,
   remotePacketToState,
   replayTypeOf,
+  crewText,
   socketToDonation,
   socketUrl,
   tickToMs,
@@ -52,7 +53,7 @@ describe('값 변환', () => {
 
 describe('후원 종류', () => {
   it('code_ex 우선, 없으면 알림 code', () => {
-    expect(kindOf(1600)).toBe('text');
+    expect(kindOf(1600)).toBe('crew');
     expect(kindOf(701)).toBe('draw');
     expect(kindOf(1301)).toBe('play');
     expect(kindOf(undefined, 109)).toBe('ytSuperchat');
@@ -292,5 +293,17 @@ describe('같은 알림인지 (sameAlert): code_ex가 0인 플랫폼 알림은 c
     expect(sameAlert({ id: 'b', nickname: 'twitchuser', cash: 0, server: { code: 107 } }, p)).toBe(true);
     const ds = [{ id: 'f', nickname: 'twitchuser', cash: 0, server: { code: 103 } }, { id: 'b', nickname: 'twitchuser', cash: 0, server: { code: 107 } }];
     expect(matchFromQueue(['f', 'b'], ds, p)).toEqual({ id: 'b', queue: [] });
+  });
+});
+
+describe('크루 후원 (2.17.22)', () => {
+  it('텍스트가 아니라 크루로 표시하고 멤버 이름을 앞에 붙인다', () => {
+    const d = socketToDonation({ code: 101, code_ex: 1600, time: TICK(1000), content: { name: '닉', account: 'a', amount: 5000, message: '화이팅', crew: { memberName: '멤버', crew_donation_type: 'TEXT' } } });
+    expect(d).toMatchObject({ kind: 'crew', text: '[멤버] 화이팅' });
+  });
+  it('메시지에 이미 멤버 이름이 있으면 두 번 붙이지 않는다', () => {
+    expect(crewText({ memberName: '멤버' }, '[멤버] 화이팅')).toBe('[멤버] 화이팅');
+    expect(crewText({ memberName: '멤버' }, '')).toBe('[멤버]');
+    expect(crewText(undefined, '화이팅')).toBe('화이팅');
   });
 });

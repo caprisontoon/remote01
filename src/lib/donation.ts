@@ -18,6 +18,7 @@ export const KIND_LABEL: Record<DonationKind, string> = {
   luckybox: '럭키박스',
   play: '플레이',
   draw: '뽑기',
+  crew: '크루',
   creatorTts: '크리에이터TTS 구독',
   ytSubscribe: '유튜브 구독',
   ytSuperchat: '유튜브 슈퍼쳇',
@@ -37,13 +38,25 @@ export const FILTER_GROUPS: { title: string; columns: 1 | 2 | 4; kinds: Donation
   {
     title: '투네이션 후원',
     columns: 4,
-    kinds: ['text', 'signature', 'mini', 'voice', 'video', 'roulette', 'wishlist', 'vote', 'quest', 'drawing', 'gift', 'luckybox', 'play', 'creatorTts'],
+    kinds: ['text', 'signature', 'mini', 'voice', 'video', 'roulette', 'wishlist', 'vote', 'quest', 'drawing', 'gift', 'luckybox', 'play', 'crew', 'creatorTts'],
   },
   { title: '유튜브', columns: 1, kinds: ['ytSubscribe', 'ytSuperchat', 'ytMembership'] },
   { title: '치지직', columns: 1, kinds: ['chzzkSubscribe', 'chzzkCheese'] },
   { title: '트위치', columns: 2, kinds: ['twitchSubscribe', 'twitchFollow', 'twitchBits', 'twitchGiftSub', 'twitchGiftSubCount', 'twitchRaid'] },
 ];
 export const FILTER_KINDS: DonationKind[] = FILTER_GROUPS.flatMap((group) => group.kinds);
+/** 지금 필터 저장 형식의 번호. 후원 종류를 새로 나누면 올리고 migrateFilters에 옮기는 규칙을 더한다 */
+export const FILTERS_VERSION = 1;
+
+/**
+ * 예전에 저장한 필터를 지금 종류에 맞춘다. 필터는 켜 둔 종류의 목록이라, 새 종류를 그냥 두면 업데이트 뒤 목록에서 사라진다.
+ * 1: 크루 후원은 텍스트로 표시하던 것이라(2.17.22 전) 텍스트를 켜 두었으면 크루도 켠다.
+ */
+export function migrateFilters(filters: DonationKind[], version: number): DonationKind[] {
+  if (version < 1 && filters.includes('text') && !filters.includes('crew')) return [...filters, 'crew'];
+  return filters;
+}
+
 /** 묶음 제목에 플랫폼 이름이 있으므로 항목에서는 뺀 짧은 이름 (없는 종류는 KIND_LABEL 그대로) */
 export const FILTER_SHORT_LABEL: Partial<Record<DonationKind, string>> = {
   ytSubscribe: '구독',
@@ -121,6 +134,7 @@ export function contentText(d: Donation): string {
   const withText = (head: string) => (d.text ? `${head} - ${d.text}` : head);
   switch (d.kind) {
     case 'text':
+    case 'crew':
     case 'mini':
       return d.text ?? '';
     case 'game':

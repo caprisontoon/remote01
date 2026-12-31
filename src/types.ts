@@ -63,6 +63,7 @@ export type DonationKind =
   | 'luckybox'
   | 'play'
   | 'draw'
+  | 'crew'
   | 'creatorTts'
   | 'ytSubscribe'
   | 'ytSuperchat'
@@ -354,6 +355,8 @@ export interface Settings {
   shortcuts: Shortcut[];
   dockPinned: boolean;
   filters: DonationKind[];
+  /** 저장된 필터를 어디까지 옮겼는지 (lib/donation.ts migrateFilters) */
+  filtersVersion: number;
   sort: SortOrder;
   columnWidths: Record<string, number>;
   /** 투네이션 알림창 URL 또는 키 (실시간 후원 수신용, 이 기기에만 저장) */

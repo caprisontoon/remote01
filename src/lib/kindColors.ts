@@ -3,7 +3,7 @@
 // 화면에서는 kindColor(kind)로 var(...)만 참조한다 → 다크/라이트 전환은 다른 토큰과 똑같이 변수 값만 바뀐다.
 import type { DonationKind } from '../types';
 
-type KindGroup = 'text' | 'voice' | 'video' | 'chzzk' | 'mini' | 'twitch' | 'roulette' | 'youtube' | 'wish' | 'luckybox' | 'etc';
+type KindGroup = 'text' | 'voice' | 'video' | 'chzzk' | 'mini' | 'twitch' | 'roulette' | 'youtube' | 'wish' | 'luckybox' | 'crew' | 'etc';
 
 /** dark·light = 글자와 테두리 색(다크는 아이콘도 같은 색), icon = 라이트의 아이콘 색 (글자보다 넓은 면이라 조금 밝다, 2.17.19) */
 const KIND_COLORS: Record<KindGroup, { dark: string; light: string; icon: string }> = {
@@ -18,12 +18,14 @@ const KIND_COLORS: Record<KindGroup, { dark: string; light: string; icon: string
   youtube: { dark: '#F04438', light: '#B42318', icon: '#E5322A' },
   wish: { dark: '#D6A77A', light: '#93622F', icon: '#A06A33' }, // 위시리스트·기프트
   luckybox: { dark: '#4CC3FF', light: '#0079B8', icon: '#0E7FAE' },
+  crew: { dark: '#8FA8FF', light: '#3B5BDB', icon: '#4263EB' }, // 텍스트(하늘)·트위치(보라)와 구분되는 남색 (2.17.22)
   etc: { dark: '#A3A9B4', light: '#667085', icon: '#667085' }, // 이미지·그림·기타
 };
 
 const GROUP: Record<DonationKind, KindGroup> = {
   text: 'text',
   creatorTts: 'text',
+  crew: 'crew',
   voice: 'voice',
   video: 'video',
   mini: 'mini',

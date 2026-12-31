@@ -103,13 +103,12 @@ export class Realtime implements ServerFeature {
     const { ctx, to } = this;
     const d0 = socketToDonation(m);
     if (!d0) return;
-    // 크루 후원: [멤버] 메시지, UP 유형은 리스트에 넣지 않는다. 점수는 웹소켓으로 오지 않아 방송 정보를 다시 받는다
+    // 크루 후원: UP 유형은 리스트에 넣지 않는다. 점수는 웹소켓으로 오지 않아 방송 정보를 다시 받는다
     if (Number(m.code_ex) === 1600) {
       const crew = (content?.crew ?? {}) as Record<string, unknown>;
       // 크루 후원이 오면 점수가 바뀌었고, 다른 곳에서 시작한 방송일 수도 있다
       void to.crew.sync();
       if (crew.crew_donation_type === 'UP') return;
-      if (crew.memberName) d0.text = `[${String(crew.memberName)}] ${d0.text ?? ''}`.trim();
     }
     // 수락 대기 영상: 리스트가 아니라 대기 중인 후원으로
     if (m.intercept === 1 && d0.kind === 'video') return to.pending.addVideo(d0, m);

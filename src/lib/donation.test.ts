@@ -1,6 +1,6 @@
 // 후원 표시 규칙(lib/donation.ts) 테스트
 import { describe, expect, it } from 'vitest';
-import { contentText, FILTER_KINDS, KIND_LABEL, relativeTime, rowActions, sortDraws, tabOf } from './donation';
+import { contentText, FILTER_KINDS, KIND_LABEL, migrateFilters, relativeTime, rowActions, sortDraws, tabOf } from './donation';
 import type { Donation } from '../types';
 
 const base: Donation = { id: '1', kind: 'text', donorId: 'd', nickname: 'n', account: 'a', cash: 1000, createdAt: 0 };
@@ -69,4 +69,10 @@ describe('FILTER_GROUPS (2.17.19)', () => {
     const expected = Object.keys(KIND_LABEL).filter((kind) => kind !== 'game' && kind !== 'draw');
     expect([...FILTER_KINDS].sort()).toEqual(expected.sort());
   });
+});
+
+describe('migrateFilters (2.17.22)', () => {
+  it('텍스트를 켜 둔 예전 필터에는 크루도 켠다', () => expect(migrateFilters(['text', 'voice'], 0)).toEqual(['text', 'voice', 'crew']));
+  it('텍스트를 꺼 두었으면 크루도 끈 채로 둔다', () => expect(migrateFilters(['voice'], 0)).toEqual(['voice']));
+  it('이미 옮긴 뒤에 끈 크루는 다시 켜지 않는다', () => expect(migrateFilters(['text'], 1)).toEqual(['text']));
 });

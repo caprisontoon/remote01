@@ -105,7 +105,7 @@ const CODE_EX_KIND: Record<number, DonationKind> = {
   100: 'text', 111: 'text', 112: 'text',
   200: 'voice', 300: 'video', 400: 'video', 500: 'mini', 600: 'gift', 601: 'gift',
   700: 'roulette', 701: 'draw', 800: 'wishlist', 900: 'vote', 1100: 'drawing', 1200: 'luckybox',
-  1301: 'play', 1302: 'play', 1303: 'play', 1400: 'signature', 1500: 'game', 1600: 'text',
+  1301: 'play', 1302: 'play', 1303: 'play', 1400: 'signature', 1500: 'game', 1600: 'crew',
   1010: 'twitchFollow', 1020: 'twitchSubscribe', 1030: 'twitchRaid', 1031: 'twitchRaid', 1032: 'twitchGiftSubCount', 1033: 'twitchGiftSub', 1040: 'twitchBits',
   1110: 'ytSubscribe', 1120: 'ytSuperchat', 1130: 'ytMembership',
   2020: 'chzzkSubscribe', 2040: 'chzzkCheese', 2100: 'creatorTts', 2200: 'quest', 2201: 'quest',
@@ -155,6 +155,13 @@ function videoExtra(replay: Record<string, unknown> | null, content?: Record<str
   return out;
 }
 
+/** 크루 후원 내용: "[멤버] 메시지". 서버 메시지에 이미 [멤버]가 붙어 오기도 해서, 그때는 다시 붙이지 않는다 (2.17.22) */
+export function crewText(crew: unknown, message: string): string {
+  const member = str((crew as { memberName?: unknown } | undefined)?.memberName);
+  if (!member || message.startsWith(`[${member}]`)) return message;
+  return `[${member}] ${message}`.trim();
+}
+
 function build(o: {
   timeRaw: string;
   time: number;
@@ -171,7 +178,8 @@ function build(o: {
   const kind = kindOf(o.codeEx, o.code);
   const acc = str(o.acc) ?? '';
   const nickname = (o.decode ? decodeText(o.name) : str(o.name)) || '익명';
-  const text = o.decode ? decodeText(o.message) : str(o.message) ?? '';
+  const message = o.decode ? decodeText(o.message) : str(o.message) ?? '';
+  const text = kind === 'crew' ? crewText(o.content?.crew ?? o.replay?.crew, message) : message;
   const d: Donation & { server: ServerRef } = {
     id: `srv-${o.timeRaw || o.time}-${acc || nickname}`,
     kind,
