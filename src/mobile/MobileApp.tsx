@@ -11,7 +11,7 @@ import type { WidgetId } from '../types';
 import { Badge, Confirm, IconButton } from '../components/ui';
 import { WidgetErrorBoundary } from '../components/ErrorBoundary';
 import { AlarmButton, WindowControls } from '../shell/TitleBar';
-import { RemoconIcon } from '../components/Brand';
+import { RemoconIcon, RemoconName } from '../components/Brand';
 import { BasicSettings, InfoSettings, ShortcutSettings, UpdateSettings } from '../shell/Settings';
 import { LiveSettings } from '../shell/LiveSettings';
 import DonationList from '../widgets/donations/DonationList';
@@ -49,7 +49,8 @@ export function MobileApp() {
       {/* 설치형을 좁힌 창: 상단 바로 창을 끌고, 압정·창 버튼을 함께 둔다 */}
       <header className={`h-12 shrink-0 flex items-center gap-2 px-3 bg-canvas border-b border-line ${desktop ? 'app-drag pr-1.5' : ''}`}>
         <button className="app-no-drag" onClick={() => openUrl('https://toon.at')} aria-label="투네이션 홈페이지 새 창"><RemoconIcon /></button>
-        <div className="app-no-drag ml-auto flex items-center gap-1.5">
+        <RemoconName />
+        <div className="app-no-drag shrink-0 flex items-center gap-1.5">
           <AlarmButton />
           <button aria-label={t('설정')} onClick={() => setPage({ kind: 'settings' })} className="w-9 h-9 soft-key flex items-center justify-center"><SettingsIcon size={19} /></button>
           <WindowControls narrow />
