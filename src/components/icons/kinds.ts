@@ -11,7 +11,11 @@ const Bubble = createIcon({
   front: [fill('M6 3.4h12A3.6 3.6 0 0 1 21.6 7v7a3.6 3.6 0 0 1-3.6 3.6h-5.4l-5 4v-4H6A3.6 3.6 0 0 1 2.4 14V7A3.6 3.6 0 0 1 6 3.4z', 1)],
   holes: [line('M7.4 8.4h9.2', 2.2), line('M7.4 12.8h5.4', 2.2)],
 });
-const Signature = createIcon({ front: [line('M3 14.4c2.2-7.6 5.4-10.8 6.6-8.4 1.3 2.8-3.4 9.6-1 9.8 2.6.2 3-5.4 5-5.2 1.8.2-.4 4.6 1.8 4.8 1.6.1 2.6-1.4 5-2.4', 2.8)], back: [line('M4 20.6h16', 2.6)] });
+/** 시그니처: 크리에이터가 등록한 곡에 맞춰 춤을 추는 후원이라 춤추는 사람 + 음표 (서명이 아니다, 2.17.21) */
+const Dance = createIcon({
+  front: [circle(8.6, 4.6, 2.9), line('M2 7.6l4.8 3.2 6-1', 2.8), line('M7.8 10.8l.6 4.4', 4.2), line('M8 15.4L4 21.4', 3), line('M8.8 15.4l4.6 1.8-1 4.4', 3)],
+  back: [line('M20.2 10.6V3l2.2 1.7', 2.3), circle(18.7, 10.9, 2.6)],
+});
 const Bolt = createIcon({ front: [fill('M13.4 3L5.2 13.4h5.4L9.6 21 18.8 10.4h-5.6z', 2.4)] });
 const Mic = createIcon({ front: [box(7.6, 2, 8.8, 13, 4.4)], back: [line('M4.2 11.4a7.8 7.8 0 0 0 15.6 0', 2.8), line('M12 19.4v2', 2.8)] });
 const Film = createIcon({ front: [box(1.8, 4, 20.4, 16, 4.6)], holes: [fill('M10 8.8l5.4 3.2-5.4 3.2z', 1.8)] });
@@ -42,7 +46,7 @@ const Gem = createIcon({ front: [fill('M12 2.8l7.2 9.4L12 21.2l-7.2-9z', 2.2)], 
 export const KIND_ICON: Record<DonationKind, RemoteIcon> = {
   text: Bubble,
   game: Gamepad,
-  signature: Signature,
+  signature: Dance,
   mini: Bolt,
   voice: Mic,
   video: Film,
