@@ -32,17 +32,32 @@ export const KIND_LABEL: Record<DonationKind, string> = {
   twitchRaid: '트위치 레이드',
 };
 
-/** 필터 창에서 묶어 보여 줄 후원 종류. 제목 앞 체크박스로 묶음째 켜고 끈다 (2.17.19, 그전에는 왼쪽·오른쪽 두 줄) */
-export const FILTER_GROUPS: { title: string; kinds: DonationKind[] }[] = [
+/** 필터 창에서 묶어 보여 줄 후원 종류. 제목 앞 체크박스로 묶음째 켜고 끈다 (2.17.19). columns = 필터 창의 네 칸 중 차지하는 칸 수 */
+export const FILTER_GROUPS: { title: string; columns: 1 | 2 | 4; kinds: DonationKind[] }[] = [
   {
     title: '투네이션 후원',
+    columns: 4,
     kinds: ['text', 'signature', 'mini', 'voice', 'video', 'roulette', 'wishlist', 'vote', 'quest', 'drawing', 'gift', 'luckybox', 'play', 'creatorTts'],
   },
-  { title: '유튜브', kinds: ['ytSubscribe', 'ytSuperchat', 'ytMembership'] },
-  { title: '치지직', kinds: ['chzzkSubscribe', 'chzzkCheese'] },
-  { title: '트위치', kinds: ['twitchSubscribe', 'twitchFollow', 'twitchBits', 'twitchGiftSub', 'twitchGiftSubCount', 'twitchRaid'] },
+  { title: '유튜브', columns: 1, kinds: ['ytSubscribe', 'ytSuperchat', 'ytMembership'] },
+  { title: '치지직', columns: 1, kinds: ['chzzkSubscribe', 'chzzkCheese'] },
+  { title: '트위치', columns: 2, kinds: ['twitchSubscribe', 'twitchFollow', 'twitchBits', 'twitchGiftSub', 'twitchGiftSubCount', 'twitchRaid'] },
 ];
 export const FILTER_KINDS: DonationKind[] = FILTER_GROUPS.flatMap((group) => group.kinds);
+/** 묶음 제목에 플랫폼 이름이 있으므로 항목에서는 뺀 짧은 이름 (없는 종류는 KIND_LABEL 그대로) */
+export const FILTER_SHORT_LABEL: Partial<Record<DonationKind, string>> = {
+  ytSubscribe: '구독',
+  ytSuperchat: '슈퍼쳇',
+  ytMembership: '멤버십',
+  chzzkSubscribe: '구독',
+  chzzkCheese: '치즈',
+  twitchSubscribe: '구독',
+  twitchFollow: '팔로우',
+  twitchBits: '비트',
+  twitchGiftSub: '구독선물',
+  twitchGiftSubCount: '구독선물 개수',
+  twitchRaid: '레이드',
+};
 
 /** '게임'과 '뽑기'는 별도 탭, 나머지는 통합 알림 탭 (p41 ①). */
 export function tabOf(kind: DonationKind): ListTab {

@@ -9,7 +9,7 @@ import { Badge } from '../../components/ui';
 import { WidgetHeader } from '../../shell/WidgetFrame';
 import { AlertList } from './AlertList';
 import { DrawTab, DrawToolbar } from './DrawTab';
-import { FilterButton, SortButton } from './parts';
+import { FilterButton, SortButton } from './FilterSort';
 
 const TABS: { id: ListTab; label: string }[] = [
   { id: 'all', label: '통합 알림' },

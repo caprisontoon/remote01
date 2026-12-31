@@ -1,17 +1,17 @@
 // 후원 리스트 위젯(DonationList)의 탭들이 함께 쓰는 조각:
-// 종류 표시(KindLabel·KindTag), 행 버튼(재생·차단·벽지), 썸네일 미리보기, 필터·정렬 버튼, 넓이를 끌어 바꾸는 표 머리글(ResizableTh).
-// 행 버튼은 api(state/app.ts)를 바로 부르고, 필터·정렬·칸 넓이는 settingsStore(이 기기에 저장)에 둔다.
-import { AddToBoardIcon, BanIcon, CheckIcon, CloseIcon, DetachIcon, FilterIcon, PlayIcon, SortIcon, UndoIcon } from '../../components/icons';
-import { useCallback, useState, type ReactNode } from 'react';
+// 종류 표시(KindLabel·KindTag), 행 버튼(재생·차단·벽지), 썸네일 미리보기, 넓이를 끌어 바꾸는 표 머리글(ResizableTh).
+// 행 버튼은 api(state/app.ts)를 바로 부르고, 칸 넓이는 settingsStore(이 기기에 저장)에 둔다. 필터·정렬 버튼은 FilterSort.tsx.
+import { AddToBoardIcon, BanIcon, DetachIcon, PlayIcon, UndoIcon } from '../../components/icons';
+import type { ReactNode } from 'react';
 import { api } from '../../state/app';
-import { FILTER_GROUPS, FILTER_KINDS, KIND_LABEL, rowActions } from '../../lib/donation';
+import { KIND_LABEL, rowActions } from '../../lib/donation';
 import { useSettings } from '../../lib/hooks';
 import { useT } from '../../lib/i18n';
 import { openUrl } from '../../platform';
 import { kindColor, kindIconColor } from '../../lib/kindColors';
 import { KIND_ICON } from '../../components/icons/kinds';
-import type { Donation, DonationKind, SortOrder } from '../../types';
-import { Popover, Tooltip } from '../../components/ui';
+import type { Donation, DonationKind } from '../../types';
+import { Tooltip } from '../../components/ui';
 
 /** 후원 종류: 종류 색 아이콘 + 이름 (토큰 문서 §1-5) */
 export function KindLabel({ kind, className = '' }: { kind: DonationKind; className?: string }) {
@@ -96,104 +96,6 @@ export function ThumbPreview({ d }: { d: Donation }) {
         )}
       </div>
     </div>
-  );
-}
-
-/** 헤더 오른쪽 작은 외곽선 버튼 (필터·정렬) */
-const headButton = (on: boolean) =>
-  `h-[30px] px-2.5 flex items-center gap-1.5 text-caption font-medium whitespace-nowrap transition-colors ${on ? 'soft-key soft-key-on' : 'soft-key'}`;
-
-/** 필터 모달 (p42 ①~③). 체크 즉시 적용, 닫기 또는 바깥 클릭 시 닫힘. */
-export function FilterButton({ iconOnly }: { iconOnly?: boolean }) {
-  const t = useT();
-  const [open, setOpen] = useState(false);
-  const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null);
-  const filters = useSettings((s) => s.filters);
-  const close = useCallback(() => setOpen(false), []);
-  const allOn = FILTER_KINDS.every((k) => filters.includes(k));
-  /** 묶음 전체를 켜고 끈다: 모두 켜져 있으면 끄고, 하나라도 꺼져 있으면 모두 켠다 */
-  const toggleAll = (kinds: DonationKind[]) => {
-    const others = filters.filter((k) => !kinds.includes(k));
-    api.updateSettings({ filters: kinds.every((k) => filters.includes(k)) ? others : [...others, ...kinds] });
-  };
-  const checkbox = (kinds: DonationKind[]) => {
-    const onCount = kinds.filter((k) => filters.includes(k)).length;
-    return (
-      <input
-        type="checkbox"
-        className="check"
-        checked={onCount === kinds.length}
-        ref={(input) => { if (input) input.indeterminate = onCount > 0 && onCount < kinds.length; }}
-        onChange={() => toggleAll(kinds)}
-      />
-    );
-  };
-  return (
-    <>
-      <button ref={setAnchor} aria-label={t('필터')} aria-expanded={open} onClick={() => setOpen((v) => !v)} className={headButton(!allOn)}>
-        <FilterIcon size={16} />
-        {!iconOnly && t('필터')}
-      </button>
-      <Popover anchor={anchor} open={open} onClose={close} align="right" className="w-[320px]">
-        <div className="flex items-center justify-between px-4 h-11 shrink-0 border-b border-line">
-          <label className="flex items-center gap-2 text-body font-semibold cursor-pointer">
-            {checkbox(FILTER_KINDS)}
-            {t('전체 선택')}
-          </label>
-          <button aria-label={t('닫기')} onClick={close} className="p-1 text-text-tertiary hover:text-text"><CloseIcon size={14} /></button>
-        </div>
-        <div className="overflow-auto">
-          {FILTER_GROUPS.map(({ title, kinds }) => (
-            <fieldset key={title} className="px-4 pt-2.5 pb-2 border-b border-line last:border-b-0">
-              <legend className="sr-only">{t(title)}</legend>
-              <label className="flex items-center gap-2 pb-1 text-caption font-bold text-text cursor-pointer">
-                {checkbox(kinds)}
-                {t(title)}
-              </label>
-              <div className="grid grid-cols-2 gap-x-4">
-                {kinds.map((k) => (
-                  <label key={k} className="flex items-center gap-2 py-1 text-body cursor-pointer">
-                    {checkbox([k])}
-                    {KIND_LABEL[k]}
-                  </label>
-                ))}
-              </div>
-            </fieldset>
-          ))}
-        </div>
-      </Popover>
-    </>
-  );
-}
-
-const SORTS: { id: SortOrder; label: string }[] = [
-  { id: 'recent', label: '최근순' },
-  { id: 'oldest', label: '나중순' },
-  { id: 'high', label: '높은 금액순' },
-  { id: 'low', label: '낮은 금액순' },
-];
-
-export function SortButton({ iconOnly }: { iconOnly?: boolean }) {
-  const t = useT();
-  const [open, setOpen] = useState(false);
-  const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null);
-  const sort = useSettings((s) => s.sort);
-  const close = useCallback(() => setOpen(false), []);
-  const label = t(SORTS.find((s) => s.id === sort)!.label);
-  return (
-    <>
-      <button ref={setAnchor} aria-label={t('정렬 옵션')} title={label} aria-expanded={open} onClick={() => setOpen((v) => !v)} className={headButton(false)}>
-        <SortIcon size={16} />
-        {!iconOnly && label}
-      </button>
-      <Popover anchor={anchor} open={open} onClose={close} align="right" className="w-40 py-1">
-        {SORTS.map((s) => (
-          <button key={s.id} onClick={() => { api.updateSettings({ sort: s.id }); close(); }} className="w-full flex items-center justify-between px-3 h-8 text-body hover:bg-surface-sunken">
-            {t(s.label)} {sort === s.id && <CheckIcon size={14} className="text-link" />}
-          </button>
-        ))}
-      </Popover>
-    </>
   );
 }
 

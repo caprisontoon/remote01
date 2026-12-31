@@ -6,20 +6,12 @@ import { api } from '../../state/app';
 import type { DrawSearchQuery } from '../../api/backend';
 import { relativeTime, sortDraws } from '../../lib/donation';
 import { useData, useNow } from '../../lib/hooks';
-import { ymd } from '../../lib/format';
 import { useT } from '../../lib/i18n';
 import type { Donation } from '../../types';
-import { Button, Cash, Confirm, Empty, Modal, Popover, Tooltip, fieldClass } from '../../components/ui';
+import { Button, Cash, Confirm, Empty, Popover, Tooltip, fieldClass } from '../../components/ui';
 import { DrawStock } from '../DrawStock';
+import { DrawSearchOptions, defaultQuery } from './DrawSearchOptions';
 import { ResizableTh, RowButtons, useTableMinWidth } from './parts';
-
-/** 검색 기본값: 최근 한 달, 모든 뽑기, 검색어 없음 */
-const defaultQuery = (): DrawSearchQuery => {
-  const to = new Date();
-  const from = new Date();
-  from.setMonth(from.getMonth() - 1);
-  return { boardId: 'all', from: ymd(from), to: ymd(to), field: 'all', keyword: '' };
-};
 
 /** 뽑기 탭 (p45~49, 반응형 p54~59). */
 export function DrawTab({ compact, dense, searching }: { compact: boolean; dense: boolean; searching: boolean }) {
@@ -242,7 +234,7 @@ function DrawSearch({ compact, dense }: { compact: boolean; dense: boolean }) {
         )}
       </div>
       {optionsOpen && (
-        <SearchOptions
+        <DrawSearchOptions
           boards={boards.map((b) => ({ id: b.id, name: b.name }))}
           value={query}
           onClose={() => setOptionsOpen(false)}
@@ -250,37 +242,5 @@ function DrawSearch({ compact, dense }: { compact: boolean; dense: boolean }) {
         />
       )}
     </div>
-  );
-}
-
-function SearchOptions({ boards, value, onClose, onSearch }: { boards: { id: string; name: string }[]; value: DrawSearchQuery; onClose: () => void; onSearch: (q: DrawSearchQuery) => void }) {
-  const [q, setQ] = useState(value);
-  const field = `${fieldClass} w-full`;
-  return (
-    <Modal title="뽑기 검색 옵션" onClose={onClose} footer={<Button onClick={() => onSearch(q)}>검색</Button>}>
-      <div className="p-5 grid grid-cols-[72px_1fr] gap-x-3 gap-y-3 items-center text-body">
-        <label htmlFor="opt-board" className="font-semibold text-text-secondary">뽑기 이름</label>
-        <select id="opt-board" className={`${field} select`} value={q.boardId} onChange={(e) => setQ({ ...q, boardId: e.target.value })}>
-          <option value="all">전체</option>
-          {boards.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
-        </select>
-        <span className="font-semibold text-text-secondary">기간</span>
-        <div className="flex items-center gap-1.5">
-          <input aria-label="시작일" type="date" className={field} value={q.from} max={q.to} onChange={(e) => setQ({ ...q, from: e.target.value })} />
-          <span>~</span>
-          <input aria-label="종료일" type="date" className={field} value={q.to} min={q.from} onChange={(e) => setQ({ ...q, to: e.target.value })} />
-        </div>
-        <label htmlFor="opt-field" className="font-semibold text-text-secondary">검색어</label>
-        <div className="flex gap-1.5">
-          <select id="opt-field" className={`${field} select w-28 shrink-0`} value={q.field} onChange={(e) => setQ({ ...q, field: e.target.value as DrawSearchQuery['field'] })}>
-            <option value="all">전체</option>
-            <option value="nickname">닉네임 (ID)</option>
-            <option value="cash">후원 금액</option>
-            <option value="prize">당첨 내용</option>
-          </select>
-          <input aria-label="검색어 입력" placeholder="검색어 입력" className={field} value={q.keyword} onChange={(e) => setQ({ ...q, keyword: e.target.value })} onKeyDown={(e) => e.key === 'Enter' && onSearch(q)} />
-        </div>
-      </div>
-    </Modal>
   );
 }
