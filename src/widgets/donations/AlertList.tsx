@@ -30,11 +30,11 @@ export function AlertList({ tab, compact, dense }: { tab: 'all' | 'game'; compac
   // 표 최소 폭: 칸을 넓히면 표가 넓어지고(가로 스크롤) 다른 칸은 줄어들지 않는다
   const tableMin = useTableMinWidth(
     [
-      ...(tab === 'all' ? [{ col: 'all.kind', width: dense ? 120 : 156, min: 120 }] : []),
+      ...(tab === 'all' ? [{ col: 'all.kind', width: dense ? 120 : 156 }] : []),
       { col: `${tab}.nick`, width: dense ? 150 : 200 },
       { col: `${tab}.cash`, width: dense ? 88 : 96 },
       { col: `${tab}.content`, fill: true },
-      { col: `${tab}.time`, width: 132, min: 72 },
+      { col: `${tab}.time`, width: 132, restOf: `${tab}.content` },
     ],
     0,
   );
@@ -87,13 +87,12 @@ export function AlertList({ tab, compact, dense }: { tab: 'all' | 'game'; compac
           <table className="w-full table-fixed border-collapse text-body" style={{ minWidth: tableMin }}>
             <thead className="sticky top-0 z-10 bg-surface-sunken">
               <tr>
-                {/* 종류 칸은 최소 120px — "치지직 구독", "유튜브 슈퍼챗", "트위치 레이드"가 잘리지 않게 */}
-                {/* 넓을 때는 "크리에이터TTS 구독"까지 보이는 156px, 중간 폭에서는 최소 120px */}
-                {tab === 'all' && <ResizableTh col="all.kind" width={dense ? 120 : 156} min={120}>{t('후원')}</ResizableTh>}
+                {/* 종류 칸 기본 폭: 넓을 때는 "크리에이터TTS 구독"까지 보이는 156px, 중간 폭에서는 "유튜브 슈퍼챗"까지 보이는 120px. 끌면 더 좁힐 수 있다 */}
+                {tab === 'all' && <ResizableTh col="all.kind" width={dense ? 120 : 156}>{t('후원')}</ResizableTh>}
                 <ResizableTh col={`${tab}.nick`} width={dense ? 150 : 200}>{t('닉네임(ID)')}</ResizableTh>
                 <ResizableTh col={`${tab}.cash`} width={dense ? 88 : 96} className="text-right">{tab === 'game' ? t('후원 금액(원)') : t('후원 캐시')}</ResizableTh>
                 <ResizableTh col={`${tab}.content`} fill>{t('내용')}</ResizableTh>
-                <ResizableTh col={`${tab}.time`} width={132} min={72} handle="left" className="!px-[14px] text-right">{t('일시')}</ResizableTh>
+                <ResizableTh col={`${tab}.time`} width={132} restOf={`${tab}.content`} className="!px-[14px] text-right">{t('일시')}</ResizableTh>
               </tr>
             </thead>
             <tbody>

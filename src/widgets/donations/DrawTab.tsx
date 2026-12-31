@@ -72,7 +72,7 @@ function DrawRows({ list, compact, dense, selectable }: { list: Donation[]; comp
   // 칸 기본 폭. 중간 폭(dense)에서는 줄여서, 통합 알림 탭과 같은 폭(650px)부터 가로 스크롤이 생기게 한다 (2.17.9)
   const col = dense ? { nick: 122, cash: 88, name: 90 } : { nick: 170, cash: 96, name: 120 };
   // 표 최소 폭 (체크박스 58px 포함)
-  const tableMin = useTableMinWidth([{ col: 'draw.nick', width: col.nick }, { col: 'draw.cash', width: col.cash }, { col: 'draw.name', width: col.name }, { col: 'draw.prize', fill: true }, { col: 'draw.time', width: 132, min: 72 }], selectable ? 58 : 0);
+  const tableMin = useTableMinWidth([{ col: 'draw.nick', width: col.nick }, { col: 'draw.cash', width: col.cash }, { col: 'draw.name', width: col.name }, { col: 'draw.prize', fill: true }, { col: 'draw.time', width: 132, restOf: 'draw.prize' }], selectable ? 58 : 0);
   const open_ = list.filter((d) => !d.completed);
   const allChecked = open_.length > 0 && open_.every((d) => checked.has(d.id));
   const sel = [...checked].filter((id) => open_.some((d) => d.id === id));
@@ -166,7 +166,7 @@ function DrawRows({ list, compact, dense, selectable }: { list: Donation[]; comp
             <ResizableTh col="draw.cash" width={col.cash} className="text-right">{t('후원 캐시')}</ResizableTh>
             <ResizableTh col="draw.name" width={col.name}>뽑기 이름</ResizableTh>
             <ResizableTh col="draw.prize" fill>상품</ResizableTh>
-            <ResizableTh col="draw.time" width={132} min={72} handle="left" className="!px-[14px] text-right">{t('일시')}</ResizableTh>
+            <ResizableTh col="draw.time" width={132} restOf="draw.prize" className="!px-[14px] text-right">{t('일시')}</ResizableTh>
           </tr>
         </thead>
         <tbody>

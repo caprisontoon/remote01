@@ -1,4 +1,4 @@
-// 후원 리스트 표의 칸 넓이 조절: 끈 칸만 넓어지고 다른 칸은 그대로, 내용 칸 최소 폭, 다시 열어도 유지
+// 후원 리스트 표의 칸 넓이 조절: 선 왼쪽 칸만 바뀌고 다른 칸은 그대로, 48px까지 좁히기, 기본 폭으로 되돌리기, 다시 열어도 유지
 import { ok, note, launchBrowser, openWeb, layoutOf, VIEWPORT, out } from '../lib.mjs';
 
 const browser = await launchBrowser();
@@ -39,18 +39,28 @@ await p.waitForTimeout(300);
 const w2 = await widths();
 ok(w2[0] === w1[0] && w2[1] === w1[1], '후원 캐시를 줄여도 앞 칸은 그대로');
 
-// 일시 칸: 앞 선을 왼쪽으로 60px → 일시가 넓어지고 앞 칸은 그대로
-const h4 = await handle(4);
-ok(!!h4, '일시 칸 앞 선을 잡을 수 있음');
-if (h4) {
-  await p.mouse.move(h4.x + h4.width / 2, h4.y + 5);
+// 모든 선은 왼쪽 칸을 조절하고(내용·일시 사이 선 포함), 어느 칸이든 48px까지 좁힐 수 있다 (2.17.17)
+const drag = async (i, dx) => {
+  const b = await handle(i);
+  await p.mouse.move(b.x + b.width / 2, b.y + 5);
   await p.mouse.down();
-  await p.mouse.move(h4.x - 60 + h4.width / 2, h4.y + 5, { steps: 6 });
+  await p.mouse.move(b.x + b.width / 2 + dx, b.y + 5, { steps: 6 });
   await p.mouse.up();
   await p.waitForTimeout(300);
-  const wt = await widths();
-  ok(Math.abs(wt[4] - w2[4] - 60) <= 3 && wt[0] === w2[0] && wt[1] === w2[1] && wt[2] === w2[2], '일시 칸이 60px 넓어지고 앞 칸은 그대로');
+};
+ok((await p.locator('thead th').nth(4).locator('[role=separator]').count()) === 0, '맨 끝 일시 칸에는 손잡이가 없음');
+await drag(3, 50);
+const w50 = await widths();
+ok(Math.abs(w50[3] - w2[3] - 50) <= 2 && [0, 1, 2].every((i) => w50[i] === w2[i]), '내용·일시 사이 선을 끌면 내용 칸이 그만큼 넓어지고 앞 칸은 그대로');
+for (const [i, name] of [[0, '후원'], [2, '후원 캐시'], [3, '내용']]) {
+  await drag(i, -600);
+  ok((await widths())[i] === 48, `${name} 칸을 48px까지 좁힐 수 있음`);
 }
+await p.screenshot({ path: out('columns-narrow.png'), clip: { x: 0, y: 50, width: 720, height: 160 } });
+const before = await handle(3);
+await p.mouse.dblclick(before.x + before.width / 2, before.y + 5);
+await p.waitForTimeout(300);
+ok((await widths())[3] >= 160, '선을 두 번 누르면 내용 칸이 기본으로 돌아감');
 
 await p.reload();
 await p.waitForTimeout(1500);

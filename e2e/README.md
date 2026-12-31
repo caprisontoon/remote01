@@ -60,8 +60,8 @@ node e2e/run.mjs notice popups    # 경로에 해당 글자가 들어간 테스�
 | `vote-status` | Dock의 투표 진행·정지·예약 색, 좁은 칸·큰 글자에서 투표 버튼 글자가 넘치지 않음 |
 | `dock-contrast` | 위젯 위에 겹친 Dock의 바탕·테두리가 위젯 바탕과 구분됨 (라이트·다크) |
 | `dock-on-off` | Dock 아이콘: 켜진 위젯은 바탕이 채워지고, 꺼지면 비워짐 |
-| `column-resize` | 후원 리스트 칸 넓이 조절 (끈 칸만 변함, 내용 칸 최소 폭, 다시 열어도 유지) |
-| `time-column-drag` | 마지막 칸(일시) 경계선이 끄는 동안 마우스를 정확히 따라옴 |
+| `column-resize` | 후원 리스트 칸 넓이 조절 (선 왼쪽 칸만 변함, 48px까지 좁히기, 두 번 눌러 되돌리기, 다시 열어도 유지) |
+| `content-column-drag` | 상품·일시 사이 선이 왼쪽 칸(상품)을 조절하고, 가로 스크롤한 상태에서도 마우스를 정확히 따라옴 |
 | `seam-after-preset` | 프리셋 적용 직후 위젯 경계를 끌면 첫 번째 끌기부터 따라옴 |
 | `dock-autohide` | Dock 자동 숨김·다시 나타남, 압정을 켜면 계속 보임 |
 | `esc-cancel-placing` | 위젯을 추가하며 끄는 중 Esc → 취소되고 Dock이 다시 보임 |
