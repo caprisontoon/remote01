@@ -1,6 +1,6 @@
 // 후원 표시 규칙(lib/donation.ts) 테스트
 import { describe, expect, it } from 'vitest';
-import { contentText, relativeTime, rowActions, sortDraws, tabOf } from './donation';
+import { contentText, FILTER_KINDS, KIND_LABEL, relativeTime, rowActions, sortDraws, tabOf } from './donation';
 import type { Donation } from '../types';
 
 const base: Donation = { id: '1', kind: 'text', donorId: 'd', nickname: 'n', account: 'a', cash: 1000, createdAt: 0 };
@@ -61,5 +61,12 @@ describe('tabs and draw order', () => {
       { ...base, id: 'd', createdAt: 4, completed: true },
     ];
     expect(sortDraws(list).map((d) => d.id)).toEqual(['c', 'b', 'd', 'a']);
+  });
+});
+
+describe('FILTER_GROUPS (2.17.19)', () => {
+  it('게임·뽑기 탭을 뺀 모든 종류가 한 묶음에만 있다', () => {
+    const expected = Object.keys(KIND_LABEL).filter((kind) => kind !== 'game' && kind !== 'draw');
+    expect([...FILTER_KINDS].sort()).toEqual(expected.sort());
   });
 });

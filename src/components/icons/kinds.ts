@@ -1,5 +1,5 @@
-// 후원 종류 아이콘 (그리는 규칙은 shape.tsx). 후원 리스트·필터·대기 중인 후원의 작은 색 칸 안에 흰색으로 들어간다.
-// 작게(12~13px) 보이므로 조각 수를 줄이고 굵게 그린다. 플랫폼 후원은 색이 플랫폼, 그림이 종류(구독·선물 등)를 뜻한다.
+// 후원 종류 아이콘 (그리는 규칙은 shape.tsx). 후원 리스트와 대기 중인 후원의 종류 이름 앞에 종류 색(kindColors.ts)으로 그린다.
+// 작게(13~19px) 보이므로 조각 수를 줄이고 굵게 그린다. 플랫폼 후원은 색이 플랫폼, 그림이 종류(구독·선물 등)를 뜻한다.
 import type { DonationKind } from '../../types';
 import { CrewIcon, DrawBoxIcon, MegaphoneIcon, PencilIcon, VoteIcon } from './index';
 import { box, circle, createIcon, fill, line, type RemoteIcon } from './shape';

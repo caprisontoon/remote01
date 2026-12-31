@@ -4,30 +4,21 @@
 import { AddToBoardIcon, BanIcon, CheckIcon, CloseIcon, DetachIcon, FilterIcon, PlayIcon, SortIcon, UndoIcon } from '../../components/icons';
 import { useCallback, useState, type ReactNode } from 'react';
 import { api } from '../../state/app';
-import { FILTER_KINDS, FILTER_LEFT, FILTER_RIGHT, KIND_LABEL, rowActions } from '../../lib/donation';
+import { FILTER_GROUPS, FILTER_KINDS, KIND_LABEL, rowActions } from '../../lib/donation';
 import { useSettings } from '../../lib/hooks';
 import { useT } from '../../lib/i18n';
 import { openUrl } from '../../platform';
-import { kindColor, kindTile } from '../../lib/kindColors';
+import { kindColor, kindIconColor } from '../../lib/kindColors';
 import { KIND_ICON } from '../../components/icons/kinds';
 import type { Donation, DonationKind, SortOrder } from '../../types';
 import { Popover, Tooltip } from '../../components/ui';
 
-/** 후원 종류 아이콘: 종류 색 칸 + 흰 그림 (토큰 문서 §1-5) */
-function KindIcon({ kind }: { kind: DonationKind }) {
+/** 후원 종류: 종류 색 아이콘 + 이름 (토큰 문서 §1-5) */
+export function KindLabel({ kind, className = '' }: { kind: DonationKind; className?: string }) {
   const Icon = KIND_ICON[kind];
   return (
-    <span className="kind-icon" style={{ background: kindTile(kind) }}>
-      <Icon size={14} />
-    </span>
-  );
-}
-
-/** 후원 종류: 아이콘 + 이름 */
-export function KindLabel({ kind, className = '' }: { kind: DonationKind; className?: string }) {
-  return (
     <span className={`flex items-center gap-2 min-w-0 ${className}`}>
-      <KindIcon kind={kind} />
+      <span className="kind-icon shrink-0" style={{ color: kindIconColor(kind) }}><Icon size={19} /></span>
       <span className="truncate" title={KIND_LABEL[kind]}>{KIND_LABEL[kind]}</span>
     </span>
   );
@@ -120,31 +111,55 @@ export function FilterButton({ iconOnly }: { iconOnly?: boolean }) {
   const filters = useSettings((s) => s.filters);
   const close = useCallback(() => setOpen(false), []);
   const allOn = FILTER_KINDS.every((k) => filters.includes(k));
-  const toggle = (k: DonationKind) => api.updateSettings({ filters: filters.includes(k) ? filters.filter((f) => f !== k) : [...filters, k] });
-  const box = (k: DonationKind) => (
-    <label key={k} className="flex items-center gap-2 py-1 text-body cursor-pointer">
-      <input type="checkbox" className="check" checked={filters.includes(k)} onChange={() => toggle(k)} />
-      <KindIcon kind={k} />
-      {KIND_LABEL[k]}
-    </label>
-  );
+  /** 묶음 전체를 켜고 끈다: 모두 켜져 있으면 끄고, 하나라도 꺼져 있으면 모두 켠다 */
+  const toggleAll = (kinds: DonationKind[]) => {
+    const others = filters.filter((k) => !kinds.includes(k));
+    api.updateSettings({ filters: kinds.every((k) => filters.includes(k)) ? others : [...others, ...kinds] });
+  };
+  const checkbox = (kinds: DonationKind[]) => {
+    const onCount = kinds.filter((k) => filters.includes(k)).length;
+    return (
+      <input
+        type="checkbox"
+        className="check"
+        checked={onCount === kinds.length}
+        ref={(input) => { if (input) input.indeterminate = onCount > 0 && onCount < kinds.length; }}
+        onChange={() => toggleAll(kinds)}
+      />
+    );
+  };
   return (
     <>
       <button ref={setAnchor} aria-label={t('필터')} aria-expanded={open} onClick={() => setOpen((v) => !v)} className={headButton(!allOn)}>
         <FilterIcon size={16} />
         {!iconOnly && t('필터')}
       </button>
-      <Popover anchor={anchor} open={open} onClose={close} align="right" className="w-[372px]">
+      <Popover anchor={anchor} open={open} onClose={close} align="right" className="w-[320px]">
         <div className="flex items-center justify-between px-4 h-11 shrink-0 border-b border-line">
           <label className="flex items-center gap-2 text-body font-semibold cursor-pointer">
-            <input type="checkbox" className="check" checked={allOn} onChange={() => api.updateSettings({ filters: allOn ? [] : FILTER_KINDS })} />
+            {checkbox(FILTER_KINDS)}
             {t('전체 선택')}
           </label>
           <button aria-label={t('닫기')} onClick={close} className="p-1 text-text-tertiary hover:text-text"><CloseIcon size={14} /></button>
         </div>
-        <div className="grid grid-cols-[5fr_7fr] gap-x-3 px-4 py-2 overflow-auto">
-          <div>{FILTER_LEFT.map(box)}</div>
-          <div>{FILTER_RIGHT.map(box)}</div>
+        <div className="overflow-auto">
+          {FILTER_GROUPS.map(({ title, kinds }) => (
+            <fieldset key={title} className="px-4 pt-2.5 pb-2 border-b border-line last:border-b-0">
+              <legend className="sr-only">{t(title)}</legend>
+              <label className="flex items-center gap-2 pb-1 text-caption font-bold text-text cursor-pointer">
+                {checkbox(kinds)}
+                {t(title)}
+              </label>
+              <div className="grid grid-cols-2 gap-x-4">
+                {kinds.map((k) => (
+                  <label key={k} className="flex items-center gap-2 py-1 text-body cursor-pointer">
+                    {checkbox([k])}
+                    {KIND_LABEL[k]}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          ))}
         </div>
       </Popover>
     </>
