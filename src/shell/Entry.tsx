@@ -1,3 +1,4 @@
+import { SNS_MARK, type SnsName } from '../components/icons/brands';
 import { ChevronLeftIcon, ChevronRightIcon, DownloadIcon } from '../components/icons';
 import { useEffect, useState } from 'react';
 import { api } from '../state/app';
@@ -188,8 +189,8 @@ function MockLogin() {
           <input aria-label="아이디" className={field} placeholder="아이디" maxLength={ID_MAX} value={id} onChange={(e) => setId(e.target.value.slice(0, ID_MAX))} autoComplete="username" />
           <input aria-label="비밀번호" className={field} placeholder="비밀번호" type="password" maxLength={ID_MAX} value={pw} onChange={(e) => setPw(e.target.value.slice(0, ID_MAX))} autoComplete="current-password" />
           <div className="flex items-center gap-4 text-caption text-text-secondary">
-            <label className="flex items-center gap-1.5"><input type="checkbox" className="accent-brand" checked={keep} onChange={(e) => setKeep(e.target.checked)} /> 로그인 상태 유지</label>
-            <label className="flex items-center gap-1.5"><input type="checkbox" className="accent-brand" checked={remember} onChange={(e) => setRemember(e.target.checked)} /> 아이디 저장</label>
+            <label className="flex items-center gap-1.5"><input type="checkbox" className="check" checked={keep} onChange={(e) => setKeep(e.target.checked)} /> 로그인 상태 유지</label>
+            <label className="flex items-center gap-1.5"><input type="checkbox" className="check" checked={remember} onChange={(e) => setRemember(e.target.checked)} /> 아이디 저장</label>
           </div>
           <Button type="submit" size="lg" className="w-full" disabled={busy}>{busy ? '로그인 중…' : '로그인'}</Button>
         </form>
@@ -201,9 +202,8 @@ function MockLogin() {
         <div className="mt-6">
           <div className="text-center text-caption font-semibold text-text-secondary mb-2">SNS 계정으로 로그인</div>
           <div className="grid grid-cols-4 gap-2">
-            {/* 플랫폼 고유색·로고는 토큰에 없어 보조 버튼으로 둔다 (HANDOFF-01 결과 문서 참고) */}
-            {['유튜브', '치지직', '트위치', '카카오'].map((name) => (
-              <Button key={name} variant="secondary" size="sm" className="!px-0" onClick={() => sns(name)}>{name}</Button>
+            {(Object.keys(SNS_MARK) as SnsName[]).map((name) => (
+              <Button key={name} variant="secondary" size="sm" className="!px-0 flex items-center justify-center gap-1.5" onClick={() => sns(name)}>{SNS_MARK[name]}{name}</Button>
             ))}
           </div>
           <p className="mt-3 text-micro text-text-tertiary text-center">※ 일부 플랫폼 로그인 기능의 "이 컴퓨터를 기억합니다" 기능은 작동되지 않습니다.</p>
@@ -270,7 +270,7 @@ export function AdPopup() {
           )}
         </div>
         <div className="flex items-center justify-between px-4 h-11 text-caption border-t border-line">
-          <label className="flex items-center gap-1.5 text-text-secondary"><input type="checkbox" className="accent-brand" checked={hideToday} onChange={(e) => setHideToday(e.target.checked)} /> 오늘 하루 열지 않음</label>
+          <label className="flex items-center gap-1.5 text-text-secondary"><input type="checkbox" className="check" checked={hideToday} onChange={(e) => setHideToday(e.target.checked)} /> 오늘 하루 열지 않음</label>
           <button className="font-semibold text-text hover:text-link" onClick={() => api.dismissAd(hideToday)}>닫기</button>
         </div>
       </div>

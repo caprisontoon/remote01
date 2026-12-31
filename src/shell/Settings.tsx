@@ -78,7 +78,7 @@ export function BasicSettings() {
       <div className={row}>
         <label htmlFor="lang" className="font-semibold">{t('언어')}</label>
         {/* 언어 이름은 그 언어로 쓴다 (번역하지 않음) */}
-        <select id="lang" translate="no" value={s.language} onChange={(e) => api.updateSettings({ language: e.target.value as Language })} className={`${fieldClass} w-56`}>
+        <select id="lang" translate="no" value={s.language} onChange={(e) => api.updateSettings({ language: e.target.value as Language })} className={`${fieldClass} select w-56`}>
           {LANGUAGES.map((l) => (
             <option key={l.value} value={l.value}>{l.label}</option>
           ))}
@@ -161,7 +161,7 @@ export function ShortcutSettings() {
       <ul className="space-y-2">
         {shortcuts.map((sc) => (
           <li key={sc.id} className="flex items-center gap-2">
-            <select aria-label="기능 선택" value={sc.action} onChange={(e) => update(shortcuts.map((x) => (x.id === sc.id ? { ...x, action: e.target.value as ShortcutAction } : x)))} className={`${fieldClass} w-48`}>
+            <select aria-label="기능 선택" value={sc.action} onChange={(e) => update(shortcuts.map((x) => (x.id === sc.id ? { ...x, action: e.target.value as ShortcutAction } : x)))} className={`${fieldClass} select w-48`}>
               <option value="">기능 선택</option>
               {ACTIONS.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}
             </select>

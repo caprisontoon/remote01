@@ -1,5 +1,5 @@
 // 후원 리스트 위젯(DonationList)의 탭들이 함께 쓰는 조각:
-// 종류 표시(KindDot·KindTag), 행 버튼(재생·차단·벽지), 썸네일 미리보기, 필터·정렬 버튼, 넓이를 끌어 바꾸는 표 머리글(ResizableTh).
+// 종류 표시(KindLabel·KindTag), 행 버튼(재생·차단·벽지), 썸네일 미리보기, 필터·정렬 버튼, 넓이를 끌어 바꾸는 표 머리글(ResizableTh).
 // 행 버튼은 api(state/app.ts)를 바로 부르고, 필터·정렬·칸 넓이는 settingsStore(이 기기에 저장)에 둔다.
 import { AddToBoardIcon, BanIcon, CheckIcon, CloseIcon, DetachIcon, FilterIcon, PlayIcon, SortIcon, UndoIcon } from '../../components/icons';
 import { useCallback, useState, type ReactNode } from 'react';
@@ -8,15 +8,26 @@ import { FILTER_KINDS, FILTER_LEFT, FILTER_RIGHT, KIND_LABEL, rowActions } from 
 import { useSettings } from '../../lib/hooks';
 import { useT } from '../../lib/i18n';
 import { openUrl } from '../../platform';
-import { kindColor } from '../../lib/kindColors';
+import { kindColor, kindTile } from '../../lib/kindColors';
+import { KIND_ICON } from '../../components/icons/kinds';
 import type { Donation, DonationKind, SortOrder } from '../../types';
 import { Popover, Tooltip } from '../../components/ui';
 
-/** 후원 종류: 8×8 사각 점(모서리 2px) + 이름 (토큰 문서 §1-5) */
-export function KindDot({ kind, className = '' }: { kind: DonationKind; className?: string }) {
+/** 후원 종류 아이콘: 종류 색 칸 + 흰 그림 (토큰 문서 §1-5) */
+function KindIcon({ kind }: { kind: DonationKind }) {
+  const Icon = KIND_ICON[kind];
+  return (
+    <span className="kind-icon" style={{ background: kindTile(kind) }}>
+      <Icon size={14} />
+    </span>
+  );
+}
+
+/** 후원 종류: 아이콘 + 이름 */
+export function KindLabel({ kind, className = '' }: { kind: DonationKind; className?: string }) {
   return (
     <span className={`flex items-center gap-2 min-w-0 ${className}`}>
-      <span className="w-2 h-2 rounded-[2px] shrink-0" style={{ background: kindColor(kind) }} />
+      <KindIcon kind={kind} />
       <span className="truncate" title={KIND_LABEL[kind]}>{KIND_LABEL[kind]}</span>
     </span>
   );
@@ -25,8 +36,10 @@ export function KindDot({ kind, className = '' }: { kind: DonationKind; classNam
 /** 대기 중인 후원 등의 종류 태그: 같은 색 1px 테두리 + 글자 (바탕 없음) */
 export function KindTag({ kind, label }: { kind: DonationKind; label?: string }) {
   const c = kindColor(kind);
+  const Icon = KIND_ICON[kind];
   return (
-    <span className="shrink-0 px-1.5 h-5 inline-flex items-center rounded-tag border text-micro font-bold" style={{ color: c, borderColor: c }}>
+    <span className="shrink-0 px-1.5 h-5 inline-flex items-center rounded-tag border gap-1 text-micro font-bold" style={{ color: c, borderColor: c }}>
+      <Icon size={13} />
       {label ?? KIND_LABEL[kind]}
     </span>
   );
@@ -110,7 +123,8 @@ export function FilterButton({ iconOnly }: { iconOnly?: boolean }) {
   const toggle = (k: DonationKind) => api.updateSettings({ filters: filters.includes(k) ? filters.filter((f) => f !== k) : [...filters, k] });
   const box = (k: DonationKind) => (
     <label key={k} className="flex items-center gap-2 py-1 text-body cursor-pointer">
-      <input type="checkbox" className="accent-brand" checked={filters.includes(k)} onChange={() => toggle(k)} />
+      <input type="checkbox" className="check" checked={filters.includes(k)} onChange={() => toggle(k)} />
+      <KindIcon kind={k} />
       {KIND_LABEL[k]}
     </label>
   );
@@ -120,15 +134,15 @@ export function FilterButton({ iconOnly }: { iconOnly?: boolean }) {
         <FilterIcon size={16} />
         {!iconOnly && t('필터')}
       </button>
-      <Popover anchor={anchor} open={open} onClose={close} align="right" className="w-[320px]">
+      <Popover anchor={anchor} open={open} onClose={close} align="right" className="w-[372px]">
         <div className="flex items-center justify-between px-4 h-11 shrink-0 border-b border-line">
           <label className="flex items-center gap-2 text-body font-semibold cursor-pointer">
-            <input type="checkbox" className="accent-brand" checked={allOn} onChange={() => api.updateSettings({ filters: allOn ? [] : FILTER_KINDS })} />
+            <input type="checkbox" className="check" checked={allOn} onChange={() => api.updateSettings({ filters: allOn ? [] : FILTER_KINDS })} />
             {t('전체 선택')}
           </label>
           <button aria-label={t('닫기')} onClick={close} className="p-1 text-text-tertiary hover:text-text"><CloseIcon size={14} /></button>
         </div>
-        <div className="grid grid-cols-2 gap-x-4 px-4 py-2 overflow-auto">
+        <div className="grid grid-cols-[5fr_7fr] gap-x-3 px-4 py-2 overflow-auto">
           <div>{FILTER_LEFT.map(box)}</div>
           <div>{FILTER_RIGHT.map(box)}</div>
         </div>

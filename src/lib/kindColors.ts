@@ -5,19 +5,20 @@ import type { DonationKind } from '../types';
 
 type KindGroup = 'text' | 'voice' | 'video' | 'chzzk' | 'mini' | 'twitch' | 'roulette' | 'youtube' | 'wish' | 'luckybox' | 'etc';
 
-const KIND_COLORS: Record<KindGroup, { dark: string; light: string }> = {
+/** dark·light = 글자와 테두리 색, tile = 흰 아이콘이 들어가는 색 칸 바탕 (두 테마가 같다) */
+const KIND_COLORS: Record<KindGroup, { dark: string; light: string; tile: string }> = {
   // 값은 토큰 문서 v1.1 §1-5와 같다 (라이트 일부는 11px 태그 글자가 바탕 대비 4.5:1 이상이 되도록 진하게 조정된 값)
-  text: { dark: '#4CC3FF', light: '#0079B8' },
-  voice: { dark: '#3DD68C', light: '#027A48' },
-  video: { dark: '#C77DFF', light: '#9E3BEA' },
-  chzzk: { dark: '#22C55E', light: '#15803D' },
-  mini: { dark: '#FFB547', light: '#B54708' }, // 미니 / 퀘스트
-  twitch: { dark: '#9B8AFB', light: '#6E56CF' },
-  roulette: { dark: '#FF5FA2', light: '#C11574' }, // [v1.1] 유튜브 빨강과 구분되도록 분홍 계열
-  youtube: { dark: '#F04438', light: '#B42318' },
-  wish: { dark: '#D6A77A', light: '#93622F' }, // 위시리스트·기프트
-  luckybox: { dark: '#4CC3FF', light: '#0079B8' },
-  etc: { dark: '#A3A9B4', light: '#667085' }, // 이미지·그림·기타
+  text: { dark: '#4CC3FF', light: '#0079B8', tile: '#1C8FE0' },
+  voice: { dark: '#3DD68C', light: '#027A48', tile: '#0D9488' },
+  video: { dark: '#C77DFF', light: '#9E3BEA', tile: '#9E3BEA' },
+  chzzk: { dark: '#22C55E', light: '#15803D', tile: '#16A34A' },
+  mini: { dark: '#FFB547', light: '#B54708', tile: '#DB7500' }, // 미니 / 퀘스트
+  twitch: { dark: '#9B8AFB', light: '#6E56CF', tile: '#7C5CE6' },
+  roulette: { dark: '#FF5FA2', light: '#C11574', tile: '#DB2777' }, // [v1.1] 유튜브 빨강과 구분되도록 분홍 계열
+  youtube: { dark: '#F04438', light: '#B42318', tile: '#E5322A' },
+  wish: { dark: '#D6A77A', light: '#93622F', tile: '#A06A33' }, // 위시리스트·기프트
+  luckybox: { dark: '#4CC3FF', light: '#0079B8', tile: '#0E7FAE' },
+  etc: { dark: '#A3A9B4', light: '#667085', tile: '#667085' }, // 이미지·그림·기타
 };
 
 const GROUP: Record<DonationKind, KindGroup> = {
@@ -52,6 +53,9 @@ const GROUP: Record<DonationKind, KindGroup> = {
 
 /** 종류 색을 참조하는 CSS 값 (예: style={{ color: kindColor('voice') }}) */
 export const kindColor = (kind: DonationKind) => `var(--kind-${GROUP[kind]})`;
+
+/** 종류 아이콘이 들어가는 색 칸의 바탕 */
+export const kindTile = (kind: DonationKind) => KIND_COLORS[GROUP[kind]].tile;
 
 /** 종류 색 변수를 문서에 한 번 등록한다 (main.tsx). */
 export function installKindColors() {

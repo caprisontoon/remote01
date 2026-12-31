@@ -15,7 +15,7 @@ export function DrawStock() {
   return (
     <div className="text-body">
       <label className="sr-only" htmlFor="draw-board">뽑기 이름</label>
-      <select id="draw-board" value={board.id} onChange={(e) => setId(e.target.value)} className={`${fieldClass} w-full mb-2 font-semibold`}>
+      <select id="draw-board" value={board.id} onChange={(e) => setId(e.target.value)} className={`${fieldClass} select w-full mb-2 font-semibold`}>
         {boards.map((b) => (
           <option key={b.id} value={b.id}>{b.name}</option>
         ))}

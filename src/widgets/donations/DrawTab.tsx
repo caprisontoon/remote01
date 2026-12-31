@@ -101,7 +101,7 @@ function DrawRows({ list, compact, dense, selectable }: { list: Donation[]; comp
       <div className="h-full flex flex-col">
         {selectable && (
           <div className="flex items-center justify-between px-[14px] h-10 border-b border-line text-caption">
-            <label className="flex items-center gap-2 font-semibold text-text"><input type="checkbox" className="accent-brand" checked={allChecked} onChange={toggleAll} /> {t('전체 선택')}</label>
+            <label className="flex items-center gap-2 font-semibold text-text"><input type="checkbox" className="check" checked={allChecked} onChange={toggleAll} /> {t('전체 선택')}</label>
             {sel.length > 0 && (
               <div className="flex items-center gap-2">
                 <span className="text-text-secondary">{allChecked ? '전체 선택' : `${sel.length}개 선택`}</span>
@@ -114,7 +114,7 @@ function DrawRows({ list, compact, dense, selectable }: { list: Donation[]; comp
           {list.map((d) => (
             <li key={d.id} data-id={d.id} className={`border-b border-line-subtle ${d.completed ? 'muted-row text-text-tertiary' : playingIds.includes(d.id) ? 'playing-row' : ''}`}>
               <div className="flex gap-2 px-[14px] py-2.5">
-                {selectable && <input type="checkbox" aria-label="선택" className="accent-brand mt-1" disabled={d.completed} checked={checked.has(d.id)} onChange={() => toggle(d.id)} />}
+                {selectable && <input type="checkbox" aria-label="선택" className="check mt-1" disabled={d.completed} checked={checked.has(d.id)} onChange={() => toggle(d.id)} />}
                 <button className="flex-1 min-w-0 text-left" onClick={() => setOpen((v) => (v === d.id ? null : d.id))}>
                   <div className="flex justify-between gap-2">
                     <div className="flex items-baseline gap-1.5 min-w-0">
@@ -147,7 +147,7 @@ function DrawRows({ list, compact, dense, selectable }: { list: Donation[]; comp
               <th className="w-[58px] h-8 pl-[14px] pr-1 text-left">
                 <div className="relative flex items-center gap-0.5">
                   <Tooltip label="완료" side="bottom">
-                    <input type="checkbox" aria-label="전체 선택" className="accent-brand" checked={allChecked} onChange={toggleAll} />
+                    <input type="checkbox" aria-label="전체 선택" className="check" checked={allChecked} onChange={toggleAll} />
                   </Tooltip>
                   {sel.length > 0 && (
                     <Tooltip label="완료" side="bottom">
@@ -173,7 +173,7 @@ function DrawRows({ list, compact, dense, selectable }: { list: Donation[]; comp
           {list.map((d) => (
             <tr key={d.id} data-id={d.id} tabIndex={0} className={`group h-[46px] border-b border-line-subtle ${d.completed ? 'muted-row text-text-tertiary' : playingIds.includes(d.id) ? 'playing-row text-text-body' : 'text-text-body hover:bg-surface-sunken'}`}>
               {selectable && (
-                <td className="pl-[14px] pr-1"><input type="checkbox" aria-label="선택" className="accent-brand" disabled={d.completed} checked={checked.has(d.id)} onChange={() => toggle(d.id)} /></td>
+                <td className="pl-[14px] pr-1"><input type="checkbox" aria-label="선택" className="check" disabled={d.completed} checked={checked.has(d.id)} onChange={() => toggle(d.id)} /></td>
               )}
               <td className={`px-2.5 ${selectable ? '' : 'pl-[14px]'}`}>
                 <div className="flex items-baseline gap-1.5 min-w-0">
@@ -260,7 +260,7 @@ function SearchOptions({ boards, value, onClose, onSearch }: { boards: { id: str
     <Modal title="뽑기 검색 옵션" onClose={onClose} footer={<Button onClick={() => onSearch(q)}>검색</Button>}>
       <div className="p-5 grid grid-cols-[72px_1fr] gap-x-3 gap-y-3 items-center text-body">
         <label htmlFor="opt-board" className="font-semibold text-text-secondary">뽑기 이름</label>
-        <select id="opt-board" className={field} value={q.boardId} onChange={(e) => setQ({ ...q, boardId: e.target.value })}>
+        <select id="opt-board" className={`${field} select`} value={q.boardId} onChange={(e) => setQ({ ...q, boardId: e.target.value })}>
           <option value="all">전체</option>
           {boards.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
         </select>
@@ -272,7 +272,7 @@ function SearchOptions({ boards, value, onClose, onSearch }: { boards: { id: str
         </div>
         <label htmlFor="opt-field" className="font-semibold text-text-secondary">검색어</label>
         <div className="flex gap-1.5">
-          <select id="opt-field" className={`${field} w-28 shrink-0`} value={q.field} onChange={(e) => setQ({ ...q, field: e.target.value as DrawSearchQuery['field'] })}>
+          <select id="opt-field" className={`${field} select w-28 shrink-0`} value={q.field} onChange={(e) => setQ({ ...q, field: e.target.value as DrawSearchQuery['field'] })}>
             <option value="all">전체</option>
             <option value="nickname">닉네임 (ID)</option>
             <option value="cash">후원 금액</option>

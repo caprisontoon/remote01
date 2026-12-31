@@ -9,7 +9,7 @@ import { useT } from '../../lib/i18n';
 import { openUrl } from '../../platform';
 import type { Donation } from '../../types';
 import { Cash, Empty } from '../../components/ui';
-import { KindDot, ResizableTh, RowButtons, ThumbPreview, useTableMinWidth } from './parts';
+import { KindLabel, ResizableTh, RowButtons, ThumbPreview, useTableMinWidth } from './parts';
 
 /** 내용 칸이 후원자가 쓴 글 그대로인 후원 (번역하지 않는다) */
 const userText = (d: Donation) => d.kind === 'text' || d.kind === 'mini';
@@ -30,8 +30,8 @@ export function AlertList({ tab, compact, dense }: { tab: 'all' | 'game'; compac
   // 표 최소 폭: 칸을 넓히면 표가 넓어지고(가로 스크롤) 다른 칸은 줄어들지 않는다
   const tableMin = useTableMinWidth(
     [
-      ...(tab === 'all' ? [{ col: 'all.kind', width: dense ? 120 : 156 }] : []),
-      { col: `${tab}.nick`, width: dense ? 150 : 200 },
+      ...(tab === 'all' ? [{ col: 'all.kind', width: dense ? 132 : 168 }] : []),
+      { col: `${tab}.nick`, width: dense ? 138 : 188 },
       { col: `${tab}.cash`, width: dense ? 88 : 96 },
       { col: `${tab}.content`, fill: true },
       { col: `${tab}.time`, width: 132, restOf: `${tab}.content` },
@@ -87,9 +87,9 @@ export function AlertList({ tab, compact, dense }: { tab: 'all' | 'game'; compac
           <table className="w-full table-fixed border-collapse text-body" style={{ minWidth: tableMin }}>
             <thead className="sticky top-0 z-10 bg-surface-sunken">
               <tr>
-                {/* 종류 칸 기본 폭: 넓을 때는 "크리에이터TTS 구독"까지 보이는 156px, 중간 폭에서는 "유튜브 슈퍼챗"까지 보이는 120px. 끌면 더 좁힐 수 있다 */}
-                {tab === 'all' && <ResizableTh col="all.kind" width={dense ? 120 : 156}>{t('후원')}</ResizableTh>}
-                <ResizableTh col={`${tab}.nick`} width={dense ? 150 : 200}>{t('닉네임(ID)')}</ResizableTh>
+                {/* 종류 칸 기본 폭: 넓을 때는 "크리에이터TTS 구독"까지 보이는 168px, 중간 폭에서는 "유튜브 슈퍼챗"까지 보이는 132px. 끌면 더 좁힐 수 있다 */}
+                {tab === 'all' && <ResizableTh col="all.kind" width={dense ? 132 : 168}>{t('후원')}</ResizableTh>}
+                <ResizableTh col={`${tab}.nick`} width={dense ? 138 : 188}>{t('닉네임(ID)')}</ResizableTh>
                 <ResizableTh col={`${tab}.cash`} width={dense ? 88 : 96} className="text-right">{tab === 'game' ? t('후원 금액(원)') : t('후원 캐시')}</ResizableTh>
                 <ResizableTh col={`${tab}.content`} fill>{t('내용')}</ResizableTh>
                 <ResizableTh col={`${tab}.time`} width={132} restOf={`${tab}.content`} className="!px-[14px] text-right">{t('일시')}</ResizableTh>
@@ -113,7 +113,7 @@ export function AlertList({ tab, compact, dense }: { tab: 'all' | 'game'; compac
                       <td className="pl-[14px] pr-2.5">
                         <div className="flex items-center gap-1 min-w-0">
                           {playing && <span aria-label="재생 중" className="shrink-0 font-bold">→</span>}
-                          <KindDot kind={d.kind} className={`font-semibold ${isBlocked ? '' : 'text-text'}`} />
+                          <KindLabel kind={d.kind} className={`font-semibold ${isBlocked ? '' : 'text-text'}`} />
                         </div>
                       </td>
                     )}
@@ -183,7 +183,7 @@ function Card({ d, now, blocked, playing, open, onToggle }: { d: Donation; now: 
     <li data-id={d.id} className={`border-b border-line-subtle ${blocked ? 'muted-row text-text-tertiary' : playing ? 'playing-row' : ''}`}>
       <button onClick={onToggle} className={`w-full px-[14px] py-2.5 text-left ${blocked ? '' : 'hover:bg-surface-sunken'}`}>
         <div className="flex items-center justify-between gap-2">
-          <KindDot kind={d.kind} className="text-caption text-text-secondary" />
+          <KindLabel kind={d.kind} className="text-caption text-text-secondary" />
           <span className="shrink-0 text-caption text-text-tertiary flex items-center gap-0.5">{relativeTime(d.createdAt, now)} {open ? <ChevronUpIcon size={12} /> : null}</span>
         </div>
         <div className="mt-1 flex items-baseline justify-between gap-2">

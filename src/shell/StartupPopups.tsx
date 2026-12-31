@@ -41,7 +41,7 @@ function Shell({ label, children, onClose, width = 'max-w-[480px]' }: { label: s
 function CheckRow({ checked, onChange, children }: { checked: boolean; onChange: (v: boolean) => void; children: ReactNode }) {
   return (
     <label className="flex items-center gap-2 cursor-pointer select-none text-body text-text">
-      <input type="checkbox" className="accent-brand w-4 h-4" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+      <input type="checkbox" className="check" checked={checked} onChange={(e) => onChange(e.target.checked)} />
       {children}
     </label>
   );

@@ -55,7 +55,7 @@ function VoteSetup() {
   return (
     <div className="h-full flex flex-col">
       <div className="flex-1 overflow-auto p-3 space-y-3 text-body">
-        <select aria-label="투표 프리셋 설정" defaultValue="" onChange={(e) => applyPreset(Number(e.target.value))} className={field}>
+        <select aria-label="투표 프리셋 설정" defaultValue="" onChange={(e) => applyPreset(Number(e.target.value))} className={`${field} select`}>
           <option value="" disabled>투표 프리셋 설정</option>
           {presets.map((p, i) => <option key={p.name} value={i}>{p.name}</option>)}
         </select>
