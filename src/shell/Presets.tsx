@@ -1,6 +1,6 @@
 // 레이아웃 프리셋 (p12): 지금 위젯 배치를 이름 붙여 저장했다가 불러온다. 화면 오른쪽 가장자리 손잡이로 연다.
 // 배치·프리셋 목록은 layoutStore(이 기기에 저장), 패널 열림은 uiStore.presetsOpen.
-import { Layers, Pencil, Trash2, X } from 'lucide-react';
+import { CloseIcon, LayersIcon, PencilIcon, TrashIcon } from '../components/icons';
 import { useState } from 'react';
 import { layoutStore } from '../state/app';
 import { uiStore } from '../state/ui';
@@ -34,7 +34,7 @@ export function PresetsButton() {
       onClick={() => uiStore.set({ presetsOpen: true })}
       className="fixed right-0 top-1/2 -translate-y-1/2 z-[9000] w-7 py-2.5 rounded-l-control bg-surface border border-r-0 border-line shadow-float text-text-secondary hover:text-text hover:bg-surface-raised hover:w-8 transition-all flex flex-col items-center gap-1.5"
     >
-      <Layers size={15} className="shrink-0" />
+      <LayersIcon size={18} className="shrink-0" />
       <span className="text-micro font-semibold [writing-mode:vertical-rl] tracking-[0.2em]">{t('프리셋')}</span>
     </button>
   );
@@ -78,8 +78,8 @@ export function PresetsPanel() {
       <div className="absolute inset-0 bg-scrim pointer-events-none" />
       <aside className="pop absolute right-0 top-0 bottom-0 w-[320px] max-w-full bg-surface border-l border-line shadow-float flex flex-col text-text">
         <div className="h-11 flex items-center justify-between pl-4 pr-2 border-b border-line">
-          <h2 className="text-title-widget flex items-center gap-2"><Layers size={16} className="text-link" /> {t('레이아웃 프리셋')}</h2>
-          <IconButton label={t('닫기')} onClick={close}><X size={16} /></IconButton>
+          <h2 className="text-title-widget flex items-center gap-2"><LayersIcon size={19} className="text-link" /> {t('레이아웃 프리셋')}</h2>
+          <IconButton label={t('닫기')} onClick={close}><CloseIcon size={16} /></IconButton>
         </div>
         <div className="flex-1 overflow-auto p-4 space-y-5 text-body">
           <section>
@@ -101,10 +101,10 @@ export function PresetsPanel() {
                     <div className="text-caption text-text-secondary">{t('위젯 {n}개', { n: countOf(p.tiles) })}</div>
                   </button>
                   <button aria-label={`${p.name} ${t('이름 바꾸기')}`} title={t('이름 바꾸기')} onClick={() => openNaming(p.id, p.name)} className="p-1.5 rounded-control text-text-tertiary hover:text-text hover:bg-surface-sunken">
-                    <Pencil size={14} />
+                    <PencilIcon size={17} />
                   </button>
                   <button aria-label={`${p.name} 삭제`} title={t('삭제')} onClick={() => setDeletingId(p.id)} className="p-1.5 rounded-control text-text-tertiary hover:text-danger hover:bg-surface-sunken">
-                    <Trash2 size={14} />
+                    <TrashIcon size={17} />
                   </button>
                 </li>
               ))}

@@ -76,7 +76,7 @@ export function DetachedWidget({ id }: { id: WidgetId }) {
     <div className="h-full p-0 bg-canvas">
       <WidgetFrame
         id={id}
-        symbol
+        showIcon
         onHeaderPointerDown={desktop ? startDrag : undefined}
         pinned={pinned}
         onTogglePin={desktop ? () => desktop!.widgets.setPinned(id, !pinned) : undefined}

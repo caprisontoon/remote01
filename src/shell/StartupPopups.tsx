@@ -1,5 +1,5 @@
 // 로그인 직후 차례로 띄우는 팝업: 투네애드 약관 동의 → 기프트 도착. 띄울지와 '다시 열지 않음'은 백엔드가 정한다 (dataStore.startup).
-import { Check, X } from 'lucide-react';
+import { CheckIcon, CloseIcon } from '../components/icons';
 import { useEffect, useState, type ReactNode } from 'react';
 import { api } from '../state/app';
 import { useData } from '../lib/hooks';
@@ -30,7 +30,7 @@ function Shell({ label, children, onClose, width = 'max-w-[480px]' }: { label: s
     <div className="fixed inset-0 z-modal flex items-center justify-center bg-scrim p-4">
       <div role="dialog" aria-label={label} className={`pop relative w-full ${width} max-h-[calc(100vh-32px)] flex flex-col rounded-card bg-surface border border-line shadow-float text-text`}>
         <button aria-label="닫기" onClick={onClose} className="absolute right-3 top-3 w-8 h-8 rounded-control flex items-center justify-center text-text-tertiary hover:text-text hover:bg-surface-raised">
-          <X size={16} />
+          <CloseIcon size={16} />
         </button>
         {children}
       </div>
@@ -41,7 +41,7 @@ function Shell({ label, children, onClose, width = 'max-w-[480px]' }: { label: s
 function CheckRow({ checked, onChange, children }: { checked: boolean; onChange: (v: boolean) => void; children: ReactNode }) {
   return (
     <label className="flex items-center gap-2 cursor-pointer select-none text-body text-text">
-      <input type="checkbox" className="accent-brand w-4 h-4" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+      <input type="checkbox" className="check" checked={checked} onChange={(e) => onChange(e.target.checked)} />
       {children}
     </label>
   );
@@ -124,7 +124,7 @@ function AdTermsPopup() {
       <footer className="shrink-0 px-5 pt-3 pb-4 border-t border-line">
         <div className="grid grid-cols-2 gap-2">
           <Button size="lg" disabled={busy} onClick={() => void answer(true)}>
-            <span className="inline-flex items-center gap-1.5"><Check size={15} /> 동의하기</span>
+            <span className="inline-flex items-center gap-1.5"><CheckIcon size={15} /> 동의하기</span>
           </Button>
           <Button size="lg" variant="danger" disabled={busy} onClick={() => void answer(false)}>거절하기</Button>
         </div>

@@ -1,6 +1,6 @@
 // 후원 리스트 > 뽑기 탭: 뽑기 후원 목록(미완료가 위), 여러 개 골라 완료 처리, 잔여 수량 팝오버, 뽑기 검색.
 // 목록은 dataStore.donations 중 뽑기, 검색은 api.searchDraws(최근 순 최대 1,000건).
-import { Box, ChevronDown, ChevronUp, Search, X } from 'lucide-react';
+import { ChevronDownIcon, ChevronUpIcon, CloseIcon, DrawBoxIcon, SearchIcon } from '../../components/icons';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { api } from '../../state/app';
 import type { DrawSearchQuery } from '../../api/backend';
@@ -36,12 +36,12 @@ export function DrawToolbar({ searching, onSearchChange, iconOnly }: { searching
   const [stockOpen, setStockOpen] = useState(false);
   const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null);
   const close = useCallback(() => setStockOpen(false), []);
-  const head = 'h-[30px] px-2.5 rounded-control border flex items-center gap-1.5 text-caption font-medium whitespace-nowrap transition-colors disabled:opacity-40 disabled:cursor-not-allowed';
+  const head = 'h-[30px] px-2.5 flex items-center gap-1.5 text-caption font-medium whitespace-nowrap disabled:opacity-40 disabled:cursor-not-allowed';
   return (
     <div className="flex items-center gap-1.5">
       <Tooltip label={hasConsumable ? t('잔여 수량') : '상품 소진형 뽑기가 없습니다'} side="bottom">
-        <button ref={setAnchor} disabled={!hasConsumable} aria-label={t('잔여 수량')} onClick={() => setStockOpen((v) => !v)} className={`${head} bg-surface border-line-control text-text-secondary hover:text-text hover:bg-surface-raised`}>
-          <Box size={14} /> {!iconOnly && t('잔여 수량')}
+        <button ref={setAnchor} disabled={!hasConsumable} aria-label={t('잔여 수량')} onClick={() => setStockOpen((v) => !v)} className={`${head} soft-key`}>
+          <DrawBoxIcon size={16} /> {!iconOnly && t('잔여 수량')}
         </button>
       </Tooltip>
       <Popover anchor={anchor} open={stockOpen} onClose={close} align="right" className="w-64 p-3">
@@ -49,8 +49,8 @@ export function DrawToolbar({ searching, onSearchChange, iconOnly }: { searching
         <DrawStock />
       </Popover>
       <Tooltip label={searching ? t('닫기') : t('검색')} side="bottom">
-        <button aria-label={searching ? '검색 닫기' : '뽑기 검색'} onClick={() => onSearchChange(!searching)} className={`${head} ${searching ? 'border-brand bg-brand-tint text-link' : 'bg-surface border-line-control text-text-secondary hover:text-text hover:bg-surface-raised'}`}>
-          {searching ? <X size={14} /> : <Search size={14} />}
+        <button aria-label={searching ? '검색 닫기' : '뽑기 검색'} onClick={() => onSearchChange(!searching)} className={`${head} ${searching ? 'soft-key soft-key-on' : 'soft-key'}`}>
+          {searching ? <CloseIcon size={14} /> : <SearchIcon size={15} />}
         </button>
       </Tooltip>
     </div>
@@ -72,7 +72,7 @@ function DrawRows({ list, compact, dense, selectable }: { list: Donation[]; comp
   // 칸 기본 폭. 중간 폭(dense)에서는 줄여서, 통합 알림 탭과 같은 폭(650px)부터 가로 스크롤이 생기게 한다 (2.17.9)
   const col = dense ? { nick: 122, cash: 88, name: 90 } : { nick: 170, cash: 96, name: 120 };
   // 표 최소 폭 (체크박스 58px 포함)
-  const tableMin = useTableMinWidth([{ col: 'draw.nick', width: col.nick }, { col: 'draw.cash', width: col.cash }, { col: 'draw.name', width: col.name }, { col: 'draw.prize', fill: true }, { col: 'draw.time', width: 132, min: 72 }], selectable ? 58 : 0);
+  const tableMin = useTableMinWidth([{ col: 'draw.nick', width: col.nick }, { col: 'draw.cash', width: col.cash }, { col: 'draw.name', width: col.name }, { col: 'draw.prize', fill: true }, { col: 'draw.time', width: 132, restOf: 'draw.prize' }], selectable ? 58 : 0);
   const open_ = list.filter((d) => !d.completed);
   const allChecked = open_.length > 0 && open_.every((d) => checked.has(d.id));
   const sel = [...checked].filter((id) => open_.some((d) => d.id === id));
@@ -101,7 +101,7 @@ function DrawRows({ list, compact, dense, selectable }: { list: Donation[]; comp
       <div className="h-full flex flex-col">
         {selectable && (
           <div className="flex items-center justify-between px-[14px] h-10 border-b border-line text-caption">
-            <label className="flex items-center gap-2 font-semibold text-text"><input type="checkbox" className="accent-brand" checked={allChecked} onChange={toggleAll} /> {t('전체 선택')}</label>
+            <label className="flex items-center gap-2 font-semibold text-text"><input type="checkbox" className="check" checked={allChecked} onChange={toggleAll} /> {t('전체 선택')}</label>
             {sel.length > 0 && (
               <div className="flex items-center gap-2">
                 <span className="text-text-secondary">{allChecked ? '전체 선택' : `${sel.length}개 선택`}</span>
@@ -114,7 +114,7 @@ function DrawRows({ list, compact, dense, selectable }: { list: Donation[]; comp
           {list.map((d) => (
             <li key={d.id} data-id={d.id} className={`border-b border-line-subtle ${d.completed ? 'muted-row text-text-tertiary' : playingIds.includes(d.id) ? 'playing-row' : ''}`}>
               <div className="flex gap-2 px-[14px] py-2.5">
-                {selectable && <input type="checkbox" aria-label="선택" className="accent-brand mt-1" disabled={d.completed} checked={checked.has(d.id)} onChange={() => toggle(d.id)} />}
+                {selectable && <input type="checkbox" aria-label="선택" className="check mt-1" disabled={d.completed} checked={checked.has(d.id)} onChange={() => toggle(d.id)} />}
                 <button className="flex-1 min-w-0 text-left" onClick={() => setOpen((v) => (v === d.id ? null : d.id))}>
                   <div className="flex justify-between gap-2">
                     <div className="flex items-baseline gap-1.5 min-w-0">
@@ -123,7 +123,7 @@ function DrawRows({ list, compact, dense, selectable }: { list: Donation[]; comp
                     </div>
                     <div className="text-right shrink-0">
                       <Cash value={d.cash} className={d.completed ? '' : 'text-text'} />
-                      <div className="text-caption text-text-tertiary flex items-center gap-0.5 justify-end">{relativeTime(d.createdAt, now)}{open === d.id ? <ChevronUp size={11} /> : <ChevronDown size={11} />}</div>
+                      <div className="text-caption text-text-tertiary flex items-center gap-0.5 justify-end">{relativeTime(d.createdAt, now)}{open === d.id ? <ChevronUpIcon size={11} /> : <ChevronDownIcon size={11} />}</div>
                     </div>
                   </div>
                   <div className={`mt-1 ${d.completed ? '' : 'text-text-body'} ${open === d.id ? '' : 'truncate'}`} translate="no">{d.title} / <b className="font-semibold">{d.item}</b></div>
@@ -147,11 +147,11 @@ function DrawRows({ list, compact, dense, selectable }: { list: Donation[]; comp
               <th className="w-[58px] h-8 pl-[14px] pr-1 text-left">
                 <div className="relative flex items-center gap-0.5">
                   <Tooltip label="완료" side="bottom">
-                    <input type="checkbox" aria-label="전체 선택" className="accent-brand" checked={allChecked} onChange={toggleAll} />
+                    <input type="checkbox" aria-label="전체 선택" className="check" checked={allChecked} onChange={toggleAll} />
                   </Tooltip>
                   {sel.length > 0 && (
                     <Tooltip label="완료" side="bottom">
-                      <button aria-label="완료 메뉴" onClick={() => setMenuOpen((v) => !v)} className="p-0.5 rounded-tag text-text-secondary hover:bg-surface-raised"><ChevronDown size={13} /></button>
+                      <button aria-label="완료 메뉴" onClick={() => setMenuOpen((v) => !v)} className="p-0.5 rounded-tag text-text-secondary hover:bg-surface-raised"><ChevronDownIcon size={13} /></button>
                     </Tooltip>
                   )}
                   {menuOpen && sel.length > 0 && (
@@ -166,14 +166,14 @@ function DrawRows({ list, compact, dense, selectable }: { list: Donation[]; comp
             <ResizableTh col="draw.cash" width={col.cash} className="text-right">{t('후원 캐시')}</ResizableTh>
             <ResizableTh col="draw.name" width={col.name}>뽑기 이름</ResizableTh>
             <ResizableTh col="draw.prize" fill>상품</ResizableTh>
-            <ResizableTh col="draw.time" width={132} min={72} handle="left" className="!px-[14px] text-right">{t('일시')}</ResizableTh>
+            <ResizableTh col="draw.time" width={132} restOf="draw.prize" className="!px-[14px] text-right">{t('일시')}</ResizableTh>
           </tr>
         </thead>
         <tbody>
           {list.map((d) => (
             <tr key={d.id} data-id={d.id} tabIndex={0} className={`group h-[46px] border-b border-line-subtle ${d.completed ? 'muted-row text-text-tertiary' : playingIds.includes(d.id) ? 'playing-row text-text-body' : 'text-text-body hover:bg-surface-sunken'}`}>
               {selectable && (
-                <td className="pl-[14px] pr-1"><input type="checkbox" aria-label="선택" className="accent-brand" disabled={d.completed} checked={checked.has(d.id)} onChange={() => toggle(d.id)} /></td>
+                <td className="pl-[14px] pr-1"><input type="checkbox" aria-label="선택" className="check" disabled={d.completed} checked={checked.has(d.id)} onChange={() => toggle(d.id)} /></td>
               )}
               <td className={`px-2.5 ${selectable ? '' : 'pl-[14px]'}`}>
                 <div className="flex items-baseline gap-1.5 min-w-0">
@@ -224,7 +224,7 @@ function DrawSearch({ compact, dense }: { compact: boolean; dense: boolean }) {
         <div className="relative flex-1">
           <input ref={input} value={query.keyword} onChange={(e) => setQuery({ ...query, keyword: e.target.value })} placeholder="뽑기 검색" className={`${fieldClass} w-full pr-7`} />
           {query.keyword && (
-            <button type="button" aria-label="검색어 지우기" onClick={() => { setQuery({ ...query, keyword: '' }); input.current?.focus(); }} className="absolute right-1.5 top-1/2 -translate-y-1/2 p-0.5 text-text-tertiary hover:text-text"><X size={13} /></button>
+            <button type="button" aria-label="검색어 지우기" onClick={() => { setQuery({ ...query, keyword: '' }); input.current?.focus(); }} className="absolute right-1.5 top-1/2 -translate-y-1/2 p-0.5 text-text-tertiary hover:text-text"><CloseIcon size={13} /></button>
           )}
         </div>
         <Button type="submit" size="sm">검색</Button>
@@ -260,7 +260,7 @@ function SearchOptions({ boards, value, onClose, onSearch }: { boards: { id: str
     <Modal title="뽑기 검색 옵션" onClose={onClose} footer={<Button onClick={() => onSearch(q)}>검색</Button>}>
       <div className="p-5 grid grid-cols-[72px_1fr] gap-x-3 gap-y-3 items-center text-body">
         <label htmlFor="opt-board" className="font-semibold text-text-secondary">뽑기 이름</label>
-        <select id="opt-board" className={field} value={q.boardId} onChange={(e) => setQ({ ...q, boardId: e.target.value })}>
+        <select id="opt-board" className={`${field} select`} value={q.boardId} onChange={(e) => setQ({ ...q, boardId: e.target.value })}>
           <option value="all">전체</option>
           {boards.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
         </select>
@@ -272,7 +272,7 @@ function SearchOptions({ boards, value, onClose, onSearch }: { boards: { id: str
         </div>
         <label htmlFor="opt-field" className="font-semibold text-text-secondary">검색어</label>
         <div className="flex gap-1.5">
-          <select id="opt-field" className={`${field} w-28 shrink-0`} value={q.field} onChange={(e) => setQ({ ...q, field: e.target.value as DrawSearchQuery['field'] })}>
+          <select id="opt-field" className={`${field} select w-28 shrink-0`} value={q.field} onChange={(e) => setQ({ ...q, field: e.target.value as DrawSearchQuery['field'] })}>
             <option value="all">전체</option>
             <option value="nickname">닉네임 (ID)</option>
             <option value="cash">후원 금액</option>

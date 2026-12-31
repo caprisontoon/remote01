@@ -1,7 +1,7 @@
 // PC 리모컨 상단 바 (p9, p13): 리모컨 아이콘 · 공지 · 실시간 연결 상태 · 알림(종) · 설정 · (설치형) 압정/창 버튼.
 // 알림 버튼(AlarmButton)과 설치형 창 버튼(WindowControls)은 모바일 화면(MobileApp) 머리줄에서도 함께 쓴다.
 // 데이터: 공지·알림·실시간 연결 상태는 dataStore(useData), 설정 열기는 uiStore. 창 조작은 platform.ts의 desktop.window.
-import { Bell, Copy, Megaphone, Minus, Pin, Settings, Square, X } from 'lucide-react';
+import { BellIcon, CloseIcon, MaximizeIcon, MegaphoneIcon, MinusIcon, PinIcon, RestoreIcon, SettingsIcon } from '../components/icons';
 import { useCallback, useState } from 'react';
 import { api } from '../state/app';
 import { uiStore } from '../state/ui';
@@ -15,7 +15,7 @@ import { RemoconIcon } from '../components/Brand';
 import { createStore, useStore } from '../state/store';
 
 /** 상단 바 아이콘 버튼: 36×36 사각(radius-control) + 1px line */
-const barButton = 'w-9 h-9 rounded-control border border-line flex items-center justify-center text-text-secondary hover:text-text hover:bg-surface-raised transition-colors';
+const barButton = 'w-9 h-9 soft-key flex items-center justify-center';
 
 /** 창 버튼: 테두리 없이 hover 때만 바탕 */
 const captionButton = 'w-[42px] h-9 rounded-control flex items-center justify-center text-text-secondary hover:text-text hover:bg-surface-raised transition-colors';
@@ -49,7 +49,7 @@ export function TitleBar() {
         <AlarmButton />
         <Tooltip label={t('설정')} side="bottom">
           <button aria-label={t('설정')} onClick={() => uiStore.set({ settingsOpen: true })} className={barButton}>
-            <Settings size={17} />
+            <SettingsIcon size={20} />
           </button>
         </Tooltip>
         {desktop && (
@@ -85,16 +85,16 @@ export function WindowControls({ narrow = false, pin = true }: { narrow?: boolea
   return (
     <div className={`app-no-drag flex items-center ${narrow ? 'gap-1' : 'gap-1.5'}`}>
       {pin && <Tooltip label="항상 맨 앞에" side="bottom">
-        <button aria-label="압정" aria-pressed={pinned} onClick={() => { desktop!.window.setPinned(!pinned); winStore.set({ pinned: !pinned }); }} className={pinned ? `${barButton} !bg-brand-tint !text-link` : barButton}>
-          <Pin size={15} className={pinned ? 'fill-current' : ''} />
+        <button aria-label="압정" aria-pressed={pinned} onClick={() => { desktop!.window.setPinned(!pinned); winStore.set({ pinned: !pinned }); }} className={pinned ? `${barButton} soft-key-on` : barButton}>
+          <PinIcon size={18} />
         </button>
       </Tooltip>}
       <div className={`flex items-center ${narrow ? '' : 'ml-1'}`}>
-        <button aria-label="최소화" onClick={desktop.window.minimize} className={caption}><Minus size={16} /></button>
+        <button aria-label="최소화" onClick={desktop.window.minimize} className={caption}><MinusIcon size={16} /></button>
         <button aria-label="최대화" onClick={() => { desktop!.window.toggleMaximize(); if (!desktop!.window.onMaximized) winStore.set({ maximized: !maximized }); }} className={caption}>
-          {maximized ? <Copy size={13} /> : <Square size={13} />}
+          {maximized ? <RestoreIcon size={15} /> : <MaximizeIcon size={13} />}
         </button>
-        <button aria-label="닫기" onClick={desktop.window.close} className={`${caption} hover:!bg-danger hover:!text-white`}><X size={16} /></button>
+        <button aria-label="닫기" onClick={desktop.window.close} className={`${caption} hover:!bg-danger hover:!text-white`}><CloseIcon size={16} /></button>
       </div>
     </div>
   );
@@ -110,8 +110,8 @@ export function AlarmButton({ align = 'right' }: { align?: 'right' | 'left' }) {
   const ref = useOutsideClick<HTMLDivElement>(close, open);
   const unread = alarms.filter((a) => !a.read).length;
   const bell = (
-    <button aria-label={t('알림')} aria-expanded={open} onClick={() => setOpen((v) => !v)} className={`relative ${barButton}`}>
-      <Bell size={17} />
+    <button aria-label={t('알림')} aria-expanded={open} onClick={() => setOpen((v) => !v)} className={`relative ${barButton} ${open ? 'soft-key-on' : ''}`}>
+      <BellIcon size={20} />
       <Badge count={unread} className="absolute -top-1.5 -right-1.5" />
     </button>
   );
@@ -140,7 +140,7 @@ export function AlarmButton({ align = 'right' }: { align?: 'right' | 'left' }) {
                     className={`w-full flex items-start gap-3 px-4 py-2.5 text-left ${a.read ? 'bg-surface hover:bg-surface-sunken' : 'bg-brand-tint hover:brightness-110'}`}
                   >
                     <span aria-hidden className={`mt-0.5 shrink-0 w-7 h-7 rounded-full flex items-center justify-center text-white ${settle ? 'bg-danger' : 'bg-brand'}`}>
-                      {settle ? <span className="text-[0.8125rem] font-extrabold leading-none">C</span> : <Megaphone size={14} />}
+                      {settle ? <span className="text-[0.8125rem] font-extrabold leading-none">C</span> : <MegaphoneIcon size={16} />}
                     </span>
                     <span className="min-w-0 flex flex-col gap-0.5">
                       <span className={`text-body line-clamp-2 ${a.read ? 'text-text-secondary' : 'font-bold text-text'}`}>{a.title}</span>

@@ -5,9 +5,9 @@
 // 웹 리모컨은 투네이션 서버에 연결할 수 없어(dataSource.ts의 canUseServer) 이 안내를 보이지 않는다.
 // 그림은 실제 화면을 작게 흉내 낸 것이다. 로그인 화면·설정 화면 문구가 바뀌면 여기 그림의 문구도 맞춘다.
 import {
-  ArrowRight, Building2, Check, ChevronLeft, ChevronRight, Copy, FileDown, KeyRound, LifeBuoy, Monitor,
-  MousePointerClick, Radio, RotateCcw, ShieldAlert, UserRound, WifiOff, X,
-} from 'lucide-react';
+  ArrowRightIcon, BuildingIcon, CheckIcon, ChevronLeftIcon, ChevronRightIcon, ClickIcon, CloseIcon, CopyIcon, FileDownIcon,
+  HelpIcon, KeyIcon, MonitorIcon, ResetIcon, ShieldAlertIcon, SignalIcon, UserIcon, WifiOffIcon,
+} from '../components/icons';
 import { useState, type ReactNode } from 'react';
 import { Button, IconButton } from '../components/ui';
 import { dataSource, switchDataSource } from '../lib/dataSource';
@@ -26,17 +26,17 @@ export function DevServerBanner() {
   return (
     <div className="w-full max-w-sm mt-3 rounded-card border border-brand-tint-line bg-brand-tint p-4 text-text">
       <div className="flex items-center gap-2 text-caption font-semibold text-link">
-        <Building2 size={15} /> 투네이션 직원용 · 개발 서버 연결
+        <BuildingIcon size={17} /> 투네이션 직원용 · 개발 서버 연결
       </div>
       {/* 3단계 요약: 글 대신 아이콘과 짧은 이름으로 흐름을 보여 준다 */}
       <ol className="mt-3 flex items-center justify-between gap-1">
         {[
-          { icon: <Building2 size={18} />, label: '사내망 연결' },
-          { icon: <MousePointerClick size={18} />, label: '개발 서버로 전환' },
-          { icon: <KeyRound size={18} />, label: '로그인' },
+          { icon: <BuildingIcon size={20} />, label: '사내망 연결' },
+          { icon: <ClickIcon size={20} />, label: '개발 서버로 전환' },
+          { icon: <KeyIcon size={20} />, label: '로그인' },
         ].map((s, i) => (
           <li key={s.label} className="contents">
-            {i > 0 && <ArrowRight size={14} className="shrink-0 text-text-tertiary" aria-hidden />}
+            {i > 0 && <ArrowRightIcon size={16} className="shrink-0 text-text-tertiary" aria-hidden />}
             <div className="flex-1 min-w-0 flex flex-col items-center gap-1 text-center">
               <span className="relative w-9 h-9 rounded-pill bg-surface border border-brand-tint-line text-link flex items-center justify-center">
                 {s.icon}
@@ -68,9 +68,9 @@ export function DevServerGuide({ onClose, start = GUIDE_STEP.prepare }: { onClos
     <div className="fixed inset-0 z-modal flex items-center justify-center bg-scrim p-3 pt-12 sm:p-6 sm:pt-12">
       <div ref={ref} role="dialog" aria-modal aria-label="개발 서버 연결 안내" className="pop w-full max-w-3xl max-h-full flex flex-col rounded-card bg-surface border border-line shadow-float text-text overflow-hidden">
         <div className="h-11 shrink-0 flex items-center gap-2 pl-4 pr-2 border-b border-line">
-          <Building2 size={16} className="text-link" />
+          <BuildingIcon size={18} className="text-link" />
           <h2 className="text-title-widget truncate">개발 서버 연결 안내</h2>
-          <IconButton label="닫기" onClick={onClose} className="ml-auto"><X size={16} /></IconButton>
+          <IconButton label="닫기" onClick={onClose} className="ml-auto"><CloseIcon size={16} /></IconButton>
         </div>
         <div className="flex-1 min-h-0 flex flex-col sm:flex-row">
           {/* 단계 목록: 넓으면 왼쪽 세로, 좁으면 위쪽 가로 점 */}
@@ -84,7 +84,7 @@ export function DevServerGuide({ onClose, start = GUIDE_STEP.prepare }: { onClos
                     className={`w-full flex items-center gap-2 rounded-control p-1.5 sm:px-2 text-left text-caption ${i === step ? 'bg-brand-tint text-link font-semibold' : 'text-text-secondary hover:bg-surface-sunken'}`}
                   >
                     <span className={`w-6 h-6 shrink-0 rounded-pill flex items-center justify-center text-micro font-bold ${i < step ? 'bg-live text-white' : i === step ? 'bg-brand text-text-on-brand' : 'bg-surface border border-line text-text-tertiary'}`}>
-                      {i < step ? <Check size={13} /> : i + 1}
+                      {i < step ? <CheckIcon size={13} /> : i + 1}
                     </span>
                     <span className="hidden sm:inline">{name}</span>
                   </button>
@@ -99,8 +99,8 @@ export function DevServerGuide({ onClose, start = GUIDE_STEP.prepare }: { onClos
         </div>
         <div className="shrink-0 flex items-center gap-2 px-4 py-3 border-t border-line">
           <span className="text-caption text-text-tertiary">{step + 1} / {STEPS.length}</span>
-          <Button variant="secondary" className="ml-auto" disabled={step === 0} onClick={() => setStep(step - 1)}><ChevronLeft size={15} className="inline -mt-0.5" /> 이전</Button>
-          {last ? <Button onClick={onClose}>닫기</Button> : <Button onClick={() => setStep(step + 1)}>다음 <ChevronRight size={15} className="inline -mt-0.5" /></Button>}
+          <Button variant="secondary" className="ml-auto" disabled={step === 0} onClick={() => setStep(step - 1)}><ChevronLeftIcon size={15} className="inline -mt-0.5" /> 이전</Button>
+          {last ? <Button onClick={onClose}>닫기</Button> : <Button onClick={() => setStep(step + 1)}>다음 <ChevronRightIcon size={15} className="inline -mt-0.5" /></Button>}
         </div>
       </div>
     </div>
@@ -112,9 +112,9 @@ export function DevServerGuide({ onClose, start = GUIDE_STEP.prepare }: { onClos
 /** 1. 준비물 세 가지 */
 function PrepareStep() {
   const items = [
-    { icon: <Building2 size={26} />, title: '사내망', desc: '회사 네트워크 또는 VPN', sub: 'dev.toon.at은 사내망에서만 열려요' },
-    { icon: <UserRound size={26} />, title: '개발 서버 계정', desc: 'dev.toon.at 크리에이터 계정', sub: '운영(toon.at) 계정과 따로일 수 있어요' },
-    { icon: <Monitor size={26} />, title: '설치형 리모컨', desc: '지금 이 프로그램', sub: '웹 리모컨은 개발 서버에 연결할 수 없어요', done: true },
+    { icon: <BuildingIcon size={26} />, title: '사내망', desc: '회사 네트워크 또는 VPN', sub: 'dev.toon.at은 사내망에서만 열려요' },
+    { icon: <UserIcon size={26} />, title: '개발 서버 계정', desc: 'dev.toon.at 크리에이터 계정', sub: '운영(toon.at) 계정과 따로일 수 있어요' },
+    { icon: <MonitorIcon size={26} />, title: '설치형 리모컨', desc: '지금 이 프로그램', sub: '웹 리모컨은 개발 서버에 연결할 수 없어요', done: true },
   ];
   return (
     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -122,7 +122,7 @@ function PrepareStep() {
         <div key={it.title} className="rounded-card border border-line bg-surface-raised p-4 flex sm:flex-col items-center sm:text-center gap-3">
           <span className="relative w-14 h-14 shrink-0 rounded-pill bg-brand-tint text-link flex items-center justify-center">
             {it.icon}
-            {it.done && <span className="absolute -right-1 -bottom-1 w-5 h-5 rounded-pill bg-live text-white flex items-center justify-center"><Check size={12} /></span>}
+            {it.done && <span className="absolute -right-1 -bottom-1 w-5 h-5 rounded-pill bg-live text-white flex items-center justify-center"><CheckIcon size={12} /></span>}
           </span>
           <div className="min-w-0">
             <div className="text-body font-semibold">{it.title}</div>
@@ -146,7 +146,7 @@ function SwitchStep() {
           <div className="h-5 rounded bg-brand/70" />
           <div className="mt-1 rounded-control border-2 border-brand ring-4 ring-brand/30 animate-pulse bg-brand-tint px-1.5 py-1 text-[10px] font-semibold text-link text-center">개발 서버로 전환</div>
         </MiniScreen>
-        <ArrowRight size={22} className="text-link rotate-90 sm:rotate-0" aria-hidden />
+        <ArrowRightIcon size={22} className="text-link rotate-90 sm:rotate-0" aria-hidden />
         {/* 후: 개발 서버 로그인 화면 */}
         <MiniScreen caption="바뀐 뒤: 개발 서버 로그인">
           <div className="text-[10px] text-center text-text-tertiary">투네이션 서버 · <b className="text-text-secondary">dev.toon.at</b></div>
@@ -155,10 +155,10 @@ function SwitchStep() {
           <div className="h-4 rounded border border-line-strong" />
         </MiniScreen>
       </div>
-      <Tip icon={<RotateCcw size={14} />}>누르면 리모컨이 잠깐 다시 열려요. 다음부터는 켤 때 바로 개발 서버 로그인 화면이 나와요.</Tip>
+      <Tip icon={<ResetIcon size={16} />}>누르면 리모컨이 잠깐 다시 열려요. 다음부터는 켤 때 바로 개발 서버 로그인 화면이 나와요.</Tip>
       {dataSource === 'mock'
         ? <Button className="w-full sm:w-auto" onClick={() => switchDataSource('server')}>지금 개발 서버로 전환</Button>
-        : <p className="flex items-center gap-1.5 text-caption font-semibold text-live"><Check size={15} /> 지금 개발 서버 로그인 화면이에요. 다음 단계로 넘어가세요.</p>}
+        : <p className="flex items-center gap-1.5 text-caption font-semibold text-live"><CheckIcon size={15} /> 지금 개발 서버 로그인 화면이에요. 다음 단계로 넘어가세요.</p>}
     </div>
   );
 }
@@ -171,9 +171,9 @@ function LoginStep() {
         title="투네이션 로그인"
         badge="추천"
         flow={[
-          { icon: <MousePointerClick size={16} />, text: '버튼 누르기' },
-          { icon: <KeyRound size={16} />, text: '로그인 창에서 아이디·SNS 로그인' },
-          { icon: <Check size={16} />, text: '창이 닫히고 자동 연결' },
+          { icon: <ClickIcon size={18} />, text: '버튼 누르기' },
+          { icon: <KeyIcon size={18} />, text: '로그인 창에서 아이디·SNS 로그인' },
+          { icon: <CheckIcon size={16} />, text: '창이 닫히고 자동 연결' },
         ]}
         pros={['모든 기능 사용', '크루 후원까지']}
       >
@@ -186,9 +186,9 @@ function LoginStep() {
       <MethodCard
         title="웹 리모컨 주소로 연결"
         flow={[
-          { icon: <Copy size={16} />, text: '크리에이터 페이지 리모컨 창의 주소 복사' },
-          { icon: <MousePointerClick size={16} />, text: '로그인 화면 입력칸에 붙여 넣기' },
-          { icon: <Check size={16} />, text: '[웹 리모컨 주소로 연결]' },
+          { icon: <CopyIcon size={18} />, text: '크리에이터 페이지 리모컨 창의 주소 복사' },
+          { icon: <ClickIcon size={18} />, text: '로그인 화면 입력칸에 붙여 넣기' },
+          { icon: <CheckIcon size={16} />, text: '[웹 리모컨 주소로 연결]' },
         ]}
         pros={['로그인 창 없이 바로']}
         cons={['크루 후원은 안 돼요']}
@@ -196,9 +196,9 @@ function LoginStep() {
         {/* 주소창 그림: 실제 주소의 키는 가린다 */}
         <div className="rounded-control border border-line bg-surface p-2 space-y-1.5">
           <div className="flex items-center gap-1 rounded border border-line-strong px-1.5 h-5 text-[9px] text-text-secondary">
-            <span className="truncate">dev.toon.at/widget/controller/••••••</span><Copy size={10} className="ml-auto shrink-0 text-link" />
+            <span className="truncate">dev.toon.at/widget/controller/••••••</span><CopyIcon size={12} className="ml-auto shrink-0 text-link" />
           </div>
-          <div className="text-[9px] text-danger font-semibold flex items-center gap-1"><ShieldAlert size={10} /> 이 주소는 비밀번호처럼 다뤄 주세요</div>
+          <div className="text-[9px] text-danger font-semibold flex items-center gap-1"><ShieldAlertIcon size={12} /> 이 주소는 비밀번호처럼 다뤄 주세요</div>
         </div>
       </MethodCard>
     </div>
@@ -229,14 +229,14 @@ function CheckStep() {
           <div className="text-micro font-semibold text-text-tertiary mb-2">② 테스트 후원 보내 보기</div>
           <div className="space-y-1">
             <div className="rounded-control bg-brand-tint border border-brand-tint-line px-2 py-1.5 flex items-center gap-2 text-caption pop">
-              <Radio size={13} className="text-link" /><span className="font-semibold">텍스트</span><span className="text-text-secondary truncate">테스트 후원</span><span className="ml-auto font-mono font-semibold">1,000</span>
+              <SignalIcon size={15} className="text-link" /><span className="font-semibold">텍스트</span><span className="text-text-secondary truncate">테스트 후원</span><span className="ml-auto font-mono font-semibold">1,000</span>
             </div>
             <MiniLine w="w-full" /><MiniLine w="w-5/6" />
           </div>
           <p className="mt-2 text-micro text-text-tertiary">dev.toon.at에서 후원하면 후원 리스트 맨 위에 바로 들어와요.</p>
         </div>
       </div>
-      <Tip icon={<Radio size={14} />}>선택: '재생 중인 후원' 강조를 쓰려면 같은 화면의 [통합 알림창 주소]에 개발 서버 알림창 주소를 넣어 주세요.</Tip>
+      <Tip icon={<SignalIcon size={16} />}>선택: '재생 중인 후원' 강조를 쓰려면 같은 화면의 [통합 알림창 주소]에 개발 서버 알림창 주소를 넣어 주세요.</Tip>
     </div>
   );
 }
@@ -244,11 +244,11 @@ function CheckStep() {
 /** 5. 자주 생기는 문제와 해결 */
 function HelpStep() {
   const cases = [
-    { icon: <WifiOff size={18} />, tone: 'text-warning-text', problem: '로그인 창이 하얗게 비어 있어요', fix: '사내망(VPN)에 연결됐는지 확인' },
-    { icon: <Radio size={18} />, tone: 'text-warning-text', problem: "'실시간 연결 중…'에서 멈춰요", fix: '설정 > 투네이션 연동 > 웹소켓 주소를 비우고 [저장]' },
-    { icon: <ShieldAlert size={18} />, tone: 'text-danger', problem: "빨간 '운영 서버' 경고가 떠요", fix: '주소가 toon.at(운영)이에요. 조작이 실제 방송에 반영되니 dev 주소인지 확인' },
-    { icon: <FileDown size={18} />, tone: 'text-link', problem: '그 밖에 안 될 때', fix: '[연동 기록 저장] 파일을 개발 담당자에게 전달 (비밀값은 가려져요)' },
-    { icon: <RotateCcw size={18} />, tone: 'text-text-secondary', problem: '체험용으로 돌아가고 싶어요', fix: '로그인 화면 아래 [체험용 목업 데이터로 돌아가기]' },
+    { icon: <WifiOffIcon size={20} />, tone: 'text-warning-text', problem: '로그인 창이 하얗게 비어 있어요', fix: '사내망(VPN)에 연결됐는지 확인' },
+    { icon: <SignalIcon size={20} />, tone: 'text-warning-text', problem: "'실시간 연결 중…'에서 멈춰요", fix: '설정 > 투네이션 연동 > 웹소켓 주소를 비우고 [저장]' },
+    { icon: <ShieldAlertIcon size={20} />, tone: 'text-danger', problem: "빨간 '운영 서버' 경고가 떠요", fix: '주소가 toon.at(운영)이에요. 조작이 실제 방송에 반영되니 dev 주소인지 확인' },
+    { icon: <FileDownIcon size={20} />, tone: 'text-link', problem: '그 밖에 안 될 때', fix: '[연동 기록 저장] 파일을 개발 담당자에게 전달 (비밀값은 가려져요)' },
+    { icon: <ResetIcon size={20} />, tone: 'text-text-secondary', problem: '체험용으로 돌아가고 싶어요', fix: '로그인 화면 아래 [체험용 목업 데이터로 돌아가기]' },
   ];
   return (
     <ul className="grid grid-cols-1 md:grid-cols-2 gap-2">
@@ -257,11 +257,11 @@ function HelpStep() {
           <span className={`w-9 h-9 shrink-0 rounded-pill bg-surface border border-line flex items-center justify-center ${c.tone}`}>{c.icon}</span>
           <div className="min-w-0">
             <div className="text-body font-semibold">{c.problem}</div>
-            <div className="mt-0.5 text-caption text-text-secondary flex gap-1"><ArrowRight size={13} className="shrink-0 mt-0.5 text-link" /><span>{c.fix}</span></div>
+            <div className="mt-0.5 text-caption text-text-secondary flex gap-1"><ArrowRightIcon size={15} className="shrink-0 mt-0.5 text-link" /><span>{c.fix}</span></div>
           </div>
         </li>
       ))}
-      <li className="md:col-span-2 flex items-center gap-2 text-caption text-text-tertiary pt-1"><LifeBuoy size={14} /> 이 안내는 로그인 화면의 [연결 안내 보기]로 언제든 다시 볼 수 있어요.</li>
+      <li className="md:col-span-2 flex items-center gap-2 text-caption text-text-tertiary pt-1"><HelpIcon size={16} /> 이 안내는 로그인 화면의 [연결 안내 보기]로 언제든 다시 볼 수 있어요.</li>
     </ul>
   );
 }

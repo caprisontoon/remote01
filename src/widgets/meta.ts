@@ -1,20 +1,9 @@
 // 위젯 정보: 이름·설명·Dock 아이콘·최소 크기·Dock/모바일 목록 순서.
 // 컴포넌트를 불러오지 않아 어디서든 가볍게 쓸 수 있다 (컴포넌트 연결은 registry.tsx).
 import {
-  Box,
-  Clapperboard,
-  Gauge,
-  HandCoins,
-  List,
-  Megaphone,
-  MessageSquareText,
-  Bell,
-  Timer,
-  Users,
-  Volume2,
-  Vote,
-  type LucideIcon,
-} from 'lucide-react';
+  BellIcon, ChatIcon, CrewIcon, DonationsIcon, DrawBoxIcon, MegaphoneIcon, PendingIcon, QuickIcon, UsageIcon, VideoIcon, VolumeIcon, VoteIcon,
+  type RemoteIcon,
+} from '../components/icons';
 import type { WidgetId } from '../types';
 
 export interface WidgetMeta {
@@ -22,7 +11,7 @@ export interface WidgetMeta {
   title: string;
   /** 모바일 리모컨 위젯 목록 설명 (p107) */
   description: string;
-  icon: LucideIcon;
+  icon: RemoteIcon;
 }
 
 // 최소 크기는 Ground Control과 같은 규칙을 쓴다.
@@ -33,18 +22,18 @@ export const PANEL_MIN_RATIO = 0.1;
 export const WIDGET_MIN = { width: 80, height: 40 };
 
 export const WIDGETS: Record<WidgetId, WidgetMeta> = {
-  donations: { id: 'donations', title: '후원 리스트', description: '받은 후원 목록', icon: List },
-  quick: { id: 'quick', title: '퀵 제어', description: '일시정지 / 스킵', icon: Gauge },
-  pending: { id: 'pending', title: '대기 중인 후원', description: '소통을 기다리는 후원', icon: Timer },
-  volume: { id: 'volume', title: '볼륨 제어', description: '각 기능별 볼륨 조절', icon: Volume2 },
-  usage: { id: 'usage', title: '후원 사용', description: '각 기능 별 사용 ON/OFF 설정', icon: HandCoins },
-  alerts: { id: 'alerts', title: '후원 알림', description: '각 기능 별 알림 ON/OFF 설정', icon: Bell },
-  video: { id: 'video', title: '영상 후원 제어', description: '영상 후원 재생 기능 설정', icon: Clapperboard },
-  drawRemain: { id: 'drawRemain', title: '뽑기 잔여 수량', description: '소진형 뽑기 수량 확인', icon: Box },
-  vote: { id: 'vote', title: '투표', description: '투표 후원 프리셋 설정', icon: Vote },
-  crew: { id: 'crew', title: '크루 후원', description: '크루 후원 방송 관리', icon: Users },
-  toneAd: { id: 'toneAd', title: '투네애드', description: '투네애드 광고 관리', icon: Megaphone },
-  chat: { id: 'chat', title: '채팅', description: '방송 채팅 모니터링', icon: MessageSquareText },
+  donations: { id: 'donations', title: '후원 리스트', description: '받은 후원 목록', icon: DonationsIcon },
+  quick: { id: 'quick', title: '퀵 제어', description: '일시정지 / 스킵', icon: QuickIcon },
+  pending: { id: 'pending', title: '대기 중인 후원', description: '소통을 기다리는 후원', icon: PendingIcon },
+  volume: { id: 'volume', title: '볼륨 제어', description: '각 기능별 볼륨 조절', icon: VolumeIcon },
+  usage: { id: 'usage', title: '후원 사용', description: '각 기능 별 사용 ON/OFF 설정', icon: UsageIcon },
+  alerts: { id: 'alerts', title: '후원 알림', description: '각 기능 별 알림 ON/OFF 설정', icon: BellIcon },
+  video: { id: 'video', title: '영상 후원 제어', description: '영상 후원 재생 기능 설정', icon: VideoIcon },
+  drawRemain: { id: 'drawRemain', title: '뽑기 잔여 수량', description: '소진형 뽑기 수량 확인', icon: DrawBoxIcon },
+  vote: { id: 'vote', title: '투표', description: '투표 후원 프리셋 설정', icon: VoteIcon },
+  crew: { id: 'crew', title: '크루 후원', description: '크루 후원 방송 관리', icon: CrewIcon },
+  toneAd: { id: 'toneAd', title: '투네애드', description: '투네애드 광고 관리', icon: MegaphoneIcon },
+  chat: { id: 'chat', title: '채팅', description: '방송 채팅 모니터링', icon: ChatIcon },
 };
 
 /** Dock 아이콘 정렬 순서 (p10 ③). 후원 리스트는 닫을 수 없어 Dock에 없다. */

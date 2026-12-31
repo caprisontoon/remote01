@@ -28,6 +28,8 @@
   --line-subtle: 238 240 243; /* #EEF0F3 */
   /* 라이트 조정: 보조 버튼·입력칸·꺼진 토글 테두리가 흰 바탕에서 3:1 이상이 되도록 #D0D5DD → #868FA0 */
   --line-strong: 134 143 160; /* #868FA0 */
+  --volume-fill: 176 206 250;
+  --volume-edge: 0 106 245;
   --line-control: 134 143 160; /* #868FA0 */
 
   /* [v1.2] BI 잉크 */
@@ -49,6 +51,15 @@
   --warning-text: 181 71 8; /* #B54708 */
   --text-on-warning: 26 18 5; /* #1A1205 */
   --danger: 217 45 32; /* #D92D20 */
+  /* 투표 예약 표시 (2.17.14) */
+  --reserved: 124 58 237; /* #7C3AED */
+
+  /* Dock 바: 위젯 위로 올라와도 묻히지 않게 위젯 바탕과 다른 색 + 진한 테두리 + 둘레 띠 (2.17.15) */
+  --dock: 220 232 250; /* #DCE8FA */
+  --dock-line: 143 176 224; /* #8FB0E0 */
+  --dock-hover: 196 215 243; /* #C4D7F3 */
+  --dock-icon: #5f7190;
+  --dock-shadow: 0 0 0 3px rgba(255, 255, 255, 0.7), 0 12px 30px rgba(16, 40, 80, 0.32);
 
   --shadow-float: 0 12px 32px rgba(16, 24, 40, 0.14);
   /* 모달 뒤 가림막: 라이트는 옅게 */
@@ -65,24 +76,27 @@
   color-scheme: light;
 }
 
+/* 다크: 브랜드 파랑이 살짝 감도는 어두운색. 위젯 제목줄과 선은 본문과 또렷이 구분되게 밝다 (2.17.13) */
 .dark {
-  --canvas: 14 15 18; /* #0E0F12 */
-  --surface: 23 25 30; /* #17191E */
-  --surface-raised: 31 34 40; /* #1F2228 */
-  --surface-sunken: 27 30 35; /* #1B1E23 */
-  --surface-head: 35 39 46; /* #23272E */
-  --brand-tint: 31 43 62; /* #1F2B3E */
-  --brand-tint-line: 39 62 93; /* #273E5D */
+  --canvas: 13 17 24; /* #0D1118 */
+  --surface: 20 26 37; /* #141A25 */
+  --surface-raised: 29 37 50; /* #1D2532 */
+  --surface-sunken: 25 32 45; /* #19202D */
+  --surface-head: 38 50 68; /* #263244 */
+  --brand-tint: 28 48 80; /* #1C3050 */
+  --brand-tint-line: 46 82 134; /* #2E5286 */
 
-  --line: 38 42 49; /* #262A31 */
-  --line-subtle: 34 37 43; /* #22252B */
-  --line-strong: 46 51 59; /* #2E333B */
-  --line-control: 53 58 67; /* #353A43 */
+  --line: 53 66 87; /* #354257 */
+  --line-subtle: 38 49 66; /* #263142 */
+  --line-strong: 69 84 110; /* #45546E */
+  --volume-fill: 18 69 145;
+  --volume-edge: 81 156 255;
+  --line-control: 99 118 150; /* #637696 */
 
   --text: 242 244 247; /* #F2F4F7 */
   --text-body: 208 213 221; /* #D0D5DD */
-  --text-secondary: 163 169 180; /* #A3A9B4 */
-  --text-tertiary: 141 148 160; /* #8D94A0 */
+  --text-secondary: 169 180 198; /* #A9B4C6 */
+  --text-tertiary: 149 163 184; /* #95A3B8 */
   --text-on-brand: 255 255 255; /* #FFFFFF */
   /* [v1.2] BI 라이트 블루 */
   --link: 168 205 255; /* #A8CDFF */
@@ -98,10 +112,17 @@
   --text-on-warning: 26 18 5; /* #1A1205 */
   --danger: 240 68 56; /* #F04438 */
 
+  /* Dock 바 (2.17.15) */
+  --dock: 43 58 84; /* #2B3A54 */
+  --dock-line: 91 115 156; /* #5B739C */
+  --dock-hover: 60 79 112; /* #3C4F70 */
+  --dock-icon: #a9b7cf;
+  --dock-shadow: 0 0 0 3px rgba(5, 8, 13, 0.55), 0 14px 34px rgba(0, 0, 0, 0.7);
+
   --shadow-float: 0 12px 32px rgba(0, 0, 0, 0.5);
   --scrim: rgba(0, 0, 0, 0.5);
   --shadow-knob: 0 4px 11px rgba(0, 0, 0, 0.17);
-  --slider-track: var(--line-control);
+  --slider-track: var(--line-strong);
 
   /* 방송 스튜디오 */
   --danger-text: 255 122 112; /* #FF7A70 */
@@ -220,6 +241,74 @@ textarea,
 }
 
 /*
+ * 볼륨 제어 위젯의 채움 막대 (2.17.20): 줄 전체가 슬라이더다. 채운 길이는 .slider와 같이 --fill로 받는다.
+ * 창이 낮으면 줄 높이를 24px까지 줄여 더 많이 보이게 하고, 넓으면 두 칸으로 나눈다.
+ */
+.volume-widget {
+  --row-min: 24px;
+  --rows-max: 276px; /* 7줄이 이보다 커지지 않게 (한 줄 약 34px) */
+  height: 100%;
+  padding: 8px;
+  container-type: inline-size;
+}
+.volume-rows {
+  display: grid;
+  gap: 5px;
+  grid-auto-rows: minmax(var(--row-min), 1fr);
+  min-height: min(100%, var(--rows-max));
+}
+.volume-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+  padding: 0 9px;
+  overflow: hidden;
+  border-radius: 7px;
+  background: linear-gradient(to right, rgb(var(--volume-fill)) var(--fill), rgb(var(--surface-sunken)) var(--fill));
+  box-shadow: inset 0 0 0 1px rgb(var(--line));
+  font-size: 13px;
+  line-height: 18px;
+}
+.volume-row:hover { box-shadow: inset 0 0 0 1px rgb(var(--live)); }
+.volume-row:has(:focus-visible) { box-shadow: inset 0 0 0 2px rgb(var(--live)); }
+.volume-row input {
+  -webkit-appearance: none;
+  appearance: none;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+/* 손잡이 폭이 크면 누른 자리와 채움 끝이 어긋난다 */
+.volume-row input::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 2px; height: 100%; }
+.volume-row input::-moz-range-thumb { width: 2px; height: 100%; border: 0; }
+@media (pointer: coarse) {
+  .volume-widget { --row-min: 34px; } /* 손가락으로 누를 크기 */
+}
+/* 휴대폰은 폭이 340px을 넘어도 세로 자리가 넉넉해, 막대를 길게 쓰도록 한 칸으로 둔다 */
+@media (pointer: fine) {
+  @container (min-width: 340px) {
+    .volume-rows { grid-template-columns: 1fr 1fr; min-height: min(100%, calc(var(--rows-max) * 4 / 7)); }
+  }
+}
+/* 한 칸이 넓을 때만 채움 끝에 진한 선을 긋는다. 좁으면 이름·숫자와 겹친다 */
+@container ((min-width: 232px) and (max-width: 339.9px)) or (min-width: 480px) {
+  .volume-row-edge::before {
+    content: '';
+    position: absolute;
+    inset: 0 auto 0 calc(var(--fill) - 3px);
+    width: 3px;
+    background: rgb(var(--volume-edge));
+  }
+}
+
+/*
  * 슬라이더 (토큰 문서 §5 [v1.1]): 브라우저 기본 모양 대신 직접 그린다.
  * 트랙 4px(라이트 line-strong, 다크 line-control), 채운 부분 brand, 손잡이 16px 흰 원 + 1px line-strong + 약한 그림자.
  * 채운 길이는 요소의 --fill(0~100%)로 받는다. 키보드 조작(←→, Home/End)은 input[type=range] 기본 동작 그대로.
@@ -270,3 +359,77 @@ textarea,
   border-radius: 4px;
 }
 
+
+/*
+ * 버튼 모양. 앱 아이콘처럼 도톰한 면으로 그리고, 켜짐/꺼짐은 색과 면(채움/비움)을 함께 바꿔 한눈에 구분한다 (2.17.12).
+ */
+@layer components {
+  /* 켜진 버튼 바탕: 앱 아이콘 파랑(#519CFF)에서 버튼 파랑으로 */
+  :root { --key-on: linear-gradient(180deg, #4f9bff 0%, #1c78f6 100%); --key-lip: rgba(255,255,255,.95); --key-edge: rgba(16,24,40,.10); --key-top: #ffffff; --key-bottom: #f1f3f7; --key-line: #d5dae2; --icon-off: #8a94a6; }
+  .dark { --key-lip: rgba(255,255,255,.07); --key-edge: rgba(0,0,0,.4); --key-top: #2a364a; --key-bottom: #202838; --key-line: #404e64; --icon-off: #8492aa; }
+
+  /* 보통 버튼: 살짝 솟은 면 */
+  .soft-key { border-radius: 9px; border: 1px solid var(--key-line); background: linear-gradient(180deg, var(--key-top), var(--key-bottom)); box-shadow: inset 0 1px 0 var(--key-lip), 0 1px 2px var(--key-edge); color: rgb(var(--text-secondary)); transition: color .15s, filter .15s, box-shadow .15s; }
+  .soft-key:hover { color: rgb(var(--text)); filter: brightness(1.04); }
+  .soft-key:active { box-shadow: inset 0 1px 3px var(--key-edge); }
+  div.soft-key { color: rgb(var(--text)); }
+  .soft-key-strong { color: rgb(var(--text)); }
+  .soft-key-on, .soft-key-on:hover { border-color: rgb(var(--brand-tint-line)); background: rgb(var(--brand-tint)); color: rgb(var(--link)); }
+  .soft-key-danger { color: rgb(var(--danger-text)); }
+  .soft-key-danger:hover { background: rgb(var(--danger)); border-color: rgb(var(--danger)); color: #fff; }
+  .soft-key-paused, div.soft-key-paused, .soft-key-paused:hover { background: linear-gradient(180deg, #ffc46b, #ffa92e); border-color: #f29a17; color: rgb(var(--text-on-warning)); box-shadow: inset 0 1px 0 rgba(255,255,255,.4), 0 1px 2px var(--key-edge); }
+  /* 중요한 버튼 */
+  .solid-key { border-radius: 9px; background: linear-gradient(180deg, #2b84ff, rgb(var(--brand))); color: #fff; box-shadow: inset 0 1px 0 rgba(255,255,255,.28), 0 1px 2px var(--key-edge); transition: filter .15s; }
+  .solid-key:hover { filter: brightness(1.07); }
+  .solid-key-danger { background: linear-gradient(180deg, #f4584c, #d92d20); }
+  .solid-key:disabled, .soft-key:disabled { background: rgb(var(--surface-sunken)); color: rgb(var(--text-tertiary)); box-shadow: inset 0 0 0 1px rgb(var(--line)); filter: none; }
+  /* 나란한 버튼 줄: 폭을 똑같이 나누고, 좁아서 글자가 다 안 들어가면 다음 줄로 넘긴다 (글자가 버튼 밖으로 나가던 문제, 2.17.14) */
+  .action-row { display: flex; flex-wrap: wrap; gap: 6px; }
+  .action-row > button { flex: 1 1 0; min-width: max-content; padding-inline: 8px; }
+  /* 퀵 제어의 둥근 버튼 (로고의 동그라미) */
+  .round-key { width: 26px; height: 26px; border-radius: 99px; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; background: var(--key-on); color: #fff; box-shadow: inset 0 1px 0 rgba(255,255,255,.35); }
+  .soft-key-paused .round-key { background: rgb(var(--text-on-warning)); color: #ffc46b; box-shadow: none; }
+  /* 토글: 켜지면 손잡이가 로고의 고리 모양 */
+  .toggle-on { background: linear-gradient(180deg, #2b84ff, rgb(var(--brand))); }
+  .toggle-off { background: rgb(var(--line-strong)); }
+  .toggle-knob { background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.25); }
+  .toggle-on .toggle-knob { background: radial-gradient(circle, rgb(var(--brand)) 0 24%, #fff 29%); }
+  .dark .toggle-off .toggle-knob { background: #a3a9b4; }
+
+  /* 완료·차단한 행은 종류 아이콘도 흐리게 */
+  .muted-row .kind-icon { filter: grayscale(1); opacity: .55; }
+
+  /* 체크박스: 브라우저 기본 모양 대신 버튼·토글과 같은 면 */
+  .check { appearance: none; width: 17px; height: 17px; margin: 0; flex-shrink: 0; border-radius: 5px; border: 1.5px solid rgb(var(--line-control)); background: rgb(var(--surface)) center / 13px no-repeat; cursor: pointer; transition: border-color .15s, background-color .15s; }
+  .check:hover { border-color: rgb(var(--live)); }
+  .check:checked { border-color: transparent; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.6l4.6 4.6L19.2 7'/%3E%3C/svg%3E") center / 13px no-repeat, linear-gradient(180deg, #2b84ff, rgb(var(--brand))); background-origin: border-box; background-clip: border-box; }
+  .check:indeterminate { border-color: transparent; background: linear-gradient(#fff, #fff) center / 8px 2.5px no-repeat, linear-gradient(180deg, #2b84ff, rgb(var(--brand))) border-box; }
+  .check:disabled { opacity: .45; cursor: default; }
+
+  /* 선택 목록: 닫힌 모양은 입력칸 + 화살표. 펼친 목록까지 꾸미는 것(base-select)은 크로미움 135부터라, 안 되는 브라우저에서는 펼친 목록만 기본 모양이다 */
+  .select { appearance: none; padding-right: 30px; cursor: pointer; text-overflow: ellipsis; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237b89a1' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5.4 9.2l6.6 6.6 6.6-6.6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 9px center; background-size: 14px; }
+  .select:hover { border-color: rgb(var(--live)); }
+  @supports (appearance: base-select) {
+    .select, .select::picker(select) { appearance: base-select; }
+    .select { align-items: center; overflow: hidden; white-space: nowrap; }
+    .select::picker-icon { display: none; }
+    .select::picker(select) { margin: 5px 0; padding: 5px; border: 1px solid rgb(var(--line)); border-radius: 12px; background: rgb(var(--surface)); color: rgb(var(--text)); box-shadow: var(--shadow-float); }
+    .select option { min-height: 32px; padding: 0 10px; border-radius: 8px; gap: 8px; align-items: center; }
+    .select option:hover, .select option:focus-visible { background: rgb(var(--surface-sunken)); outline: none; }
+    .select option:checked { background: rgb(var(--brand-tint)); color: rgb(var(--link)); font-weight: 600; }
+    .select option:disabled { color: rgb(var(--text-tertiary)); background: none; font-weight: 400; }
+    .select option::checkmark { order: 1; margin-left: auto; content: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23519cff' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4.8 12.6l4.8 4.8L19.4 7'/%3E%3C/svg%3E"); }
+    .select option:disabled::checkmark { display: none; }
+  }
+
+  /* Dock */
+  .dock-bar { --icon-off: var(--dock-icon); background: rgb(var(--dock)); border: 1px solid rgb(var(--dock-line)); box-shadow: var(--dock-shadow); }
+  .dock-key { border-radius: 12px; color: var(--icon-off); transition: color .15s, background .15s, box-shadow .15s; }
+  .dock-key:hover { color: rgb(var(--text)); }
+  .dock-key-paused, .dock-key-paused:hover { background: linear-gradient(180deg, #ffc46b, #ffa92e); color: rgb(var(--text-on-warning)); }
+
+  .dock-key:not(.dock-key-on, .dock-key-paused):hover { background: rgb(var(--dock-hover)); }
+  .dock-key-on, .dock-key-on:hover { background: var(--key-on); color: #fff; box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 3px 8px rgba(28,120,246,.35); }
+  /* 모바일 위젯 목록·분리 창 제목 앞의 아이콘 칸 (켜고 끄는 버튼이 아니라 늘 파란 바탕) */
+  .icon-tile { display: flex; align-items: center; justify-content: center; border-radius: 11px; background: var(--key-on); color: #fff; box-shadow: inset 0 1px 0 rgba(255,255,255,.35); }
+}

@@ -8,7 +8,10 @@
 //   - 크리에이터 페이지에서 디자인을 바꾸면 dataStore.wallpaperConf로 와서 바로 반영된다.
 // 카드 위치·크기는 서버 형식 그대로 화면에 대한 0~1 비율이고, 계산(이동·크기 조절·저장 요청 만들기)은 lib/wallpaper.ts에 있다.
 // 이 창은 기존 앱 디자인(어두운 배경·고정 색)을 그대로 옮겨서, 리모컨 디자인 토큰 대신 색을 직접 쓴다.
-import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Copy, ExternalLink, Eye, EyeOff, ImageIcon, RotateCcw, Save, Trash2, X } from 'lucide-react';
+import {
+  ChevronLeftIcon, ChevronRightIcon, CloseIcon, CopyIcon, DetachIcon, EyeIcon, EyeOffIcon, FirstIcon, ImageIcon,
+  LastIcon, ResetIcon, SaveIcon, TrashIcon,
+} from '../components/icons';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { api } from '../state/app';
 import { useData } from '../lib/hooks';
@@ -235,11 +238,11 @@ export function WallpaperWindow() {
     <div className="h-screen flex flex-col bg-[#1a1e29] text-white select-none overflow-hidden">
       {/* 타이틀바 (설치형: 이 줄을 끌어서 창 이동) */}
       <div className="app-drag h-[30px] shrink-0 flex items-center gap-2 pl-4 bg-[#12151d] border-b border-white/10">
-        <ImageIcon size={14} className="text-[#519cff]" />
+        <ImageIcon size={16} className="text-[#519cff]" />
         <span className="text-[12px] font-bold">벽지 관리창</span>
         {dirty && <span className="text-[11px] text-[#ffb547]">· 저장하지 않은 변경</span>}
         <button aria-label="닫기" onClick={requestClose} className="app-no-drag ml-auto w-[38px] h-[30px] flex items-center justify-center text-white/70 hover:text-white hover:bg-[#e5484d]">
-          <X size={15} />
+          <CloseIcon size={15} />
         </button>
       </div>
 
@@ -303,14 +306,14 @@ export function WallpaperWindow() {
           {/* 툴바: 초기화 · 방송 화면에서 숨김 · 저장 */}
           <div className="absolute top-2 left-1/2 -translate-x-1/2 z-[1000] flex items-center gap-2 rounded-[12px] bg-[#1a1e29]/95 border border-white/10 px-3 py-2 shadow-lg">
             <ToolButton label="벽지 초기화" onClick={() => setDialog('reset')} disabled={saving || (!items.length && !original.length)}>
-              <RotateCcw size={16} />
+              <ResetIcon size={18} />
             </ToolButton>
             <ToolButton label={board.disabled ? '방송 화면에 보이기 (지금 숨김)' : '방송 화면에서 숨기기'} onClick={() => void toggleHidden()} active={board.disabled}>
-              {board.disabled ? <EyeOff size={16} /> : <Eye size={16} />}
+              {board.disabled ? <EyeOffIcon size={18} /> : <EyeIcon size={18} />}
             </ToolButton>
             <Button size="sm" className="min-w-[85px]" disabled={!dirty || saving} onClick={() => void save()}>
               <span className="inline-flex items-center gap-1.5">
-                <Save size={14} /> {saving ? '저장 중…' : '저장'}
+                <SaveIcon size={16} /> {saving ? '저장 중…' : '저장'}
               </span>
             </Button>
           </div>
@@ -361,7 +364,7 @@ function StageBackground({ hidden, empty }: { hidden: boolean; empty: boolean })
       </div>
       {hidden && (
         <div className="absolute bottom-3 left-1/2 -translate-x-1/2 rounded-[8px] bg-black/60 px-3 py-1.5 text-[12px] text-white/80 flex items-center gap-1.5">
-          <EyeOff size={13} /> 방송 화면에서 벽지가 숨겨져 있습니다.
+          <EyeOffIcon size={15} /> 방송 화면에서 벽지가 숨겨져 있습니다.
         </div>
       )}
     </div>
@@ -532,7 +535,7 @@ function FallbackImage({ urls, className }: { urls: string[]; className?: string
   // 주소 목록 내용이 바뀔 때만 처음 후보로 (배열은 그릴 때마다 새로 만들어져, 배열로 비교하면 이미지가 깜빡인다)
   const key = urls.join('|');
   useEffect(() => setI(0), [key]);
-  if (i >= urls.length) return <div className={`${className} flex items-center justify-center text-white/40`}><ImageIcon size={20} /></div>;
+  if (i >= urls.length) return <div className={`${className} flex items-center justify-center text-white/40`}><ImageIcon size={22} /></div>;
   return <img src={urls[i]} alt="" draggable={false} className={className} onError={() => setI((n) => n + 1)} />;
 }
 
@@ -549,13 +552,13 @@ function FloatingBox({ item, stage, onImage, onCopy, onDelete }: { item: Wallpap
   return (
     <div className="absolute z-[900] flex gap-1 rounded-[12px] bg-white p-1 shadow-lg" style={{ top, left, width: boxW }} onPointerDown={(e) => e.stopPropagation()}>
       <button aria-label="이미지 바꾸기" title="이미지 바꾸기" className={btn} onClick={onImage}>
-        <ImageIcon size={18} />
+        <ImageIcon size={20} />
       </button>
       <button aria-label="복사" title="복사" className={btn} onClick={onCopy}>
-        <Copy size={18} />
+        <CopyIcon size={20} />
       </button>
       <button aria-label="삭제" title="삭제 (Delete)" className={`${btn} hover:!text-[#e5484d]`} onClick={onDelete}>
-        <Trash2 size={18} />
+        <TrashIcon size={20} />
       </button>
     </div>
   );
@@ -581,7 +584,7 @@ function ImagePicker({ item, board, stage, onPick, onRevert, onClose }: { item: 
       <div className="flex items-center justify-between mb-2">
         <h2 className="text-[13px] font-bold">벽지 이미지 커스텀</h2>
         <button aria-label="닫기" className="w-6 h-6 rounded flex items-center justify-center text-white/70 hover:bg-white/10" onClick={onClose}>
-          <X size={14} />
+          <CloseIcon size={14} />
         </button>
       </div>
       <div className="grid grid-cols-2 gap-2">
@@ -603,19 +606,19 @@ function ImagePicker({ item, board, stage, onPick, onRevert, onClose }: { item: 
       </div>
       {last > 1 && (
         <div className="mt-2 flex items-center justify-center gap-1 text-[12px]">
-          <button aria-label="처음" className={nav} disabled={page === 1} onClick={() => setPage(1)}><ChevronsLeft size={13} /></button>
-          <button aria-label="이전" className={nav} disabled={page === 1} onClick={() => setPage(page - 1)}><ChevronLeft size={13} /></button>
+          <button aria-label="처음" className={nav} disabled={page === 1} onClick={() => setPage(1)}><FirstIcon size={13} /></button>
+          <button aria-label="이전" className={nav} disabled={page === 1} onClick={() => setPage(page - 1)}><ChevronLeftIcon size={13} /></button>
           {pages.slice(0, 5).map((p) => (
             <button key={p} className={`min-w-6 h-6 px-1 rounded ${p === page ? 'bg-[#519cff] text-white' : 'text-white/70 hover:bg-white/10'}`} onClick={() => setPage(p)}>{p}</button>
           ))}
-          <button aria-label="다음" className={nav} disabled={page === last} onClick={() => setPage(page + 1)}><ChevronRight size={13} /></button>
-          <button aria-label="끝" className={nav} disabled={page === last} onClick={() => setPage(last)}><ChevronsRight size={13} /></button>
+          <button aria-label="다음" className={nav} disabled={page === last} onClick={() => setPage(page + 1)}><ChevronRightIcon size={13} /></button>
+          <button aria-label="끝" className={nav} disabled={page === last} onClick={() => setPage(last)}><LastIcon size={13} /></button>
         </div>
       )}
       <div className="mt-3 grid grid-cols-5 gap-2">
         <button className="col-span-2 h-9 rounded-[8px] bg-[#3d4356] text-[12px] font-semibold hover:brightness-110" onClick={onRevert}>되돌리기</button>
         <button className="col-span-3 h-9 rounded-[8px] bg-[#3084f2] text-[12px] font-semibold hover:brightness-110 inline-flex items-center justify-center gap-1" onClick={() => openUrl(board.settingsUrl)}>
-          <ExternalLink size={13} /> 추가 설정하기
+          <DetachIcon size={15} /> 추가 설정하기
         </button>
       </div>
     </div>

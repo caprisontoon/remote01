@@ -1,7 +1,7 @@
 // 리모컨 화면 공통 부품: 모달·확인창·토스트·툴팁·팝오버·금액 표시 등.
 // 상태(dataStore·api)에 기대는 부품은 여기, 상태 없이 관리자 웹과 함께 쓰는 기본 컨트롤은 primitives.tsx에 있다.
 // 리모컨 코드는 이 파일 하나만 불러오면 되도록 primitives의 부품도 다시 내보낸다.
-import { X } from 'lucide-react';
+import { CloseIcon } from './icons';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { api } from '../state/app';
@@ -23,7 +23,7 @@ export function Modal({ title, onClose, children, width = 'max-w-md', footer }: 
           <div className="flex items-center gap-2 pl-4 pr-2 h-11 shrink-0 border-b border-line">
             <h2 className="text-title-widget truncate">{title}</h2>
             <IconButton label="닫기" onClick={onClose} className="ml-auto">
-              <X size={16} />
+              <CloseIcon size={16} />
             </IconButton>
           </div>
         )}

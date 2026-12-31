@@ -8,7 +8,7 @@ await openWeb(p, { layout: layoutOf({ donations: { x: 0, y: 0, w: 1, h: 1 } }), 
 const has = async (t) => (await bodyText(p)).includes(t);
 
 ok(await has('후원 리스트'), '한국어로 시작');
-await p.locator('button').filter({ has: p.locator('svg.lucide-settings') }).first().click();
+await p.getByRole('button', { name: '설정', exact: true }).first().click();
 await p.waitForTimeout(400);
 const languages = [
   ['en', 'Donations', 'en'],

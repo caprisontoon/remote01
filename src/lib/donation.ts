@@ -32,15 +32,17 @@ export const KIND_LABEL: Record<DonationKind, string> = {
   twitchRaid: '트위치 레이드',
 };
 
-/** 필터 모달 항목 (p42). 왼쪽 열 = 투네이션 후원, 오른쪽 열 = 플랫폼 알림. */
-export const FILTER_LEFT: DonationKind[] = [
-  'text', 'signature', 'mini', 'voice', 'video', 'roulette', 'wishlist', 'vote', 'quest', 'drawing', 'gift', 'luckybox', 'play',
+/** 필터 창에서 묶어 보여 줄 후원 종류. 제목 앞 체크박스로 묶음째 켜고 끈다 (2.17.19, 그전에는 왼쪽·오른쪽 두 줄) */
+export const FILTER_GROUPS: { title: string; kinds: DonationKind[] }[] = [
+  {
+    title: '투네이션 후원',
+    kinds: ['text', 'signature', 'mini', 'voice', 'video', 'roulette', 'wishlist', 'vote', 'quest', 'drawing', 'gift', 'luckybox', 'play', 'creatorTts'],
+  },
+  { title: '유튜브', kinds: ['ytSubscribe', 'ytSuperchat', 'ytMembership'] },
+  { title: '치지직', kinds: ['chzzkSubscribe', 'chzzkCheese'] },
+  { title: '트위치', kinds: ['twitchSubscribe', 'twitchFollow', 'twitchBits', 'twitchGiftSub', 'twitchGiftSubCount', 'twitchRaid'] },
 ];
-export const FILTER_RIGHT: DonationKind[] = [
-  'ytSubscribe', 'ytSuperchat', 'ytMembership', 'chzzkSubscribe', 'chzzkCheese', 'twitchSubscribe', 'twitchFollow',
-  'twitchBits', 'twitchGiftSub', 'twitchGiftSubCount', 'twitchRaid', 'creatorTts',
-];
-export const FILTER_KINDS: DonationKind[] = [...FILTER_LEFT, ...FILTER_RIGHT];
+export const FILTER_KINDS: DonationKind[] = FILTER_GROUPS.flatMap((group) => group.kinds);
 
 /** '게임'과 '뽑기'는 별도 탭, 나머지는 통합 알림 탭 (p41 ①). */
 export function tabOf(kind: DonationKind): ListTab {

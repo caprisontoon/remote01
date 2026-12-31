@@ -1,6 +1,6 @@
 // 채팅 위젯: 방송 채팅을 모니터링용으로 보여 준다 (dataStore.chat). 채팅 한 줄 HTML·표시 규칙은 chat/engine.ts.
 // 채팅이 자주 들어와도 가볍도록 React가 목록을 그리지 않고, 새 줄만 DOM에 직접 덧붙인다 (아래 useLayoutEffect).
-import { Minus, Plus, RotateCcw } from 'lucide-react';
+import { MinusIcon, PlusIcon, ResetIcon } from '../components/icons';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { api } from '../state/app';
 import { useData, useSettings } from '../lib/hooks';
@@ -84,8 +84,8 @@ export default function Chat() {
     <div className="h-full flex flex-col">
       <div className="shrink-0 flex items-center gap-2 px-3 py-2 border-b border-line text-caption text-text-secondary">
         <span className="whitespace-nowrap">텍스트 크기</span>
-        <button type="button" aria-label="텍스트 작게" disabled={pct <= CHAT_SIZE_MIN} onClick={() => setSize(pct - CHAT_SIZE_STEP)} className="w-6 h-6 shrink-0 rounded-control border border-line-strong bg-surface-raised text-text flex items-center justify-center disabled:opacity-40">
-          <Minus size={13} />
+        <button type="button" aria-label="텍스트 작게" disabled={pct <= CHAT_SIZE_MIN} onClick={() => setSize(pct - CHAT_SIZE_STEP)} className="w-6 h-6 shrink-0 !rounded-[7px] soft-key soft-key-strong flex items-center justify-center">
+          <MinusIcon size={13} />
         </button>
         <input
           type="range"
@@ -98,13 +98,13 @@ export default function Chat() {
           aria-label="텍스트 크기"
           style={{ ['--fill' as string]: `${fill}%` }}
         />
-        <button type="button" aria-label="텍스트 크게" disabled={pct >= CHAT_SIZE_MAX} onClick={() => setSize(pct + CHAT_SIZE_STEP)} className="w-6 h-6 shrink-0 rounded-control border border-line-strong bg-surface-raised text-text flex items-center justify-center disabled:opacity-40">
-          <Plus size={13} />
+        <button type="button" aria-label="텍스트 크게" disabled={pct >= CHAT_SIZE_MAX} onClick={() => setSize(pct + CHAT_SIZE_STEP)} className="w-6 h-6 shrink-0 !rounded-[7px] soft-key soft-key-strong flex items-center justify-center">
+          <PlusIcon size={13} />
         </button>
         <output className="min-w-[40px] text-right font-num font-semibold text-text tabular-nums">{pct}%</output>
         {/* 기본 크기(100%)로 되돌리기 */}
-        <button type="button" aria-label="텍스트 크기 100%로 맞추기" title="100%로 맞추기" disabled={pct === 100} onClick={() => setSize(100)} className="w-6 h-6 shrink-0 rounded-control border border-line-strong bg-surface-raised text-text flex items-center justify-center disabled:opacity-40">
-          <RotateCcw size={12} />
+        <button type="button" aria-label="텍스트 크기 100%로 맞추기" title="100%로 맞추기" disabled={pct === 100} onClick={() => setSize(100)} className="w-6 h-6 shrink-0 !rounded-[7px] soft-key soft-key-strong flex items-center justify-center">
+          <ResetIcon size={14} />
         </button>
       </div>
       <div className="relative flex-1 min-h-0 overflow-hidden">

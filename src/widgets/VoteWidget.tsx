@@ -1,6 +1,6 @@
 // 투표 위젯: 투표가 없으면 만들기 화면(VoteSetup), 진행·정지·예약 중이면 진행 화면(VoteRunning).
 // 상태는 dataStore.vote, 동작은 api.startVote·pauseVote·setVoteTime 등.
-import { CalendarClock, X } from 'lucide-react';
+import { CloseIcon, ScheduleIcon } from '../components/icons';
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../state/app';
 import { useData, useNow } from '../lib/hooks';
@@ -9,6 +9,7 @@ import { VOTE_ITEM_MAX, VOTE_ITEM_TEXT_MAX, emptyVoteForm, validateVote, voteDur
 import type { VoteForm } from '../types';
 import { Button, Confirm, Toggle, fieldClass } from '../components/ui';
 import { dateTime as fmt, pad2 } from '../lib/format';
+import { VOTE_STATUS_CLASS } from './voteStatus';
 
 /** 투표 (p74~78) */
 export default function VoteWidget() {
@@ -54,7 +55,7 @@ function VoteSetup() {
   return (
     <div className="h-full flex flex-col">
       <div className="flex-1 overflow-auto p-3 space-y-3 text-body">
-        <select aria-label="투표 프리셋 설정" defaultValue="" onChange={(e) => applyPreset(Number(e.target.value))} className={field}>
+        <select aria-label="투표 프리셋 설정" defaultValue="" onChange={(e) => applyPreset(Number(e.target.value))} className={`${field} select`}>
           <option value="" disabled>투표 프리셋 설정</option>
           {presets.map((p, i) => <option key={p.name} value={i}>{p.name}</option>)}
         </select>
@@ -66,14 +67,15 @@ function VoteSetup() {
 
         <div>
           <span className="font-semibold text-text">투표 시간</span>
-          <div className="mt-1 flex items-center gap-1">
+          {/* 시·분·초를 한 줄에 똑같이 나누고, 한 칸이 5.25rem보다 좁아질 때만 다음 줄로 넘긴다 */}
+          <div className="mt-1 flex flex-wrap items-center gap-1">
             {(['hours', 'minutes', 'seconds'] as const).map((k, i) => (
-              <span key={k} className="flex items-center gap-1">
+              <span key={k} className="flex flex-1 min-w-[5.25rem] items-center gap-1">
                 <input
                   ref={i === 0 ? (el) => { refs.current.time = el; } : undefined}
                   aria-label={['시간', '분', '초'][i]}
                   inputMode="numeric"
-                  className={`${field} w-14 text-center`}
+                  className={`${field} min-w-0 text-center`}
                   placeholder="00"
                   value={form[k]}
                   onChange={(e) => set({ [k]: digits(e.target.value).slice(0, i === 0 ? 3 : 2) })}
@@ -115,7 +117,7 @@ function VoteSetup() {
                   onChange={(e) => set({ items: form.items.map((x, j) => (j === i ? e.target.value : x)) })}
                 />
                 {form.items.length > 2 && (
-                  <button aria-label="항목 삭제" onClick={() => set({ items: form.items.filter((_, j) => j !== i) })} className="w-[30px] shrink-0 rounded-control text-text-tertiary hover:text-text hover:bg-surface-raised flex items-center justify-center"><X size={14} /></button>
+                  <button aria-label="항목 삭제" onClick={() => set({ items: form.items.filter((_, j) => j !== i) })} className="w-[30px] shrink-0 rounded-control text-text-tertiary hover:text-text hover:bg-surface-raised flex items-center justify-center"><CloseIcon size={14} /></button>
                 )}
               </div>
             ))}
@@ -127,7 +129,7 @@ function VoteSetup() {
 
         <div className="rounded-card bg-surface-raised border border-line p-2.5 space-y-2">
           <div className="flex items-center justify-between">
-            <span className="font-semibold text-text flex items-center gap-1"><CalendarClock size={14} /> 투표 시작 예약</span>
+            <span className="font-semibold text-text flex items-center gap-1"><ScheduleIcon size={16} /> 투표 시작 예약</span>
             <Toggle size="sm" on={form.reserve} onChange={(v) => set({ reserve: v })} label="투표 시작 예약" />
           </div>
           {form.reserve && (
@@ -151,7 +153,7 @@ function VoteRunning() {
   const now = useNow();
   const [confirmEnd, setConfirmEnd] = useState(false);
   const f = vote.form!;
-  const status = vote.status;
+  const status = vote.status as keyof typeof VOTE_STATUS_CLASS; // 투표가 없을 때(idle)는 이 화면을 그리지 않는다
   // 시간 수정: 투표 시간 칸을 고친 뒤 [시간 수정]을 누르면 새 총 시간으로 바뀐다 (기존 앱과 같은 방식)
   const [time, setTime] = useState({ hours: f.hours, minutes: f.minutes, seconds: f.seconds });
   const timeRef = useRef<HTMLInputElement | null>(null);
@@ -181,7 +183,7 @@ function VoteRunning() {
     <div className="h-full flex flex-col text-body">
       <div className="flex-1 overflow-auto p-3 space-y-3">
         <div className="flex items-center gap-2">
-          <span className={`px-2 py-0.5 rounded-tag text-micro font-bold whitespace-nowrap ${status === 'running' ? 'bg-danger text-white' : status === 'paused' ? 'bg-warning text-text-on-warning' : 'bg-line-strong text-text'}`}>
+          <span className={`px-2 py-0.5 rounded-tag text-micro font-bold whitespace-nowrap ${VOTE_STATUS_CLASS[status]}`}>
             {status === 'running' ? '투표 진행 중' : status === 'paused' ? '투표 정지 중' : '예약 대기 중'}
           </span>
           {status === 'running' && vote.endsAt && <span className="font-num font-semibold text-link">- {hms(vote.endsAt - now)}</span>}
@@ -195,7 +197,7 @@ function VoteRunning() {
           </div>
           <div>
             {label('투표 시간')}
-            <div className="flex items-center gap-1">
+            <div className="flex flex-wrap items-center gap-1">
               {(['hours', 'minutes', 'seconds'] as const).map((k, i) => (
                 <span key={k} className="flex items-center gap-1">
                   <input
@@ -253,7 +255,7 @@ function VoteRunning() {
         </section>
       </div>
       {/* 하단 고정 (p80 ①): 시간 수정 · 정지/재개(예약 중이면 예약 대기 중) · 종료 */}
-      <div className="shrink-0 p-2.5 grid grid-cols-3 gap-1.5 border-t border-line">
+      <div className="shrink-0 p-2.5 action-row border-t border-line">
         <Button onClick={modify}>{t('시간 수정')}</Button>
         {status === 'running' && <Button variant="secondary" onClick={() => api.pauseVote()}>{t('투표 정지')}</Button>}
         {status === 'paused' && <Button variant="secondary" onClick={() => api.resumeVote()}>{t('투표 재개')}</Button>}

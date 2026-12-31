@@ -1,6 +1,6 @@
 // 위젯 공통 틀: 제목줄(제목·닫기·압정·창 분리 버튼) + 본문. 캔버스·분리 창에서 모든 위젯을 이 틀로 감싼다.
 // 모바일 화면은 이 틀 없이 본문만 전체 화면으로 그린다 (그래서 WidgetHeader가 틀 밖일 때를 따로 처리한다).
-import { ExternalLink, Pin, Undo2, X } from 'lucide-react';
+import { CloseIcon, DetachIcon, PinIcon, UndoIcon } from '../components/icons';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useT } from '../lib/i18n';
@@ -8,7 +8,6 @@ import type { WidgetId } from '../types';
 import { WIDGETS, isFixedWidget } from '../widgets/meta';
 import { IconButton, Tooltip } from '../components/ui';
 import { WidgetErrorBoundary } from '../components/ErrorBoundary';
-import { Symbol } from '../components/Brand';
 import { useStore } from '../state/store';
 import { uiStore } from '../state/ui';
 import { FOCUS_MS } from './focusWidget';
@@ -51,7 +50,7 @@ export function WidgetFrame({
   onTogglePin,
   floating,
   dimmed,
-  symbol,
+  showIcon,
   onDetach,
   onReattach,
 }: {
@@ -66,8 +65,8 @@ export function WidgetFrame({
   floating?: boolean;
   /** 캔버스에서 끌려 나가는 중인 원래 자리 (흐리게) */
   dimmed?: boolean;
-  /** 독립창처럼 작은 자리에서 제목 앞에 투네이션 심볼을 보인다 (토큰 문서 §6) */
-  symbol?: boolean;
+  /** 분리 창: 제목 앞에 Dock의 켜진 아이콘을 보인다. 창이 여럿일 때 어느 위젯인지 바로 알아보게 (2.17.13) */
+  showIcon?: boolean;
   /** 웹: [창 분리] 버튼 (설치형은 제목줄을 끌어내서 분리한다). 위젯 틀 요소를 넘긴다 */
   onDetach?: (frame: HTMLElement) => void;
   /** 웹 분리 창: [메인 창으로 되돌리기] 버튼 */
@@ -75,6 +74,7 @@ export function WidgetFrame({
 }) {
   const t = useT();
   const meta = WIDGETS[id];
+  const WidgetIcon = meta.icon;
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   // 다른 위젯이 이 위젯을 가리키면(focusWidget) 잠깐 테두리를 강조한다
   const focusAt = useStore(uiStore, (s) => (s.focus?.id === id ? s.focus.at : 0));
@@ -97,7 +97,11 @@ export function WidgetFrame({
         className={`h-[44px] shrink-0 flex items-stretch gap-3 pl-[14px] pr-2 bg-surface-head border-b border-line select-none ${onHeaderPointerDown ? 'cursor-grab active:cursor-grabbing' : ''}`}
       >
         {/* 제목이 먼저 자리를 갖고(한 줄 말줄임), 제목줄 조작은 남는 폭 안에서 줄어든다 */}
-        {symbol && <Symbol height={12} className="self-center shrink-0 -mr-1" />}
+        {showIcon && (
+          <span className="self-center shrink-0 w-[26px] h-[26px] !rounded-[8px] icon-tile -ml-1 -mr-1">
+            <WidgetIcon size={17} />
+          </span>
+        )}
         <h2 className="self-center shrink-0 max-w-[60%] text-title-widget truncate">{t(meta.title)}</h2>
         {/* 빈 곳은 제목줄과 같이 끌어서 이동, 탭·버튼을 누를 때만 드래그를 막는다 */}
         <div ref={setSlot} className="flex-1 min-w-0 overflow-hidden flex items-stretch gap-2" onPointerDown={stopOnControl} />
@@ -105,28 +109,28 @@ export function WidgetFrame({
           {onReattach && (
             <Tooltip label="메인 창으로 되돌리기" side="bottom">
               <IconButton label="메인 창으로 되돌리기" onClick={onReattach}>
-                <Undo2 size={14} />
+                <UndoIcon size={16} />
               </IconButton>
             </Tooltip>
           )}
           {onDetach && (
             <Tooltip label="창 분리" side="bottom">
               <IconButton label="창 분리" onClick={(e) => onDetach((e.currentTarget as HTMLElement).closest('section')!)}>
-                <ExternalLink size={14} />
+                <DetachIcon size={17} />
               </IconButton>
             </Tooltip>
           )}
           {onTogglePin && !isFixedWidget(id) && (
             <Tooltip label={t('압정')} side="bottom">
               <IconButton label={t('압정')} aria-pressed={pinned} active={pinned} onClick={onTogglePin}>
-                <Pin size={14} className={pinned ? 'fill-current' : ''} />
+                <PinIcon size={17} />
               </IconButton>
             </Tooltip>
           )}
           {onClose && !isFixedWidget(id) && (
             <Tooltip label={t('위젯 닫기')} side="bottom">
               <IconButton label={t('위젯 닫기')} onClick={onClose}>
-                <X size={15} />
+                <CloseIcon size={15} />
               </IconButton>
             </Tooltip>
           )}

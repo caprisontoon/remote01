@@ -12,7 +12,10 @@
 //
 // 포인터 캡처(setPointerCapture): 끄는 동안 포인터가 손잡이 밖·창 밖으로 나가도 그 요소가 계속 이벤트를 받게 한다.
 // 그래서 pointermove/up을 window가 아니라 잡은 요소에 붙인다. 캡처를 잃으면 버튼이 눌려 있는 동안은 다시 잡고(keepCapture), 아니면 끌기를 끝낸다.
-import { ArrowLeftRight, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, PanelBottom, PanelLeft, PanelRight, PanelTop } from 'lucide-react';
+import {
+  ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, ChevronUpIcon, PanelBottomIcon, PanelLeftIcon, PanelRightIcon,
+  PanelTopIcon, SwapIcon,
+} from '../components/icons';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { api, layoutStore } from '../state/app';
 import { uiStore } from '../state/ui';
@@ -370,11 +373,11 @@ function removeFrom(tiles: Tiles, id: WidgetId): Tiles {
   return isFixedWidget(id) ? tiles : removeTile(tiles, id);
 }
 
-const DIRS: { dir: Exclude<DockDirection, 'center'>; Icon: typeof ChevronUp; cls: string }[] = [
-  { dir: 'top', Icon: ChevronUp, cls: 'left-1/2 -translate-x-1/2 top-0' },
-  { dir: 'bottom', Icon: ChevronDown, cls: 'left-1/2 -translate-x-1/2 bottom-0' },
-  { dir: 'left', Icon: ChevronLeft, cls: 'top-1/2 -translate-y-1/2 left-0' },
-  { dir: 'right', Icon: ChevronRight, cls: 'top-1/2 -translate-y-1/2 right-0' },
+const DIRS: { dir: Exclude<DockDirection, 'center'>; Icon: typeof ChevronUpIcon; cls: string }[] = [
+  { dir: 'top', Icon: ChevronUpIcon, cls: 'left-1/2 -translate-x-1/2 top-0' },
+  { dir: 'bottom', Icon: ChevronDownIcon, cls: 'left-1/2 -translate-x-1/2 bottom-0' },
+  { dir: 'left', Icon: ChevronLeftIcon, cls: 'top-1/2 -translate-y-1/2 left-0' },
+  { dir: 'right', Icon: ChevronRightIcon, cls: 'top-1/2 -translate-y-1/2 right-0' },
 ];
 
 /** 도킹 인디케이터: 위젯 중앙의 5방향 버튼 (p11). 위젯 추가·드레그 인 때는 중앙(위치 교환) 비활성. */
@@ -393,7 +396,7 @@ function DockIndicator({ target, active, centerDisabled }: { target: WidgetId; a
           aria-label="위치 교환"
           className={`${btn(active === 'center')} left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 ${centerDisabled ? 'opacity-30' : ''}`}
         >
-          <ArrowLeftRight size={18} className="pointer-events-none" />
+          <SwapIcon size={20} className="pointer-events-none" />
         </div>
       </div>
     </div>
@@ -402,11 +405,11 @@ function DockIndicator({ target, active, centerDisabled }: { target: WidgetId; a
 
 /** 엣지 인디케이터: 캔버스 상하좌우 4곳 (p11) */
 function EdgeIndicators({ active }: { active: CanvasEdge | null }) {
-  const items: { edge: CanvasEdge; Icon: typeof PanelTop; cls: string }[] = [
-    { edge: 'top', Icon: PanelTop, cls: 'top-2 left-1/2 -translate-x-1/2' },
-    { edge: 'bottom', Icon: PanelBottom, cls: 'bottom-2 left-1/2 -translate-x-1/2' },
-    { edge: 'left', Icon: PanelLeft, cls: 'left-2 top-1/2 -translate-y-1/2' },
-    { edge: 'right', Icon: PanelRight, cls: 'right-2 top-1/2 -translate-y-1/2' },
+  const items: { edge: CanvasEdge; Icon: typeof PanelTopIcon; cls: string }[] = [
+    { edge: 'top', Icon: PanelTopIcon, cls: 'top-2 left-1/2 -translate-x-1/2' },
+    { edge: 'bottom', Icon: PanelBottomIcon, cls: 'bottom-2 left-1/2 -translate-x-1/2' },
+    { edge: 'left', Icon: PanelLeftIcon, cls: 'left-2 top-1/2 -translate-y-1/2' },
+    { edge: 'right', Icon: PanelRightIcon, cls: 'right-2 top-1/2 -translate-y-1/2' },
   ];
   return (
     <>

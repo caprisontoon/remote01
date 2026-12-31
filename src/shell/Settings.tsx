@@ -2,7 +2,7 @@
 // PC는 SettingsModal(왼쪽 탭 메뉴 + 오른쪽 내용), 모바일은 MobileApp이 탭 내용(BasicSettings 등)을 전체 화면으로 하나씩 연다.
 // 바꾼 값은 api.updateSettings로 settingsStore에 저장되고(이 기기 localStorage), 모든 창에 바로 퍼진다.
 // [투네이션 연동] 탭은 내용이 많아 LiveSettings.tsx로 나눴다.
-import { ExternalLink, Plus, RefreshCw, X } from 'lucide-react';
+import { CloseIcon, DetachIcon, PlusIcon, RefreshIcon } from '../components/icons';
 import { useEffect, useState } from 'react';
 import { api, settingsStore } from '../state/app';
 import { uiStore } from '../state/ui';
@@ -78,7 +78,7 @@ export function BasicSettings() {
       <div className={row}>
         <label htmlFor="lang" className="font-semibold">{t('언어')}</label>
         {/* 언어 이름은 그 언어로 쓴다 (번역하지 않음) */}
-        <select id="lang" translate="no" value={s.language} onChange={(e) => api.updateSettings({ language: e.target.value as Language })} className={`${fieldClass} w-56`}>
+        <select id="lang" translate="no" value={s.language} onChange={(e) => api.updateSettings({ language: e.target.value as Language })} className={`${fieldClass} select w-56`}>
           {LANGUAGES.map((l) => (
             <option key={l.value} value={l.value}>{l.label}</option>
           ))}
@@ -156,12 +156,12 @@ export function ShortcutSettings() {
         <br />타 프로그램과 단축키가 중첩 될 경우 정상적으로 작동되지 않을 수 있습니다.
       </p>
       <Button variant="secondary" disabled={shortcuts.length >= MAX_SHORTCUTS} onClick={() => update([...shortcuts, { id: uid('sc'), action: '', accelerator: '' }])}>
-        <span className="inline-flex items-center gap-1"><Plus size={13} /> 단축키 추가</span>
+        <span className="inline-flex items-center gap-1"><PlusIcon size={13} /> 단축키 추가</span>
       </Button>
       <ul className="space-y-2">
         {shortcuts.map((sc) => (
           <li key={sc.id} className="flex items-center gap-2">
-            <select aria-label="기능 선택" value={sc.action} onChange={(e) => update(shortcuts.map((x) => (x.id === sc.id ? { ...x, action: e.target.value as ShortcutAction } : x)))} className={`${fieldClass} w-48`}>
+            <select aria-label="기능 선택" value={sc.action} onChange={(e) => update(shortcuts.map((x) => (x.id === sc.id ? { ...x, action: e.target.value as ShortcutAction } : x)))} className={`${fieldClass} select w-48`}>
               <option value="">기능 선택</option>
               {ACTIONS.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}
             </select>
@@ -186,7 +186,7 @@ export function ShortcutSettings() {
               }}
               className={`${fieldClass} flex-1 font-num ${failed.has(sc.id) ? '!border-danger' : ''}`}
             />
-            <IconButton label="항목 삭제" onClick={() => update(shortcuts.filter((x) => x.id !== sc.id))} className="hover:!text-danger"><X size={14} /></IconButton>
+            <IconButton label="항목 삭제" onClick={() => update(shortcuts.filter((x) => x.id !== sc.id))} className="hover:!text-danger"><CloseIcon size={14} /></IconButton>
           </li>
         ))}
       </ul>
@@ -243,7 +243,7 @@ export function UpdateSettings() {
           <div className="shrink-0 flex gap-2">
             {(st.state === 'available' || st.state === 'error') && <Button size="sm" onClick={() => void desktop!.updates.download()}>업데이트</Button>}
             <Button size="sm" variant="outline" disabled={busy} className="inline-flex items-center gap-1.5" onClick={() => void desktop!.updates.check()}>
-              <RefreshCw size={14} className={st.state === 'checking' ? 'animate-spin' : ''} /> 지금 확인
+              <RefreshIcon size={16} className={st.state === 'checking' ? 'animate-spin' : ''} /> 지금 확인
             </Button>
           </div>
         )}
@@ -267,7 +267,7 @@ export function UpdateSettings() {
       <p className="mt-4 rounded-card border border-line bg-surface-raised px-3 py-2.5 text-caption text-text-secondary">
         새 버전은{' '}
         <button className="text-link font-semibold inline-flex items-center gap-0.5 hover:underline" onClick={() => openUrl(RELEASES_URL)}>
-          GitHub 릴리스 <ExternalLink size={11} />
+          GitHub 릴리스 <DetachIcon size={13} />
         </button>
         에서 받아요.
       </p>
@@ -285,7 +285,7 @@ export function InfoSettings() {
         <dt className="text-text-secondary">리모컨 버전</dt><dd>{version} <span className="text-text-tertiary">({import.meta.env.VITE_BUILD})</span></dd>
         <dt className="text-text-secondary">로그인 방법</dt><dd>{method}</dd>
         <dt className="text-text-secondary">공식 홈페이지</dt>
-        <dd><button className="text-link font-semibold inline-flex items-center gap-1" onClick={() => openUrl('https://toon.at')}>https://toon.at <ExternalLink size={11} /></button></dd>
+        <dd><button className="text-link font-semibold inline-flex items-center gap-1" onClick={() => openUrl('https://toon.at')}>https://toon.at <DetachIcon size={13} /></button></dd>
       </dl>
       {!desktop && <InstallApp />}
     </div>

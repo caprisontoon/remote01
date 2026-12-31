@@ -1,6 +1,6 @@
 // 대기 중인 후원 위젯: 퀘스트(수락·성공/실패), 영상·그림(미리보기 후 수락·거절), 럭키박스(번호 고르기), 플레이(정답 입력).
 // 목록은 dataStore.pending, 버튼은 api.acceptPending·rejectPending 등 백엔드 호출이다.
-import { ArrowLeft, ExternalLink, Play as PlayIcon, Timer } from 'lucide-react';
+import { ArrowLeftIcon, DetachIcon, PlayIcon, TimerIcon } from '../components/icons';
 import { useEffect, useState } from 'react';
 import { api } from '../state/app';
 import { mmss } from '../lib/format';
@@ -68,7 +68,7 @@ function Card({ p, now, onOpen }: { p: PendingItem; now: number; onOpen: () => v
       <div className="mt-2 flex items-center gap-2 text-caption">
         <span className={`flex-1 min-w-0 truncate ${p.kind === 'quest' ? 'text-text font-semibold' : 'text-text-secondary'}`}>{desc}</span>
         <span className={`shrink-0 flex items-center gap-1 tabular-nums ${urgent ? 'text-danger font-semibold' : 'text-text-tertiary'}`}>
-          <Timer size={12} /> {p.kind === 'play' && p.challenging ? '남은 시간' : '[남은 시간]'} {mmss(remain)}
+          <TimerIcon size={14} /> {p.kind === 'play' && p.challenging ? '남은 시간' : '[남은 시간]'} {mmss(remain)}
         </span>
       </div>
       {p.kind === 'video' && (
@@ -84,7 +84,7 @@ function Card({ p, now, onOpen }: { p: PendingItem; now: number; onOpen: () => v
           <span className="text-caption font-semibold text-link shrink-0">{t('미리보기')} ▶</span>
         </button>
       )}
-      <div className="mt-2.5 grid grid-cols-2 gap-1.5">
+      <div className="mt-2.5 action-row">
         {p.kind === 'quest' && !p.accepted && (
           <>
             <Button onClick={() => api.acceptPending(p.id)}>{t('수락')}</Button>
@@ -99,7 +99,7 @@ function Card({ p, now, onOpen }: { p: PendingItem; now: number; onOpen: () => v
         )}
         {p.kind === 'luckybox' && <LuckyBoxPicker p={p} />}
         {p.kind === 'play' && (
-          <Button className="col-span-2" variant={p.challenging ? 'secondary' : 'primary'} onClick={() => { if (!p.challenging) api.startPlay(p.id); onOpen(); }}>
+          <Button variant={p.challenging ? 'secondary' : 'primary'} onClick={() => { if (!p.challenging) api.startPlay(p.id); onOpen(); }}>
             {p.challenging ? t('도전 중') : t('도전')}
           </Button>
         )}
@@ -118,10 +118,10 @@ function Card({ p, now, onOpen }: { p: PendingItem; now: number; onOpen: () => v
 function LuckyBoxPicker({ p }: { p: Extract<PendingItem, { kind: 'luckybox' }> }) {
   const [box, setBox] = useState<number | null>(null);
   return (
-    <div className="col-span-2 space-y-1.5">
+    <div className="w-full space-y-1.5">
       <div className="grid grid-cols-6 gap-1">
         {Array.from({ length: p.boxes }, (_, i) => i + 1).map((n) => (
-          <button key={n} aria-pressed={box === n} onClick={() => setBox(n)} className={`h-[30px] rounded-control border text-caption font-semibold font-num ${box === n ? 'bg-brand border-brand text-text-on-brand' : 'bg-surface border-line-strong text-text hover:bg-surface-sunken'}`}>
+          <button key={n} aria-pressed={box === n} onClick={() => setBox(n)} className={`h-[30px] text-caption font-semibold font-num ${box === n ? 'solid-key' : 'soft-key soft-key-strong'}`}>
             {n}
           </button>
         ))}
@@ -138,7 +138,7 @@ function PlayQuestion({ p, now, onBack }: { p: Extract<PendingItem, { kind: 'pla
   return (
     <div className="h-full flex flex-col">
       <div className="flex items-center gap-2 px-2 h-10 border-b border-line shrink-0">
-        <button aria-label="뒤로 가기" onClick={onBack} className="p-1 rounded-control text-text-secondary hover:text-text hover:bg-surface-raised"><ArrowLeft size={15} /></button>
+        <button aria-label="뒤로 가기" onClick={onBack} className="p-1 rounded-control text-text-secondary hover:text-text hover:bg-surface-raised"><ArrowLeftIcon size={17} /></button>
         <span className="text-body font-semibold text-text">플레이 후원 정답 입력</span>
         <span className="ml-auto text-caption tabular-nums text-danger font-semibold">남은 시간 {mmss(p.deadline - now)}</span>
       </div>
@@ -149,7 +149,7 @@ function PlayQuestion({ p, now, onBack }: { p: Extract<PendingItem, { kind: 'pla
         {p.choices ? (
           <div className="grid grid-cols-2 gap-1.5">
             {p.choices.map((c, i) => (
-              <button key={c} aria-pressed={answer === c} onClick={() => setAnswer(c)} className={`h-[34px] rounded-control border font-semibold ${answer === c ? 'bg-brand border-brand text-text-on-brand' : 'bg-surface-raised border-line-strong text-text hover:bg-surface-sunken'}`}>
+              <button key={c} aria-pressed={answer === c} onClick={() => setAnswer(c)} className={`h-[34px] font-semibold ${answer === c ? 'solid-key' : 'soft-key soft-key-strong'}`}>
                 {i + 1}. {c}
               </button>
             ))}
@@ -168,7 +168,7 @@ function PlayQuestion({ p, now, onBack }: { p: Extract<PendingItem, { kind: 'pla
           </>
         )}
       </div>
-      <div className="p-2.5 grid grid-cols-2 gap-1.5 border-t border-line">
+      <div className="p-2.5 action-row border-t border-line">
         <Button variant="outline" onClick={() => { api.giveUpPlay(p.id); onBack(); }}>포기</Button>
         <Button disabled={!answer.trim()} onClick={() => { api.submitPlay(p.id, answer); onBack(); }}>정답 제출</Button>
       </div>
@@ -191,7 +191,7 @@ function DrawingPreview({ p, onBack }: { p: Extract<PendingItem, { kind: 'drawin
   return (
     <div className="h-full flex flex-col">
       <div className="flex items-center gap-2 px-2 h-10 border-b border-line shrink-0">
-        <button aria-label="뒤로 가기" onClick={onBack} className="p-1 rounded-control text-text-secondary hover:text-text hover:bg-surface-raised"><ArrowLeft size={15} /></button>
+        <button aria-label="뒤로 가기" onClick={onBack} className="p-1 rounded-control text-text-secondary hover:text-text hover:bg-surface-raised"><ArrowLeftIcon size={17} /></button>
         <span className="text-body font-semibold text-text">그림 후원 미리보기</span>
       </div>
       <div className="flex-1 overflow-auto p-3 space-y-2">
@@ -205,7 +205,7 @@ function DrawingPreview({ p, onBack }: { p: Extract<PendingItem, { kind: 'drawin
         <div className="text-body font-semibold text-text">[그림] {p.title}</div>
         <div className="text-caption text-text-secondary">{p.nickname} · <Cash value={p.cash} /> 캐시</div>
       </div>
-      <div className="p-2.5 grid grid-cols-2 gap-1.5 border-t border-line">
+      <div className="p-2.5 action-row border-t border-line">
         <Button onClick={() => { api.acceptPending(p.id); onBack(); }}>{t('수락')}</Button>
         <Button variant="outline" onClick={() => { api.rejectPending(p.id); onBack(); }}>{t('거절')}</Button>
       </div>
@@ -221,7 +221,7 @@ function VideoPreview({ p, onBack }: { p: Extract<PendingItem, { kind: 'video' }
   return (
     <div className="h-full flex flex-col">
       <div className="flex items-center gap-2 px-2 h-10 border-b border-line shrink-0">
-        <button aria-label="뒤로 가기" onClick={onBack} className="p-1 rounded-control text-text-secondary hover:text-text hover:bg-surface-raised"><ArrowLeft size={15} /></button>
+        <button aria-label="뒤로 가기" onClick={onBack} className="p-1 rounded-control text-text-secondary hover:text-text hover:bg-surface-raised"><ArrowLeftIcon size={17} /></button>
         <span className="text-body font-semibold text-text">영상 후원 미리보기</span>
       </div>
       <div className="flex-1 overflow-auto p-3 space-y-2">
@@ -242,9 +242,9 @@ function VideoPreview({ p, onBack }: { p: Extract<PendingItem, { kind: 'video' }
         )}
         <div className="text-body font-semibold text-text">[{p.platform}] {p.title}</div>
         <div className="text-caption text-text-secondary">{p.nickname} · <Cash value={p.cash} /> 캐시</div>
-        <button onClick={() => openUrl(p.url)} className="text-caption font-semibold text-link flex items-center gap-1"><ExternalLink size={12} /> 영상 보러 가기</button>
+        <button onClick={() => openUrl(p.url)} className="text-caption font-semibold text-link flex items-center gap-1"><DetachIcon size={14} /> 영상 보러 가기</button>
       </div>
-      <div className="p-2.5 grid grid-cols-2 gap-1.5 border-t border-line">
+      <div className="p-2.5 action-row border-t border-line">
         <Button onClick={() => { api.acceptPending(p.id); onBack(); }}>{t('수락')}</Button>
         <Button variant="outline" onClick={() => { api.rejectPending(p.id); onBack(); }}>{t('거절')}</Button>
       </div>
